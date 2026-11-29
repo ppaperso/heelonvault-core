@@ -22,6 +22,10 @@ enum WindowStateKey {
 
 const LOGIN_MIN_WIDTH: i32 = 440;
 const LOGIN_MIN_HEIGHT: i32 = 580;
+/// First-launch sign-in size: the content is clamped to a fixed width, so the window opens
+/// at that width with the footer just below the links instead of scaling with the screen.
+const LOGIN_DEFAULT_WIDTH: i32 = 440;
+const LOGIN_DEFAULT_HEIGHT: i32 = 650;
 const BOOTSTRAP_MIN_WIDTH: i32 = 520;
 const BOOTSTRAP_MIN_HEIGHT: i32 = 680;
 const RESTORE_MIN_WIDTH: i32 = 480;
@@ -155,7 +159,12 @@ pub(super) fn resolve_login_window_size(in_bootstrap_mode: bool) -> (i32, i32) {
             BOOTSTRAP_MIN_HEIGHT,
         )
     } else {
-        adaptive_size(0.42, 0.78, 480, 640, LOGIN_MIN_WIDTH, LOGIN_MIN_HEIGHT)
+        clamp_size_to_monitor(
+            LOGIN_DEFAULT_WIDTH,
+            LOGIN_DEFAULT_HEIGHT,
+            LOGIN_MIN_WIDTH,
+            LOGIN_MIN_HEIGHT,
+        )
     }
 }
 

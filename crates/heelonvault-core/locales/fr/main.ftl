@@ -1,8 +1,11 @@
-login-button = Connexion
+login-button = Déverrouiller le coffre
 login-button-verify = Vérifier
 login-window-title = Connexion
-login-hero-title = Accès sécurisé à votre coffre
+login-hero-title = Déverrouillez votre coffre
 login-hero-subtitle = Chiffrement local · Contrôles des liens en ligne sur consentement
+login-banner-suffix = · Coffre
+login-banner-tagline = Vos secrets restent chez vous.
+login-banner-note = Déverrouillage par clé de coffre enveloppée sous mot de passe maître ou phrase de récupération.
 login-cps-name = Carte CPS
 login-cps-subtitle = Authentification professionnelle
 login-cps-badge = À venir
@@ -848,7 +851,7 @@ trust-console-anssi-note = Ce moteur utilise Ed25519 pour garantir la non-répud
 ## Licence, Pro Santé Connect et erreurs de connexion
 license-badge-free = Licence free
 license-badge-pro = Licence pro - { $customer }
-license-seal-certified-by = CERTIFIÉ PAR HEELONYS
+license-seal-certified-by = Certifié par Heelonys
 license-seal-certified = CERTIFIÉ HEELONYS
 license-report-default-customer = CLIENT
 psc-start-button = Se connecter avec Pro Santé Connect
