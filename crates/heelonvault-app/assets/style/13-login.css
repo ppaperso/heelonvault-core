@@ -1,14 +1,29 @@
-/* Login window, first-run wizard, TOTP step and restore dialog (3.0 look): white canvas, flat
-   title bar, libadwaita boxed lists, teal kept for the primary action, focus and links. */
+/* Login window, first-run wizard, TOTP step and restore dialog (3.0 look): light title bar,
+   dark brand banner, white form with left-aligned heading, grey boxed fields, full-width
+   primary action, and a footer for the licence and the version. */
 
 window.login-window,
 .login-surface {
-    background: @hv_canvas;
+    background: @hv_surface;
 }
 
-/* No hairline under the title bar: the login canvas runs up to the top edge. */
+/* Light grey title bar separated from the banner by a hairline. */
 headerbar.login-headerbar {
-    box-shadow: none;
+    background: @hv_surface_subtle;
+    box-shadow: inset 0 -1px @hv_border;
+}
+
+headerbar.login-headerbar label.login-window-title {
+    color: @hv_text_muted;
+}
+
+/* Flat close button: a plain cross, tinted only on hover. */
+headerbar.login-headerbar windowcontrols button > image {
+    background: transparent;
+}
+
+headerbar.login-headerbar windowcontrols button:hover > image {
+    background-color: alpha(@hv_text, 0.08);
 }
 
 /* The language menu button sits flat in the title bar like the window controls. */
@@ -16,6 +31,7 @@ headerbar.login-headerbar menubutton.login-language-button > button {
     background: transparent;
     border-color: transparent;
     box-shadow: none;
+    padding: 4px 8px;
 }
 
 headerbar.login-headerbar menubutton.login-language-button > button:hover {
@@ -26,11 +42,48 @@ headerbar.login-headerbar menubutton.login-language-button > button:checked {
     background-color: alpha(@hv_text, 0.10);
 }
 
+image.login-language-arrow {
+    -gtk-icon-size: 12px;
+}
+
 button.login-language-choice {
     padding: 6px 14px;
 }
 
-/* Header: app icon, title, subtitle, licence and version. */
+/* Brand banner */
+box.login-hero {
+    background-image: linear-gradient(120deg, @hv_hero_bg, @hv_hero_bg_deep);
+    color: @hv_hero_text;
+}
+
+label.login-hero-product {
+    color: @hv_hero_text;
+    font-size: 1.2rem;
+    font-weight: 700;
+}
+
+label.login-hero-suffix {
+    color: @hv_hero_text_muted;
+    font-size: 1.2rem;
+    font-weight: 500;
+}
+
+label.login-hero-tagline {
+    color: @hv_hero_text;
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+label.login-hero-note {
+    color: @hv_hero_text_muted;
+    font-size: 0.8rem;
+}
+
+.login-brand-icon {
+    border-radius: 8px;
+}
+
+/* Form heading */
 label.login-title {
     font-weight: 800;
 }
@@ -39,25 +92,46 @@ label.login-subtitle {
     color: @hv_text_muted;
 }
 
+/* Footer: hairline, licence on the left, version on the right. */
+separator.login-footer-separator {
+    background: @hv_border;
+}
+
 label.login-version {
     color: @hv_text_muted;
     font-size: 0.82rem;
 }
 
-label.login-license-badge {
-    background: @hv_brand_50;
-    color: @hv_brand_800;
+label.login-license-badge,
+box.login-seal {
+    background: transparent;
+    color: @hv_text_muted;
+    border: 1px solid @hv_border_strong;
     border-radius: 999px;
-    padding: 3px 10px;
+    padding: 2px 10px;
     font-size: 0.78rem;
-    font-weight: 700;
+    font-weight: 600;
 }
 
-/* Credentials: one white boxed list with a hairline and the single elevation level. */
+box.login-seal label.login-seal-caption {
+    color: @hv_text_muted;
+}
+
+box.login-seal image.login-seal-icon {
+    color: @hv_brand_700;
+    -gtk-icon-size: 12px;
+}
+
+/* Credentials: one grey boxed list with a hairline, no elevation; rows are transparent so
+   the title reads as a small label above the value. */
 list.login-boxed-list {
-    background: @hv_surface;
+    background: @hv_surface_subtle;
     border-radius: 12px;
-    box-shadow: 0 0 0 1px @hv_border, 0 1px 3px @hv_shadow_soft;
+    box-shadow: 0 0 0 1px @hv_border;
+}
+
+list.login-boxed-list > row {
+    background: transparent;
 }
 
 /* Sign-in fields are always editable: drop libadwaita's pencil hint, keep the reveal button. */
@@ -70,21 +144,54 @@ list.login-boxed-list row.entry .edit-icon {
     -gtk-icon-size: 1px;
 }
 
+list.login-boxed-list row.entry button,
+list.login-boxed-list row.entry button image {
+    color: @hv_text_muted;
+}
+
 .login-row-icon {
     color: @hv_text_muted;
 }
 
-/* Actions: pill primary button, flat secondary links. */
+/* Actions: full-width primary button with a soft teal depth, then two text links. */
 button.login-submit {
-    min-height: 46px;
-    padding: 0 32px;
-    border-radius: 999px;
+    min-height: 48px;
+    padding: 0 24px;
+    border-radius: 12px;
     font-weight: 700;
+    background-image: linear-gradient(100deg, @hv_brand_700, @hv_brand_800);
+    box-shadow: 0 2px 8px alpha(@hv_brand_800, 0.25);
+}
+
+button.login-submit:hover {
+    background-image: linear-gradient(100deg, @hv_brand_600, @hv_brand_700);
+}
+
+button.login-submit:disabled {
+    background-image: none;
+    box-shadow: none;
+}
+
+button.login-link-accent,
+button.login-link {
+    padding: 4px 2px;
+    min-height: 24px;
+    font-size: 0.9rem;
+}
+
+button.login-link-accent:hover,
+button.login-link:hover {
+    background: transparent;
+}
+
+button.login-link-accent:hover label,
+button.login-link:hover label {
+    text-decoration-line: underline;
 }
 
 button.login-link-accent {
     color: @hv_brand_800;
-    font-weight: 600;
+    font-weight: 700;
 }
 
 button.login-link {

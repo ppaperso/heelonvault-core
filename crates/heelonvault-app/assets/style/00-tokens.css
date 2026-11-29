@@ -4,7 +4,7 @@
    bundled by the packages, including older Windows/macOS builds.
 
    3.0 look: white surfaces on a near-white canvas, neutral greys for text and borders, and the
-   Heelonys teal reserved for actions, accent and selection. One elevation level, no gradients. */
+   Heelonys teal reserved for actions, accent and selection. One elevation level, no gradients except the login brand banner and its primary action. */
 
 /* Brand: the Heelonys teal scale, deep to light. Accent use only (actions, selection, focus). */
 @define-color hv_brand_900 #07393A;
@@ -49,6 +49,14 @@
 /* Elevation: a single, neutral level (cards, popovers) plus a soft hairline. */
 @define-color hv_shadow_soft alpha(#000000, 0.05);
 @define-color hv_shadow_key alpha(#000000, 0.08);
+
+/* Login brand banner: the one dark band of the app, deep Heelonys teal fading to ink.
+   Opaque text colours so contrast stays measurable (muted text 6:1 on the lighter end). */
+@define-color hv_hero_bg #0B4344;
+@define-color hv_hero_bg_deep #0C2333;
+@define-color hv_hero_text #FFFFFF;
+@define-color hv_hero_text_muted #A9C2C4;
+@define-color hv_hero_accent #57C7BE;
 
 /* Heelonys certification seal: a dark, gold-trimmed brand mark kept on purpose. */
 @define-color hv_seal_bg #1E2329;

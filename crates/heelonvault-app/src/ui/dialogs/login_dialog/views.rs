@@ -17,6 +17,8 @@ pub struct LoginDialogWidgets {
     // Barre de titre plate : langue à gauche, nom du produit, fermeture native à droite
     pub header_bar: adw::HeaderBar,
     pub language_button: gtk4::MenuButton,
+    /// Active language shown next to the globe icon inside the language button.
+    pub language_label: gtk4::Label,
     pub language_popover: gtk4::Popover,
     pub language_fr_button: gtk4::ToggleButton,
     pub language_en_button: gtk4::ToggleButton,
@@ -25,11 +27,18 @@ pub struct LoginDialogWidgets {
     pub shell: gtk4::Box,
     pub root: gtk4::Box,
 
-    // En-tête (style « status page »)
-    pub header_box: gtk4::Box,
+    // Bandeau de marque sombre : logo, produit, promesse et modèle de clé
+    pub hero_box: gtk4::Box,
     pub brand_icon: gtk4::Image,
+    pub hero_suffix_label: gtk4::Label,
+    pub hero_tagline_label: gtk4::Label,
+    pub hero_note_label: gtk4::Label,
+
+    // En-tête du formulaire (aligné à gauche)
+    pub header_box: gtk4::Box,
     pub title_label: gtk4::Label,
     pub subtitle_label: gtk4::Label,
+    /// Footer row under a hairline: licence seal or badge, then the version on the right.
     pub meta_box: gtk4::Box,
     pub version_label: gtk4::Label,
     #[cfg(feature = "premium")]
@@ -91,6 +100,7 @@ pub struct LoginDialogWidgets {
     pub submit_button: gtk4::Button,
     pub button_content: gtk4::Box,
     pub submit_spinner: gtk4::Spinner,
+    pub submit_icon: gtk4::Image,
     pub button_label: gtk4::Label,
 
     // Clamp
@@ -143,21 +153,33 @@ fn current_language_name() -> String {
     }
 }
 
-/// Champ de formulaire libadwaita précédé d'une icône neutre.
-fn entry_row(title: &str, icon_name: &str) -> adw::EntryRow {
-    let row = adw::EntryRow::builder().title(title).build();
-    let icon = gtk4::Image::from_icon_name(icon_name);
-    icon.add_css_class("login-row-icon");
-    row.add_prefix(&icon);
-    row
+/// Champ de formulaire libadwaita : le titre sert d'étiquette au-dessus de la valeur.
+fn entry_row(title: &str) -> adw::EntryRow {
+    adw::EntryRow::builder().title(title).build()
 }
 
 fn password_row(title: &str) -> adw::PasswordEntryRow {
-    let row = adw::PasswordEntryRow::builder().title(title).build();
-    let icon = gtk4::Image::from_icon_name("hv-lock-symbolic");
-    icon.add_css_class("login-row-icon");
-    row.add_prefix(&icon);
-    row
+    adw::PasswordEntryRow::builder().title(title).build()
+}
+
+/// Libellé aligné à gauche qui revient à la ligne (bandeau et en-tête du formulaire).
+fn start_label(text: &str, css_class: &str) -> gtk4::Label {
+    let label = gtk4::Label::new(Some(text));
+    label.add_css_class(css_class);
+    label.set_wrap(true);
+    label.set_xalign(0.0);
+    label.set_halign(Align::Fill);
+    label
+}
+
+/// Espace extensible qui repousse le widget suivant au bout d'une boîte.
+fn spacer(orientation: Orientation) -> gtk4::Box {
+    let spacer = gtk4::Box::new(orientation, 0);
+    match orientation {
+        Orientation::Vertical => spacer.set_vexpand(true),
+        _ => spacer.set_hexpand(true),
+    }
+    spacer
 }
 
 fn boxed_list() -> gtk4::ListBox {
@@ -188,6 +210,7 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
     // Product name, not translated (same as the window icon caption).
     let header_title = gtk4::Label::new(Some("HeelonVault"));
     header_title.add_css_class("heading");
+    header_title.add_css_class("login-window-title");
     header_bar.set_title_widget(Some(&header_title));
 
     let language_fr_button =
@@ -218,10 +241,28 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
     language_popover.set_child(Some(&language_choices));
 
     let language_button = gtk4::MenuButton::builder()
-        .label(current_language_name().as_str())
         .tooltip_text(heelonvault_core::tr!("login-language-label").as_str())
         .popover(&language_popover)
         .build();
+    // Globe, active language and arrow. `MenuButton:child` needs GTK 4.6 while the gtk4
+    // crate targets the 4.0 API: set it as a property when the runtime has it, otherwise
+    // fall back to the plain label (the arrow is then drawn by GTK itself).
+    let language_label = gtk4::Label::new(Some(current_language_name().as_str()));
+    if language_button.find_property("child").is_some() {
+        let language_content = gtk4::Box::builder()
+            .orientation(Orientation::Horizontal)
+            .spacing(6)
+            .build();
+        let globe = gtk4::Image::from_icon_name("hv-globe-symbolic");
+        let arrow = gtk4::Image::from_icon_name("pan-down-symbolic");
+        arrow.add_css_class("login-language-arrow");
+        language_content.append(&globe);
+        language_content.append(&language_label);
+        language_content.append(&arrow);
+        language_button.set_property("child", &language_content);
+    } else {
+        language_button.set_label(current_language_name().as_str());
+    }
     language_button.add_css_class("flat");
     language_button.add_css_class("login-language-button");
     header_bar.pack_start(&language_button);
@@ -229,28 +270,88 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
     // ─── Section Shell ────────────────────────────────────────────────────────────
     let shell = gtk4::Box::builder()
         .orientation(Orientation::Vertical)
-        .margin_top(12)
-        .margin_bottom(32)
-        .margin_start(16)
-        .margin_end(16)
         .build();
     shell.add_css_class("login-shell");
     shell.set_vexpand(true);
 
     let root = gtk4::Box::builder()
         .orientation(Orientation::Vertical)
-        .spacing(24)
+        .spacing(20)
         .halign(Align::Fill)
-        .valign(if in_bootstrap_mode {
-            Align::Start
-        } else {
-            Align::Center
-        })
+        .valign(Align::Fill)
         .vexpand(true)
+        .margin_top(24)
+        .margin_bottom(16)
+        .margin_start(16)
+        .margin_end(16)
         .build();
     root.add_css_class("login-panel");
 
-    // ─── En-tête ─────────────────────────────────────────────────────────────────
+    // ─── Bandeau de marque ───────────────────────────────────────────────────────
+    let hero_box = gtk4::Box::builder()
+        .orientation(Orientation::Vertical)
+        .build();
+    hero_box.add_css_class("login-hero");
+
+    let hero_content = gtk4::Box::builder()
+        .orientation(Orientation::Vertical)
+        .spacing(6)
+        .margin_top(22)
+        .margin_bottom(22)
+        .margin_start(16)
+        .margin_end(16)
+        .build();
+
+    let brand_icon = gtk4::Image::from_resource(
+        "/com/heelonvault/rust/icons/hicolor/128x128/apps/heelonvault.png",
+    );
+    brand_icon.set_pixel_size(32);
+    brand_icon.set_valign(Align::Center);
+    brand_icon.add_css_class("login-brand-icon");
+
+    let brand_row = gtk4::Box::builder()
+        .orientation(Orientation::Horizontal)
+        .spacing(10)
+        .build();
+    // Product name, not translated (same as the title bar).
+    let hero_product_label = gtk4::Label::new(Some("HeelonVault"));
+    hero_product_label.add_css_class("login-hero-product");
+    hero_product_label.set_valign(Align::Center);
+    let hero_suffix_label =
+        gtk4::Label::new(Some(heelonvault_core::tr!("login-banner-suffix").as_str()));
+    hero_suffix_label.add_css_class("login-hero-suffix");
+    hero_suffix_label.set_valign(Align::Center);
+    let brand_name = gtk4::Box::builder()
+        .orientation(Orientation::Horizontal)
+        .spacing(6)
+        .build();
+    brand_name.append(&hero_product_label);
+    brand_name.append(&hero_suffix_label);
+    brand_row.append(&brand_icon);
+    brand_row.append(&brand_name);
+
+    let hero_tagline_label = start_label(
+        heelonvault_core::tr!("login-banner-tagline").as_str(),
+        "login-hero-tagline",
+    );
+    let hero_note_label = start_label(
+        heelonvault_core::tr!("login-banner-note").as_str(),
+        "login-hero-note",
+    );
+    hero_note_label.set_margin_top(10);
+
+    hero_content.append(&brand_row);
+    hero_content.append(&hero_tagline_label);
+    hero_content.append(&hero_note_label);
+
+    // Même largeur utile que le formulaire, pour aligner le bandeau sur les champs.
+    let hero_clamp = adw::Clamp::new();
+    hero_clamp.set_maximum_size(if in_bootstrap_mode { 600 } else { 420 });
+    hero_clamp.set_tightening_threshold(360);
+    hero_clamp.set_child(Some(&hero_content));
+    hero_box.append(&hero_clamp);
+
+    // ─── En-tête du formulaire ───────────────────────────────────────────────────
     let header_box = gtk4::Box::builder()
         .orientation(Orientation::Vertical)
         .spacing(8)
@@ -258,27 +359,16 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
         .build();
     header_box.add_css_class("login-header");
 
-    let brand_icon = gtk4::Image::from_resource(
-        "/com/heelonvault/rust/icons/hicolor/128x128/apps/heelonvault.png",
+    let title_label = start_label(
+        heelonvault_core::tr!("login-hero-title").as_str(),
+        "login-title",
     );
-    brand_icon.set_pixel_size(if in_bootstrap_mode { 64 } else { 88 });
-    brand_icon.set_halign(Align::Center);
-    brand_icon.set_margin_bottom(8);
-    brand_icon.add_css_class("login-brand-icon");
+    title_label.add_css_class("title-2");
 
-    let title_label = gtk4::Label::new(Some(heelonvault_core::tr!("login-hero-title").as_str()));
-    title_label.add_css_class("title-1");
-    title_label.add_css_class("login-title");
-    title_label.set_wrap(true);
-    title_label.set_justify(Justification::Center);
-    title_label.set_halign(Align::Center);
-
-    let subtitle_label =
-        gtk4::Label::new(Some(heelonvault_core::tr!("login-hero-subtitle").as_str()));
-    subtitle_label.add_css_class("login-subtitle");
-    subtitle_label.set_wrap(true);
-    subtitle_label.set_justify(Justification::Center);
-    subtitle_label.set_halign(Align::Center);
+    let subtitle_label = start_label(
+        heelonvault_core::tr!("login-hero-subtitle").as_str(),
+        "login-subtitle",
+    );
 
     // Mode bootstrap: adapter les textes de l'en-tête
     if in_bootstrap_mode {
@@ -286,13 +376,13 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
         subtitle_label.set_text(heelonvault_core::tr!("init-hero-subtitle").as_str());
     }
 
-    // Licence et version : une ligne discrète sous le sous-titre.
+    // Pied de page : sceau ou badge de licence à gauche, version à droite.
     let meta_box = gtk4::Box::builder()
         .orientation(Orientation::Horizontal)
         .spacing(8)
-        .halign(Align::Center)
-        .margin_top(4)
+        .halign(Align::Fill)
         .build();
+    meta_box.add_css_class("login-footer");
 
     let version_label = gtk4::Label::new(Some(&format!("v{}", env!("CARGO_PKG_VERSION"))));
     version_label.add_css_class("login-version");
@@ -302,52 +392,24 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
     #[cfg(feature = "premium")]
     let (license_seal, license_seal_caption, license_badge) =
         if let Some(customer_name) = license.customer_name() {
+            // Discreet outlined pill; the licensee name is kept in the tooltip.
             let seal = gtk4::Box::builder()
                 .orientation(Orientation::Horizontal)
-                .spacing(8)
+                .spacing(6)
                 .halign(Align::Start)
                 .valign(Align::Center)
+                .tooltip_text(customer_name.as_str())
                 .build();
-            seal.add_css_class("heelonys-seal");
-            seal.add_css_class("heelonys-seal-login");
-
-            let icon_box = gtk4::Box::builder()
-                .orientation(Orientation::Horizontal)
-                .spacing(2)
-                .valign(Align::Center)
-                .build();
-            icon_box.add_css_class("heelonys-seal-emblem");
+            seal.add_css_class("login-seal");
 
             let shield_icon = gtk4::Image::from_icon_name("hv-shield-symbolic");
-            shield_icon.add_css_class("heelonys-seal-shield");
-            let check_dot = gtk4::Label::new(Some("•"));
-            check_dot.add_css_class("heelonys-seal-dot");
-            icon_box.append(&shield_icon);
-            icon_box.append(&check_dot);
-
-            let divider = gtk4::Separator::new(Orientation::Vertical);
-            divider.add_css_class("heelonys-seal-divider");
-
-            let text_box = gtk4::Box::builder()
-                .orientation(Orientation::Vertical)
-                .spacing(1)
-                .valign(Align::Center)
-                .build();
-
+            shield_icon.add_css_class("login-seal-icon");
             let cert_label = gtk4::Label::new(Some(
                 heelonvault_core::tr!("license-seal-certified-by").as_str(),
             ));
-            cert_label.set_halign(Align::Start);
-            cert_label.add_css_class("heelonys-seal-cert");
-            let customer_label = gtk4::Label::new(Some(customer_name.as_str()));
-            customer_label.set_halign(Align::Start);
-            customer_label.add_css_class("heelonys-seal-customer");
-            text_box.append(&cert_label);
-            text_box.append(&customer_label);
-
-            seal.append(&icon_box);
-            seal.append(&divider);
-            seal.append(&text_box);
+            cert_label.add_css_class("login-seal-caption");
+            seal.append(&shield_icon);
+            seal.append(&cert_label);
             meta_box.append(&seal);
 
             // Retourner un dummy license_badge pour satisfaire la structure
@@ -372,12 +434,11 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
         lb
     };
 
+    meta_box.append(&spacer(Orientation::Horizontal));
     meta_box.append(&version_label);
 
-    header_box.append(&brand_icon);
     header_box.append(&title_label);
     header_box.append(&subtitle_label);
-    header_box.append(&meta_box);
 
     // ─── Section Formulaire ───────────────────────────────────────────────────────
     let form_box = gtk4::Box::builder()
@@ -425,10 +486,7 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
     cps_row.append(&cps_badge);
 
     // Champs de connexion : une liste encadrée libadwaita
-    let username_entry = entry_row(
-        heelonvault_core::tr!("login-username-label").as_str(),
-        "hv-user-symbolic",
-    );
+    let username_entry = entry_row(heelonvault_core::tr!("login-username-label").as_str());
     username_entry.set_tooltip_text(Some(heelonvault_core::tr!("login-username-hint").as_str()));
 
     let password_entry = password_row(heelonvault_core::tr!("login-password-label").as_str());
@@ -563,8 +621,8 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
     let error_label = gtk4::Label::new(None);
     error_label.add_css_class("login-error");
     error_label.set_wrap(true);
-    error_label.set_justify(Justification::Center);
-    error_label.set_halign(Align::Center);
+    error_label.set_xalign(0.0);
+    error_label.set_halign(Align::Fill);
     error_label.set_visible(false);
 
     // Boutons : l'action principale en pilule, puis des liens plats
@@ -573,12 +631,8 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
         .spacing(10)
         .build();
 
-    let submit_button = gtk4::Button::builder()
-        .halign(Align::Center)
-        .width_request(220)
-        .build();
+    let submit_button = gtk4::Button::builder().halign(Align::Fill).build();
     submit_button.add_css_class("suggested-action");
-    submit_button.add_css_class("pill");
     submit_button.add_css_class("login-submit");
 
     // Mode bootstrap: bouton désactivé au début (sera activé quand les champs sont valides)
@@ -595,6 +649,17 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
     let submit_spinner = gtk4::Spinner::new();
     submit_spinner.set_visible(false);
 
+    // Padlock on the unlock action only (the wizard's "Next" carries none); the spinner
+    // takes its place while a request is pending.
+    let submit_icon = gtk4::Image::from_icon_name("hv-lock-symbolic");
+    submit_icon.set_visible(!in_bootstrap_mode);
+    if !in_bootstrap_mode {
+        let icon_for_spinner = submit_icon.clone();
+        submit_spinner.connect_visible_notify(move |spinner| {
+            icon_for_spinner.set_visible(!spinner.is_visible());
+        });
+    }
+
     let button_label = gtk4::Label::new(Some(heelonvault_core::tr!("login-button").as_str()));
 
     // Mode bootstrap: adapter le texte du bouton
@@ -603,6 +668,7 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
     }
 
     button_content.append(&submit_spinner);
+    button_content.append(&submit_icon);
     button_content.append(&button_label);
     submit_button.set_child(Some(&button_content));
 
@@ -613,7 +679,7 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
     let links_box = gtk4::Box::builder()
         .orientation(Orientation::Horizontal)
         .spacing(4)
-        .halign(Align::Center)
+        .halign(Align::Fill)
         .build();
     // Le bouton de restauration n'est proposé qu'à la saisie des identifiants (pas en
     // bootstrap, pas pendant l'étape TOTP).
@@ -628,6 +694,7 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
             );
         });
     }
+    links_box.append(&spacer(Orientation::Horizontal));
     links_box.append(&back_button);
 
     button_box.append(&submit_button);
@@ -651,10 +718,7 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
     init_step_label_1.add_css_class("login-step-label");
     init_step_label_1.set_halign(Align::Start);
 
-    let init_username_entry = entry_row(
-        heelonvault_core::tr!("init-username-label").as_str(),
-        "hv-user-symbolic",
-    );
+    let init_username_entry = entry_row(heelonvault_core::tr!("init-username-label").as_str());
     let init_password_entry = password_row(heelonvault_core::tr!("init-password-label").as_str());
     let init_confirm_entry = password_row(heelonvault_core::tr!("init-confirm-label").as_str());
 
@@ -840,11 +904,25 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
     let clamp = adw::Clamp::new();
     clamp.set_maximum_size(if in_bootstrap_mode { 600 } else { 420 });
     clamp.set_tightening_threshold(360);
+    clamp.set_vexpand(true);
+
+    let footer_separator = gtk4::Separator::new(Orientation::Horizontal);
+    footer_separator.add_css_class("login-footer-separator");
 
     root.append(&header_box);
     root.append(&form_box);
+    // The footer stays at the bottom of the window, whatever its height.
+    root.append(&spacer(Orientation::Vertical));
+    root.append(&footer_separator);
+    root.append(&meta_box);
 
     clamp.set_child(Some(&root));
+    // Banner and form share one width, so the banner text stays aligned with the fields
+    // even when the wizard content is wider than the clamp.
+    let width_group = gtk4::SizeGroup::new(gtk4::SizeGroupMode::Horizontal);
+    width_group.add_widget(&hero_content);
+    width_group.add_widget(&root);
+    shell.append(&hero_box);
     shell.append(&clamp);
 
     let container = gtk4::ScrolledWindow::builder()
@@ -860,13 +938,18 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
         container,
         header_bar,
         language_button,
+        language_label,
         language_popover,
         language_fr_button,
         language_en_button,
         shell,
         root,
-        header_box,
+        hero_box,
         brand_icon,
+        hero_suffix_label,
+        hero_tagline_label,
+        hero_note_label,
+        header_box,
         title_label,
         subtitle_label,
         meta_box,
@@ -909,6 +992,7 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
         submit_button,
         button_content,
         submit_spinner,
+        submit_icon,
         button_label,
         clamp,
         init_identity_box,
@@ -1022,8 +1106,23 @@ pub fn setup_language_toggle(widgets: &LoginDialogWidgets, in_bootstrap_mode: bo
                 .back_button
                 .set_label(heelonvault_core::tr!("login-back-button").as_str());
             widgets_clone
-                .language_button
-                .set_label(current_language_name().as_str());
+                .language_label
+                .set_text(current_language_name().as_str());
+            // Without `MenuButton:child` (GTK < 4.6) the label is the button's own.
+            if widgets_clone.language_label.parent().is_none() {
+                widgets_clone
+                    .language_button
+                    .set_label(current_language_name().as_str());
+            }
+            widgets_clone
+                .hero_suffix_label
+                .set_text(heelonvault_core::tr!("login-banner-suffix").as_str());
+            widgets_clone
+                .hero_tagline_label
+                .set_text(heelonvault_core::tr!("login-banner-tagline").as_str());
+            widgets_clone
+                .hero_note_label
+                .set_text(heelonvault_core::tr!("login-banner-note").as_str());
             widgets_clone
                 .language_button
                 .set_tooltip_text(Some(heelonvault_core::tr!("login-language-label").as_str()));

@@ -1,8 +1,11 @@
-login-button = Sign in
+login-button = Unlock vault
 login-button-verify = Verify
 login-window-title = Sign in
-login-hero-title = Secure access to your vault
+login-hero-title = Unlock your vault
 login-hero-subtitle = Local encryption · Online link checks only with your consent
+login-banner-suffix = · Secure vault
+login-banner-tagline = Your secrets stay with you.
+login-banner-note = Unlocked with a vault key wrapped under your master password or recovery phrase.
 login-cps-name = CPS Card
 login-cps-subtitle = Professional authentication
 login-cps-badge = Coming soon
@@ -848,7 +851,7 @@ trust-console-anssi-note = This engine uses Ed25519 to guarantee non-repudiation
 ## License, Pro Santé Connect and sign-in errors
 license-badge-free = Free license
 license-badge-pro = Pro license - { $customer }
-license-seal-certified-by = CERTIFIED BY HEELONYS
+license-seal-certified-by = Certified by Heelonys
 license-seal-certified = HEELONYS CERTIFIED
 license-report-default-customer = CUSTOMER
 psc-start-button = Sign in with Pro Santé Connect
