@@ -143,7 +143,10 @@ real SQLite DB via `crates/heelonvault-core/tests/common/mod.rs`.
    **English**, even when the conversation with the maintainer is in French.
    Commit/PR titles use `<type>(<scope>): <summary>` (the PR title becomes the
    squash commit on `main`). Issues may be FR or EN. User-facing docs are
-   bilingual; see Documentation layout below.
+   bilingual; see Documentation layout below. An agent-assisted PR
+   description ends with
+   `🤖 Generated with the help of [Claude Code](https://claude.com/claude-code)`
+   (or the assisting agent's name), never `🤖 Generated with Claude Code`.
 9. Workflow: issue first → branch `<type>/<short-subject>` → PR to `main`
    (protected, **squash only**). **Merge the premium PR before the core PR**:
    core's CI checks out premium's `main` (`docs/internal/RELEASING.md`, step 6).
