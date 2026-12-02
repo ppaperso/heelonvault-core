@@ -19,7 +19,6 @@ pub struct I18nTargets {
     pub profile_button: gtk4::MenuButton,
     pub profile_title: gtk4::Label,
     pub add_button: gtk4::Button,
-    pub trash_button: gtk4::Button,
     pub panic_button: gtk4::Button,
     pub panic_label: gtk4::Label,
     pub help_button: gtk4::Button,
@@ -49,9 +48,6 @@ pub fn build_refresh(
         targets
             .add_button
             .set_tooltip_text(Some(heelonvault_core::tr!("main-add-tooltip").as_str()));
-        targets
-            .trash_button
-            .set_tooltip_text(Some(heelonvault_core::tr!("main-trash-tooltip").as_str()));
         targets
             .panic_button
             .set_tooltip_text(Some(heelonvault_core::tr!("main-panic-tooltip").as_str()));

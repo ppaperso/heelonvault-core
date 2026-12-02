@@ -716,7 +716,8 @@ where
                 }
                 match task.await {
                     Ok(Ok(_)) if !key.borrow().is_empty() => editor(DialogMode::Edit(id)),
-                    _ => toast.add_toast(adw::Toast::new(&tr("security-center-access-error"))),
+                    _ => toast
+                        .add_toast(crate::ui::toast::plain(&tr("security-center-access-error"))),
                 }
             });
         }) as Rc<dyn Fn(Uuid, Uuid)>

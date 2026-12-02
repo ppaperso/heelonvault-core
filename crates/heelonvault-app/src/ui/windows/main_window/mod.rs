@@ -56,6 +56,7 @@ mod secret_flow;
 mod security_center;
 mod shell;
 mod sidebar;
+mod trash_page;
 mod types;
 mod window;
 
@@ -194,6 +195,9 @@ struct SidebarWidgets {
     backups_label: gtk4::Label,
     backups_button: gtk4::Button,
     backups_pill: gtk4::Label,
+    trash_label: gtk4::Label,
+    trash_button: gtk4::Button,
+    trash_count: gtk4::Label,
     teams_label: gtk4::Label,
     teams_button: gtk4::Button,
     administration_label: gtk4::Label,
@@ -256,6 +260,8 @@ mod native_gtk_tests {
         super::window::keyboard_tests::native_keyboard_scenario()?;
         super::security_center::tests::native_security_center_scenario()?;
         super::backups_page::native_backups_scenario()?;
+        super::trash_page::tests::native_trash_scenario()?;
+        crate::ui::toast::tests::native_toast_scenario()?;
         let (profile, _, _, _) = super::window::views::build_profile_button("Patrick");
         crate::ui::theme_tests::native_theme_scenario(profile)?;
         crate::ui::dialogs::login_dialog::native_tests::native_login_scenario()?;

@@ -351,7 +351,7 @@ main-admin-badge = Admin
 main-admin-badge-tooltip = Administrator account: use caution with sensitive operations.
 main-last-logins-title = Recent sign-ins
 main-add-tooltip = Add
-main-trash-tooltip = Trash
+main-trash-nav = Trash
 main-audit-title = Security audit
 main-audit-all = All
 main-audit-weak = Weak passwords
@@ -411,27 +411,42 @@ month-10 = October
 month-11 = November
 month-12 = December
 
-trash-window-title = Trash
 trash-title = Trash
+trash-subtitle = Secrets deleted from your vaults stay here until you restore them or delete them permanently.
 trash-empty-button = Empty trash
-trash-empty-title = Trash is empty
-trash-empty-description = Deleted secrets will appear here until they are permanently removed.
-trash-loading-title = Loading trash...
-trash-loading-copy = Please wait.
+trash-count = { $count ->
+    [one] 1 secret in the trash
+   *[other] { $count } secrets in the trash
+}
+trash-loading = Loading the trash…
+trash-empty-title = The trash is empty
+trash-empty-description = Secrets you delete land here. You can restore them until they are deleted permanently.
 trash-unavailable-title = Trash unavailable
-trash-unavailable-copy = Unable to load the trash right now. Please try again shortly.
-trash-list-title = List
-trash-list-empty = Empty
-trash-confirm-empty = This action will permanently delete every secret in the trash.
-trash-confirm-delete = This action is irreversible.
-trash-dialog-title = Confirmation
-trash-dialog-cancel = Cancel
-trash-dialog-confirm = Confirm
-trash-secret-fallback-title = Secret
-trash-deleted-at = Deleted on { $date } at { $time }
-trash-deleted-at-raw = Deleted on { $raw }
+trash-unavailable-copy = The trash cannot be loaded right now.
+trash-retry = Try again
+trash-secret-fallback-title = Untitled secret
+trash-deleted-at = Deleted on { $date }
 trash-restore-button = Restore
-trash-delete-button = Delete permanently
+trash-restore-tooltip = Put this secret back in its vault
+trash-delete-tooltip = Delete permanently
+trash-delete-heading = Delete "{ $name }" permanently?
+trash-delete-body = This secret will be erased irreversibly and can no longer be restored.
+trash-delete-confirm = Delete permanently
+trash-empty-heading = Empty the trash?
+trash-empty-body = { $count ->
+    [one] The secret in the trash will be erased irreversibly.
+   *[other] The { $count } secrets in the trash will be erased irreversibly.
+}
+trash-empty-confirm = Empty trash
+trash-dialog-cancel = Cancel
+trash-toast-restored = "{ $name }" was restored.
+trash-toast-deleted = "{ $name }" was deleted permanently.
+trash-toast-emptied = { $count ->
+    [one] The trash was emptied (1 secret deleted).
+   *[other] The trash was emptied ({ $count } secrets deleted).
+}
+trash-toast-failed = The operation did not complete. Try again.
+toast-trash-open = Show trash
 
 profile-view-title = Profile & Security
 profile-section-info = Account

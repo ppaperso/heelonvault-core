@@ -469,7 +469,7 @@ impl View {
 fn save_or_toast(settings: &AutoBackupSettings, toast: &adw::ToastOverlay) {
     if let Err(error) = auto_backup::save_settings(settings) {
         tracing::warn!(%error, "backup settings could not be saved");
-        toast.add_toast(adw::Toast::new(&tr("backups-settings-save-failed")));
+        toast.add_toast(crate::ui::toast::plain(&tr("backups-settings-save-failed")));
     }
 }
 
@@ -668,7 +668,9 @@ pub(super) fn build(deps: BackupsDeps) -> BackupsPage {
                 if let Some(view) = weak.upgrade() {
                     if let Some(record) = record {
                         view.toast
-                            .add_toast(adw::Toast::new(&auto_backup::toast_message(&record)));
+                            .add_toast(crate::ui::toast::plain(&auto_backup::toast_message(
+                                &record,
+                            )));
                     }
                     view.render();
                 }
@@ -769,7 +771,7 @@ pub(super) fn build(deps: BackupsDeps) -> BackupsPage {
                     Err(()) => tr("backups-restore-test-failed"),
                 };
                 view.restore_row.set_subtitle(&message);
-                view.toast.add_toast(adw::Toast::new(&message));
+                view.toast.add_toast(crate::ui::toast::plain(&message));
             });
         });
     }

@@ -1,5 +1,12 @@
 /* Toasts and tooltips */
 
+    /* Every toast: ink background, white text, translucent white pill buttons.
+       libadwaita builds a toast from a label.heading (the message), a button.text-button
+       (the optional action) and a flat circular close button. The generic rules for those
+       classes (01-base.css, 02-buttons.css) are more specific than a bare "toast label" or
+       "toast button", so each one is restated here behind the toast prefix: without that,
+       the message turns ink on ink and the action button white on white. */
+
     toast {
         background: @hv_text;
         color: @hv_on_brand;
@@ -9,25 +16,51 @@
     }
 
     toast label,
+    toast label.heading,
+    toast image,
     toast button,
-    toast image {
+    toast button.text-button,
+    toast button.flat {
         color: @hv_on_brand;
     }
 
-    toast button {
+    toast button,
+    toast button.text-button,
+    toast button.flat {
         background: alpha(@hv_on_brand, 0.12);
         border: none;
         border-radius: 999px;
+        box-shadow: none;
         transition: background-color 150ms ease, box-shadow 150ms ease;
     }
 
-    toast button:hover:not(:disabled) {
+    /* The action ("Show trash"…) reads as a button, not as more message text. */
+    toast button.text-button {
+        padding: 4px 14px;
+        font-weight: 600;
+    }
+
+    toast button:hover:not(:disabled),
+    toast button.text-button:hover:not(:disabled),
+    toast button.flat:hover:not(:disabled) {
         background: alpha(@hv_on_brand, 0.20);
         box-shadow: none;
     }
 
-    toast button:active:not(:disabled) {
+    toast button:active:not(:disabled),
+    toast button.text-button:active:not(:disabled),
+    toast button.flat:active:not(:disabled) {
         background: alpha(@hv_on_brand, 0.28);
+        box-shadow: none;
+    }
+
+    /* An action that cannot run (no target) stays in the toast palette, dimmed, instead of
+       the light grey of a disabled button on a page. */
+    toast button:disabled,
+    toast button.text-button:disabled:not(.flat),
+    toast button.flat:disabled {
+        background: alpha(@hv_on_brand, 0.06);
+        color: alpha(@hv_on_brand, 0.55);
         box-shadow: none;
     }
 

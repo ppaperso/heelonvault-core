@@ -167,9 +167,14 @@ then update the entry.
 
 ### Delete or recover a deleted entry
 
-Deleting a secret moves it to the **trash**. Open the trash to restore the entry
-or delete it permanently. **Empty trash** is irreversible in the current
-database; an earlier backup, if available, is a separate recovery option.
+Deleting a secret moves it to the **trash**; the notification that follows
+offers **Show trash**. The **Trash** sidebar entry, under the categories, shows
+how many secrets are waiting and opens the list in the main panel: type, login,
+original vault and deletion date of each secret. **Restore** puts it back in
+its vault; **Delete permanently** (trash icon) erases it after confirmation.
+**Empty trash** erases the deleted secrets of all your vaults. Both actions are
+irreversible in the current database; an earlier backup, if available, is a
+separate recovery option.
 
 ## Search and organize
 
