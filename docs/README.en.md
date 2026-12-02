@@ -2,7 +2,8 @@
 
 Language: EN | [FR](README.md)
 
-This documentation is published at [doc.heelonvault.heelonys.fr](https://doc.heelonvault.heelonys.fr/en/).
+This documentation is published at
+[doc.heelonvault.heelonys.fr](https://doc.heelonvault.heelonys.fr/en/).
 
 ## Using HeelonVault
 
@@ -24,9 +25,10 @@ This documentation is published at [doc.heelonvault.heelonys.fr](https://doc.hee
 
 ## Contributing
 
-- [Contribution guide](../CONTRIBUTING.md) and [code of conduct](../CODE_OF_CONDUCT.en.md)
-- [Internal documentation](internal/README.md) (development, release, packaging): available on
-  GitHub, not published on the site.
+- [Contribution guide](../CONTRIBUTING.md) and [code of
+  conduct](../CODE_OF_CONDUCT.en.md)
+- [Internal documentation](internal/README.md) (development, release,
+  packaging): available on GitHub, not published on the site.
 
 ## Downloads and integrity
 

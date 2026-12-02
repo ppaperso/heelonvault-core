@@ -2,11 +2,12 @@
 
 ## Scope
 
-The user guides use real production GTK widgets, styles and translations rendered
-with synthetic data. They are not mockups, recordings of a personal account or
-proof of a complete end-to-end user session. The security report and available
-release are simulated; the release shown is not a publication announcement.
-No recovery phrase, private key, TOTP seed or usable credential is captured.
+The user guides use real production GTK widgets, styles and translations
+rendered with synthetic data. They are not mockups, recordings of a personal
+account or proof of a complete end-to-end user session. The security report and
+available release are simulated; the release shown is not a publication
+announcement. No recovery phrase, private key, TOTP seed or usable credential is
+captured.
 
 The capture scenarios cover cards/list, search, all four editor types, the
 security center, Community/Professional profiles and update discovery. Startup,
@@ -24,20 +25,21 @@ bash scripts/generate-user-guide-screenshots.sh
 bash scripts/check-user-guide-assets.sh
 ```
 
-Use a Wayland display at least 1600 by 1500 pixels, or the isolated headless runner
-(requires `labwc`, `wlr-randr`, `wayland-utils`, `dbus-daemon` and `at-spi2-core`):
+Use a Wayland display at least 1600 by 1500 pixels, or the isolated headless
+runner (requires `labwc`, `wlr-randr`, `wayland-utils`, `dbus-daemon` and
+`at-spi2-core`):
 
 ```sh
 dbus-run-session -- bash scripts/run-wayland-tests.sh \
   bash scripts/generate-user-guide-screenshots.sh
 ```
 
-The manual `user-guide-screenshots` workflow uses Ubuntu 24.04 with headless Wayland,
-fatal warnings and the simple input module. It no longer depends on Xvfb/X11.
-It uploads only images and their manifest for review, never build directories,
-private sources or a database. It does not commit, merge or publish anything.
-Download and inspect the artifact before replacing committed images. This
-workflow is intentionally not triggered on ordinary PRs.
+The manual `user-guide-screenshots` workflow uses Ubuntu 24.04 with headless
+Wayland, fatal warnings and the simple input module. It no longer depends on
+Xvfb/X11. It uploads only images and their manifest for review, never build
+directories, private sources or a database. It does not commit, merge or publish
+anything. Download and inspect the artifact before replacing committed images.
+This workflow is intentionally not triggered on ordinary PRs.
 
 Generation runs an ignored documentation-only test in a separate process per
 language. It isolates XDG configuration/data/state, uses in-memory SQLite and

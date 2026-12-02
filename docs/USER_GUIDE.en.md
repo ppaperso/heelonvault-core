@@ -2,33 +2,59 @@
 
 Language: EN | [FR](USER_GUIDE.md)
 
-HeelonVault keeps your secrets in a local database. This guide follows everyday tasks; visible actions depend on your account role, vault permissions and activated edition.
+HeelonVault keeps your secrets in a local database. This guide follows everyday
+tasks; visible actions depend on your account role, vault permissions and
+activated edition.
 
-**Linux is the primary platform, followed by Windows 11.** macOS development and distribution are temporarily paused because of window-control and clipboard issues. No new DMGs are published; older ones are not recommended for production. See [platform status](QUICKSTART.md).
+**Linux is the primary platform, followed by Windows 11.** macOS development and
+distribution are temporarily paused because of window-control and clipboard
+issues. No new DMGs are published; older ones are not recommended for
+production. See [platform status](QUICKSTART.md).
 
-Screenshots show **real production components on Linux**, assembled in test scenarios with a demonstration database and fictitious data, not in a real user session. Vault and editor views illustrate their components without necessarily reproducing the entire window or every header element. Appearance, file pickers and some integrations may differ on Windows and macOS: these screenshots are not validation on those platforms.
+Screenshots show **real production components on Linux**, assembled in test
+scenarios with a demonstration database and fictitious data, not in a real user
+session. Vault and editor views illustrate their components without necessarily
+reproducing the entire window or every header element. Appearance, file pickers
+and some integrations may differ on Windows and macOS: these screenshots are not
+validation on those platforms.
 
 ## Get started
 
 1. Open HeelonVault from your system's application launcher.
-2. On first launch, follow the wizard to create the initial administrator account and choose a strong master password.
-3. Record the **24-word recovery phrase**, in order, on a safe medium separate from your computer. Do not share it.
-4. Finish the wizard, then sign in with the account you created. Creating the account does not automatically open a session.
+2. On first launch, follow the wizard to create the initial administrator
+   account and choose a strong master password.
+3. Record the **24-word recovery phrase**, in order, on a safe medium separate
+   from your computer. Do not share it.
+4. Finish the wizard, then sign in with the account you created. Creating the
+   account does not automatically open a session.
 5. Select a vault or create one before adding your secrets.
-6. From **Profile & Security**, export an encrypted `.hvb` backup and keep it off this computer.
+6. From **Profile & Security**, export an encrypted `.hvb` backup and keep it
+   off this computer.
 
-**Prepare now:** the phrase protects recovery, but does not contain your data. The recovery workflow offered at sign-in requires **the `.hvb` file and its matching phrase**. See [Back up and restore](#import-back-up-and-restore).
+**Prepare now:** the phrase protects recovery, but does not contain your data.
+The recovery workflow offered at sign-in requires **the `.hvb` file and its
+matching phrase**. See [Back up and restore](#import-back-up-and-restore).
 
-For subsequent sign-ins, enter your username and master password. If two-factor authentication is enabled, also supply the TOTP code from your authenticator app.
+For subsequent sign-ins, enter your username and master password. If two-factor
+authentication is enabled, also supply the TOTP code from your authenticator
+app.
 
 ## Find your way around
 
-- **Sidebar:** select a vault, filter by secret **type** (passwords, API tokens, SSH keys, documents), open the trash, security center and profile; administration entries depend on your permissions.
-- **Main area:** search, filter, sort and browse secrets within the selected scope.
-- **Window controls:** add a secret, change the layout and monitor clipboard-related exposure; component screenshots do not necessarily show all these elements.
-- **Editor and profile pages:** work without losing sidebar navigation, then return to your entries.
+- **Sidebar:** select a vault, filter by secret **type** (passwords, API tokens,
+  SSH keys, documents), open the trash, security center and profile;
+  administration entries depend on your permissions.
+- **Main area:** search, filter, sort and browse secrets within the selected
+  scope.
+- **Window controls:** add a secret, change the layout and monitor
+  clipboard-related exposure; component screenshots do not necessarily show all
+  these elements.
+- **Editor and profile pages:** work without losing sidebar navigation, then
+  return to your entries.
 
-**Cards** and **list** show the same secrets and use the same search and filtering logic. Choose cards for visual browsing or the list for a more compact view.
+**Cards** and **list** show the same secrets and use the same search and
+filtering logic. Choose cards for visual browsing or the list for a more compact
+view.
 
 ![Demonstration vault in card layout](images/user-guide/en/dashboard-grid.png)
 
@@ -40,10 +66,20 @@ For subsequent sign-ins, enter your username and master password. If two-factor 
 
 1. Choose the destination vault, then the add action.
 2. Select the type and enter a title and the required value.
-3. Complete useful fields: login, URL, notes, category, tags or validity, as offered by the form.
+3. Complete useful fields: login, URL, notes, category, tags or validity, as
+   offered by the form.
 4. Save, then check that the entry appears in the correct vault.
 
-The **category** (one, for example "Work") and **tags** (up to 5, for example "prod", "client-a") help you find secrets; they are independent of the type. Type to pick a value already used in the displayed vaults or create one: Enter, Tab or a comma turns it into a badge, the cross or Backspace removes it. The **?** button explains their use. On the dashboard, the category and first tags appear as badges on each card (the category and a "+N" counter in list mode); click a badge to run the matching search, for example `tag:prod`. You can also search them directly with `category:` and `tag:`.
+The **category** (one, for example "Work") and **tags** (up to 5, for example
+"prod", "client-a") help you find secrets; they are independent of the type.
+Type to pick a value already used in the displayed vaults or create one: Enter,
+Tab or a comma turns it into a badge, the cross or Backspace removes it. The
+**?** button explains their use. On the dashboard, the category and first tags
+appear as badges on each card (the category and a "+N" counter in list mode);
+click a badge to run the matching search, for example `tag:prod`. You can also
+search them directly with `category:` and `tag:`.
+
+<!-- markdownlint-disable MD013 -->
 
 | Type | What to enter | Important |
 | --- | --- | --- |
@@ -52,20 +88,42 @@ The **category** (one, for example "Work") and **tags** (up to 5, for example "p
 | **SSH key** | Private key; public key and passphrase if needed | Do not confuse the public key you distribute with the private key you must protect. |
 | **Secure document** | Document path and optional MIME type | The current form stores the **path as the secret value**, not the file's contents. It is not an encrypted attachment or a document backup. |
 
+<!-- markdownlint-enable MD013 -->
+
 ### Generate a password or a passphrase
 
-Above the field, choose **Password** (random characters) or **Passphrase** (random words, easier to remember and to type). The choice is saved with the entry: it tells them apart on the dashboard and in search.
+Above the field, choose **Password** (random characters) or **Passphrase**
+(random words, easier to remember and to type). The choice is saved with the
+entry: it tells them apart on the dashboard and in search.
 
 The **Generate** button opens the generator, which proposes a value at once:
 
-- **Password**: length, character classes (lowercase, uppercase, digits, symbols) and exclusion of look-alike characters (`l`, `I`, `O`, `0`, `1`). At least one character of each enabled class is guaranteed.
-- **Passphrase**: number of words, language (English, or French without accents so it is easy to type on any keyboard), separator, capitalization, extra digits and symbols.
+- **Password**: length, character classes (lowercase, uppercase, digits,
+  symbols) and exclusion of look-alike characters (`l`, `I`, `O`, `0`, `1`). At
+  least one character of each enabled class is guaranteed.
+- **Passphrase**: number of words, language (English, or French without accents
+  so it is easy to type on any keyboard), separator, capitalization, extra
+  digits and symbols.
 
-The preview colors digits and symbols to ease reading. Strength is shown in entropy bits with the ANSSI level (below 64 bits: very weak; 64 to 80: weak; 80 to 100: medium; 100 and above: strong). The generator never goes below **80 bits**, the minimum recommended by the French data protection authority (CNIL) for a password used alone: the minimum length or number of words adapts to the selected options. The defaults exceed 100 bits.
+The preview colors digits and symbols to ease reading. Strength is shown in
+entropy bits with the ANSSI level (below 64 bits: very weak; 64 to 80: weak; 80
+to 100: medium; 100 and above: strong). The generator never goes below **80
+bits**, the minimum recommended by the French data protection authority (CNIL)
+for a password used alone: the minimum length or number of words adapts to the
+selected options. The defaults exceed 100 bits.
 
-**Regenerate** proposes another value; **Use** puts it in the field. If the field already holds a different value, the application asks for confirmation before replacing it. The last settings used are remembered on this computer (never the generated value). When a generated value is saved, its settings are saved too: when editing, the generator reuses them so you can renew the value the same way.
+**Regenerate** proposes another value; **Use** puts it in the field. If the
+field already holds a different value, the application asks for confirmation
+before replacing it. The last settings used are remembered on this computer
+(never the generated value). When a generated value is saved, its settings are
+saved too: when editing, the generator reuses them so you can renew the value
+the same way.
 
-You can still type or paste a value yourself, for example to meet a site's rules. The strength indicator then shows the character classes present, or the number of words for a passphrase. From 20 characters on, character classes are no longer required, but a few common words glued together are still reported as weak.
+You can still type or paste a value yourself, for example to meet a site's
+rules. The strength indicator then shows the character classes present, or the
+number of words for a passphrase. From 20 characters on, character classes are
+no longer required, but a few common words glued together are still reported as
+weak.
 
 ![Editing a fictitious password](images/user-guide/en/editor-password.png)
 
@@ -73,52 +131,71 @@ You can still type or paste a value yourself, for example to meet a site's rules
 
 ![Editing a fictitious SSH key](images/user-guide/en/editor-ssh.png)
 
-![Secure document: a path reference, without importing the file](images/user-guide/en/editor-document.png)
+![Secure document: a path reference, without importing the
+file](images/user-guide/en/editor-document.png)
 
 ### View, copy and edit
 
-Open an entry to edit it. Prefer copy actions to leaving a sensitive value visible. Copying a password decrypts it on demand and rechecks access to the vault.
+Open an entry to edit it. Prefer copy actions to leaving a sensitive value
+visible. Copying a password decrypts it on demand and rechecks access to the
+vault.
 
 While saving or deleting, the editor stays disabled until the result arrives.
-Wait for completion before opening another editor or closing the window. If the operation
-fails, the form remains available to correct the information or retry.
+Wait for completion before opening another editor or closing the window. If the
+operation fails, the form remains available to correct the information or retry.
 
-**Ctrl+S** saves using the same validation as the Save button. The form becomes editable
-only after its initial load. **Unsaved changes** disappears if you restore the original
-values. Back, Cancel, another editor, sidebar navigation and window closure ask before
-discarding changes; **Keep editing** is the default and does not change the selected vault
-or filters. **Discard changes** leaves without saving.
+**Ctrl+S** saves using the same validation as the Save button. The form becomes
+editable only after its initial load. **Unsaved changes** disappears if you
+restore the original values. Back, Cancel, another editor, sidebar navigation
+and window closure ask before discarding changes; **Keep editing** is the
+default and does not change the selected vault or filters. **Discard changes**
+leaves without saving.
 
-Security locking takes priority: it discards the draft without confirmation. Drafts are
-not written to disk or restored after unlocking. An already started save may still finish,
-but its late result cannot reopen the editor or navigate the locked session.
+Security locking takes priority: it discards the draft without confirmation.
+Drafts are not written to disk or restored after unlocking. An already started
+save may still finish, but its late result cannot reopen the editor or navigate
+the locked session.
 
-The clipboard indicator reports copies tracked by HeelonVault and their clearing countdown; click it to clear immediately. It does not guarantee the absence of secrets elsewhere in memory or the removal of clipboard history and copies already made by other applications.
+The clipboard indicator reports copies tracked by HeelonVault and their clearing
+countdown; click it to clear immediately. It does not guarantee the absence of
+secrets elsewhere in memory or the removal of clipboard history and copies
+already made by other applications.
 
-A validity date helps identify entries that need renewing: it does not revoke credentials at the external service. Change the secret on that service first, then update the entry.
+A validity date helps identify entries that need renewing: it does not revoke
+credentials at the external service. Change the secret on that service first,
+then update the entry.
 
 ### Delete or recover a deleted entry
 
-Deleting a secret moves it to the **trash**. Open the trash to restore the entry or delete it permanently. **Empty trash** is irreversible in the current database; an earlier backup, if available, is a separate recovery option.
+Deleting a secret moves it to the **trash**. Open the trash to restore the entry
+or delete it permanently. **Empty trash** is irreversible in the current
+database; an earlier backup, if available, is a separate recovery option.
 
 ## Search and organize
 
-Search uses the **active vault** by default. Enable **MultiVault** to search across vaults you can access. Searching does not grant additional permissions.
+Search uses the **active vault** by default. Enable **MultiVault** to search
+across vaults you can access. Searching does not grant additional permissions.
 
-The list reports whether loading is complete, partial or unavailable. For partial results,
-the banner counts inaccessible vaults and unreadable entries: these are excluded from the
-displayed list and its audit counts. Audit counts (weak passwords, duplicates) and status
-chips (non-compliant, incomplete, never used) are hidden when they are zero: in this state,
-a missing or zero count does **not** prove that the vaults are empty or free of security
-findings. Use **Retry loading** after resolving access
-or data problems. A complete empty result and a loading failure have different messages.
-The filter summary shows visible/loaded entry counts, the selected type and audit filter,
-and whether search is active. Clear filters before concluding that no entry matches.
-During a reload, old entries and copy actions are removed and counts display `-` or are
-hidden, never zero;
-late results from a previous scope or locked session cannot repopulate the list.
+The list reports whether loading is complete, partial or unavailable. For
+partial results, the banner counts inaccessible vaults and unreadable entries:
+these are excluded from the displayed list and its audit counts. Audit counts
+(weak passwords, duplicates) and status chips (non-compliant, incomplete, never
+used) are hidden when they are zero: in this state, a missing or zero count does
+**not** prove that the vaults are empty or free of security findings. Use
+**Retry loading** after resolving access or data problems. A complete empty
+result and a loading failure have different messages. The filter summary shows
+visible/loaded entry counts, the selected type and audit filter, and whether
+search is active. Clear filters before concluding that no entry matches. During
+a reload, old entries and copy actions are removed and counts display `-` or are
+hidden, never zero; late results from a previous scope or locked session cannot
+repopulate the list.
 
-Plain terms search the title, login, email, URL, notes, category, tags, type and vault name. Matching is case-insensitive and normalizes common accented characters; sufficiently long terms have light typo tolerance. Search does not inspect decrypted secret values.
+Plain terms search the title, login, email, URL, notes, category, tags, type and
+vault name. Matching is case-insensitive and normalizes common accented
+characters; sufficiently long terms have light typo tolerance. Search does not
+inspect decrypted secret values.
+
+<!-- markdownlint-disable MD013 -->
 
 | Example | Purpose |
 | --- | --- |
@@ -131,49 +208,86 @@ Plain terms search the title, login, email, URL, notes, category, tags, type and
 | `title:portal login:alice` | Combine criteria |
 | `#health` or `#sante` | Find healthcare-related accounts (medical services, health insurance…), not security findings |
 
-The prefixes `url:`, `notes:` and `category:` are also available. In the sidebar, the **Types** section separates **Passwords** and **Passphrases**; on the dashboard, a passphrase carries a **Passphrase** badge that runs this search when clicked. Combine search with filters, sorting and vault selection; if results are empty, first remove filters and check the scope.
+<!-- markdownlint-enable MD013 -->
+
+The prefixes `url:`, `notes:` and `category:` are also available. In the
+sidebar, the **Types** section separates **Passwords** and **Passphrases**; on
+the dashboard, a passphrase carries a **Passphrase** badge that runs this search
+when clicked. Combine search with filters, sorting and vault selection; if
+results are empty, first remove filters and check the scope.
 
 ![Searching demonstration entries](images/user-guide/en/search.png)
 
-**Shortcuts:** `Ctrl+F` focuses search. While the secret list has focus, arrow keys move the selection; `Ctrl+C` copies the password, `Ctrl+L` the login and `Ctrl+U` opens the URL when the action is available. Command can replace Ctrl depending on the platform. These actions should not intercept typing in a form.
+**Shortcuts:** `Ctrl+F` focuses search. While the secret list has focus, arrow
+keys move the selection; `Ctrl+C` copies the password, `Ctrl+L` the login and
+`Ctrl+U` opens the URL when the action is available. Command can replace Ctrl
+depending on the platform. These actions should not intercept typing in a form.
 
 ## Review the security center
 
 1. Open the **Security center**.
 2. Choose **Analyze my vaults**; you can cancel the scan.
 3. Review findings, their source vaults and scan coverage.
-4. Open an affected entry to prepare a correction, then run the analysis again after editing.
+4. Open an affected entry to prepare a correction, then run the analysis again
+   after editing.
 
-![Security center with fictitious findings](images/user-guide/en/security-center.png)
+![Security center with fictitious
+findings](images/user-guide/en/security-center.png)
 
-The illustrated security center uses a different demonstration scenario from the vault views. Its findings therefore do not correspond to the counters in the vault screenshots, which may show zero; these are not the same analysis before and after corrections.
+The illustrated security center uses a different demonstration scenario from the
+vault views. Its findings therefore do not correspond to the counters in the
+vault screenshots, which may show zero; these are not the same analysis before
+and after corrections.
 
-The analysis runs **locally, without network requests**, across accessible vaults. It identifies weak or reused passwords, expired or soon-to-expire entries, invalid dates or metadata, unreadable values and URLs needing attention.
+The analysis runs **locally, without network requests**, across accessible
+vaults. It identifies weak or reused passwords, expired or soon-to-expire
+entries, invalid dates or metadata, unreadable values and URLs needing
+attention.
 
-An unavailable vault or unreadable password makes coverage incomplete: missing data must not be treated as healthy. No findings is neither proof of absence of compromise nor a compliance certification.
+An unavailable vault or unreadable password makes coverage incomplete: missing
+data must not be treated as healthy. No findings is neither proof of absence of
+compromise nor a compliance certification.
 
-To fix a reused password, expired token or exposed key, **change or revoke it on the relevant service first**, then update HeelonVault. Editing only the local entry does not secure the remote account.
+To fix a reused password, expired token or exposed key, **change or revoke it on
+the relevant service first**, then update HeelonVault. Editing only the local
+entry does not secure the remote account.
 
 ## Manage your account, session and recovery
 
 ### Set up your profile
 
-Open **Profile & Security** to edit the available account information, change your master password, choose a language and adjust protections. The sign-in username cannot be changed. Language changes apply immediately throughout the interface.
+Open **Profile & Security** to edit the available account information, change
+your master password, choose a language and adjust protections. The sign-in
+username cannot be changed. Language changes apply immediately throughout the
+interface.
 
-![Community profile and session protections](images/user-guide/en/profile-community.png)
+![Community profile and session
+protections](images/user-guide/en/profile-community.png)
 
-To change the master password, enter your current password, the new one and its confirmation. After success, check the PIN status: it remains valid if the account key has not changed; if the application reports that it was disabled after a key change, configure it again.
+To change the master password, enter your current password, the new one and its
+confirmation. After success, check the PIN status: it remains valid if the
+account key has not changed; if the application reports that it was disabled
+after a key change, configure it again.
 
 ### Lock and use a PIN
 
-- Choose automatic locking after **1, 5 or 30 minutes** of inactivity. **Never** disables it after a warning; avoid this setting on a computer left unattended.
+- Choose automatic locking after **1, 5 or 30 minutes** of inactivity. **Never**
+  disables it after a warning; avoid this setting on a computer left unattended.
 - Configure and confirm a **4–8 digit PIN** for quick unlock.
-- Both the PIN button at the top right and **Profile & Security** let you configure or disable it. Their status and the PIN checkmark in the protection summary update together, including when the cache expires.
-- The PIN protects a key cache **only in memory**, never saved to disk. It does not replace the master password after starting the application again.
-- The cache expires no later than **12 hours after creation**; unlocking does not extend that deadline. After **3 wrong attempts**, the cache is deleted and a full sign-in is required.
-- With a valid cache, automatic locking and the sign-out action can display the PIN screen. To return to full sign-in, choose **Use master password** there; to exit, use the quit-application action.
+- Both the PIN button at the top right and **Profile & Security** let you
+  configure or disable it. Their status and the PIN checkmark in the protection
+  summary update together, including when the cache expires.
+- The PIN protects a key cache **only in memory**, never saved to disk. It does
+  not replace the master password after starting the application again.
+- The cache expires no later than **12 hours after creation**; unlocking does
+  not extend that deadline. After **3 wrong attempts**, the cache is deleted and
+  a full sign-in is required.
+- With a valid cache, automatic locking and the sign-out action can display the
+  PIN screen. To return to full sign-in, choose **Use master password** there;
+  to exit, use the quit-application action.
 
-A PIN is neither a recovery phrase nor a backup. Do not rely on it after closing the application.
+A PIN is neither a recovery phrase nor a backup. Do not rely on it after closing
+the application.
 
 ### Enable two-factor authentication
 
@@ -183,11 +297,15 @@ In **Two-factor authentication (TOTP)**:
 2. Scan the QR code with your authenticator app, or enter the Base32 secret.
 3. Enter a **6-digit** code to confirm activation.
 
-Keep safe access to your authenticator. The QR code and Base32 secret are sensitive. Disabling two-factor authentication requires confirmation in the profile.
+Keep safe access to your authenticator. The QR code and Base32 secret are
+sensitive. Disabling two-factor authentication requires confirmation in the
+profile.
 
 ### Prepare for account recovery
 
 Distinguish these three items:
+
+<!-- markdownlint-disable MD013 -->
 
 | Item | Used to… | Does not replace… |
 | --- | --- | --- |
@@ -195,9 +313,15 @@ Distinguish these three items:
 | 24-word recovery phrase | Decrypt the matching backup and enable recovery of the account key it contains | The `.hvb` file itself |
 | `.hvb` backup | Keep an encrypted snapshot of the database | The phrase needed to open it |
 
-The phrase alone cannot recreate a lost database. The sign-in workflow **restores a backup** and sets a new password; it is not an in-place password reset of the current account.
+<!-- markdownlint-enable MD013 -->
 
-If the application says a phrase needs to be reattached to the account key, follow its instruction to export from the profile. An administrator can then produce a new recoverable backup. Keep phrases associated with their backups.
+The phrase alone cannot recreate a lost database. The sign-in workflow
+**restores a backup** and sets a new password; it is not an in-place password
+reset of the current account.
+
+If the application says a phrase needs to be reattached to the account key,
+follow its instruction to export from the profile. An administrator can then
+produce a new recoverable backup. Keep phrases associated with their backups.
 
 ## Import, back up and restore
 
@@ -205,69 +329,110 @@ If the application says a phrase needs to be reattached to the account key, foll
 
 From **Profile & Security → Data → CSV import**:
 
-1. Select a CSV whose header contains these **seven columns**, each present even when some values are empty:
+1. Select a CSV whose header contains these **seven columns**, each present even
+   when some values are empty:
 
    ```csv
    name,url,username,password,notes,category,tags
    Demo portal,https://example.com,alice-demo,fictitious-password,Example,Work,demo
    ```
 
-2. Check the preview and explicitly select the **destination vault**, where you need write permission.
+2. Check the preview and explicitly select the **destination vault**, where you
+   need write permission.
 3. Confirm the import and wait for progress to finish.
-4. Read the summary: imported rows, failures and reasons. Fix only rejected rows before retrying.
+4. Read the summary: imported rows, failures and reasons. Fix only rejected rows
+   before retrying.
 
-This import creates **Password** entries, not all four secret types. The `name`, `username` and `password` fields must be filled in. Limits are **10 MiB** and **10,000 data rows**. Exports from other managers may need their columns adapted; their native formats are not automatically accepted.
+This import creates **Password** entries, not all four secret types. The `name`,
+`username` and `password` fields must be filled in. Limits are **10 MiB** and
+**10,000 data rows**. Exports from other managers may need their columns
+adapted; their native formats are not automatically accepted.
 
-Processing tolerates individual row errors: some entries may already have been created despite failures. Reimporting the whole file can create duplicates. Some structural rejections produce a `csv_import_rejects_*.txt` report in the log directory; the summary provides its path when available.
+Processing tolerates individual row errors: some entries may already have been
+created despite failures. Reimporting the whole file can create duplicates. Some
+structural rejections produce a `csv_import_rejects_*.txt` report in the log
+directory; the summary provides its path when available.
 
-**The CSV contains plaintext secrets.** Protect it during transfer, then remove unnecessary copies and account for system backups.
+**The CSV contains plaintext secrets.** Protect it during transfer, then remove
+unnecessary copies and account for system backups.
 
 ### Export an encrypted backup
 
-Exporting `.hvb` is restricted to the **administrator** role in both Community and Professional. It covers **the whole database**, not just the active vault or displayed entries.
+Exporting `.hvb` is restricted to the **administrator** role in both Community
+and Professional. It covers **the whole database**, not just the active vault or
+displayed entries.
 
-![Community profile Data section: CSV import and encrypted backup](images/user-guide/en/profile-community-data.png)
+![Community profile Data section: CSV import and encrypted
+backup](images/user-guide/en/profile-community-data.png)
 
 1. In your profile, open **Encrypted backup (.hvb)**.
-2. Follow phrase verification: if one already exists, the application asks you to re-enter it; otherwise, it offers to generate a new one for you to record.
+2. Follow phrase verification: if one already exists, the application asks you
+   to re-enter it; otherwise, it offers to generate a new one for you to record.
 3. Choose the destination file and wait for confirmation of success.
-4. Keep the file and phrase on separate, safe media. Export fresh backups regularly.
+4. Keep the file and phrase on separate, safe media. Export fresh backups
+   regularly.
 
-If a new phrase is generated, do not assume an old one will open future exports. Keep the old file/phrase associations for backups already created.
+If a new phrase is generated, do not assume an old one will open future exports.
+Keep the old file/phrase associations for backups already created.
 
-Copying, printing or saving the phrase as TXT creates another sensitive copy: the TXT file is not an encrypted backup. An `.hvb` export does not include files merely referenced by **Secure document** entries.
+Copying, printing or saving the phrase as TXT creates another sensitive copy:
+the TXT file is not an encrypted backup. An `.hvb` export does not include files
+merely referenced by **Secure document** entries.
 
 ### Restore and choose a new password
 
-**Warning: this workflow replaces the database used by the application; it does not merge secrets.** Preserve current data before continuing. Changes made after the backup will not be recovered.
+**Warning: this workflow replaces the database used by the application; it does
+not merge secrets.** Preserve current data before continuing. Changes made after
+the backup will not be recovered.
 
 1. On the sign-in screen, choose **Restore my database**.
 2. Select the backup and enter its **24-word** phrase.
 3. Choose and confirm a strong new master password.
 4. Choose **Restore and restart**, then sign in after the restart.
-5. Read any warnings about unreadable secrets or skipped vaults. Also check two-factor authentication: it may be preserved; if the application reports that it was disabled, enable it again.
+5. Read any warnings about unreadable secrets or skipped vaults. Also check
+   two-factor authentication: it may be preserved; if the application reports
+   that it was disabled, enable it again.
 
-Recovery with a new password supports backups **containing a single account**. A multi-account backup can be exported, but this sign-in workflow does not support it. An account-key-format backup must also contain its recovery envelope; knowing a phrase does not make an older file without that envelope recoverable.
+Recovery with a new password supports backups **containing a single account**. A
+multi-account backup can be exported, but this sign-in workflow does not support
+it. An account-key-format backup must also contain its recovery envelope;
+knowing a phrase does not make an older file without that envelope recoverable.
 
-Restoration is prepared in a separate database before replacement. An incorrect phrase, altered file or incompatible format produces an error: do not delete the original or repeatedly experiment on irreplaceable data.
+Restoration is prepared in a separate database before replacement. An incorrect
+phrase, altered file or incompatible format produces an error: do not delete the
+original or repeatedly experiment on irreplaceable data.
 
 ## Administer with Professional
 
-The **Professional** edition and **administrator** role are separate requirements. A Professional license does not turn a standard user into an administrator.
+The **Professional** edition and **administrator** role are separate
+requirements. A Professional license does not turn a standard user into an
+administrator.
 
-![Professional profile with administration access](images/user-guide/en/profile-professional.png)
+![Professional profile with administration
+access](images/user-guide/en/profile-professional.png)
 
 From administration entries in the profile or navigation:
 
-![Professional profile administration section in a demonstration scenario](images/user-guide/en/profile-professional-data.png)
+![Professional profile administration section in a demonstration
+scenario](images/user-guide/en/profile-professional-data.png)
 
 - **Users:** manage accounts and roles, and use the password actions offered.
 - **Teams:** organize members and shared access.
-- **Audit and reports:** use the functions available for your license and permissions.
+- **Audit and reports:** use the functions available for your license and
+  permissions.
 
-The **Certify & Export** menu generates a signed PDF audit report covering 24 hours, 7 days or 30 days. It is saved in your Downloads folder (`HeelonVault_Audit_<days>j_<date>.pdf`) and opens with the password **`heelonvault`**, shown again when generation completes. This password is not a secret: it opens the report in any PDF reader, which allows printing and copying text but refuses modification and annotations. The report's integrity rests on its Ed25519 signature, whose SHA-256 fingerprint and public key appear at the bottom of the document.
+The **Certify & Export** menu generates a signed PDF audit report covering 24
+hours, 7 days or 30 days. It is saved in your Downloads folder
+(`HeelonVault_Audit_<days>j_<date>.pdf`) and opens with the password
+**`heelonvault`**, shown again when generation completes. This password is not a
+secret: it opens the report in any PDF reader, which allows printing and copying
+text but refuses modification and annotations. The report's integrity rests on
+its Ed25519 signature, whose SHA-256 fingerprint and public key appear at the
+bottom of the document.
 
 Do not confuse permission levels:
+
+<!-- markdownlint-disable MD013 -->
 
 | Level | Scope |
 | --- | --- |
@@ -275,39 +440,74 @@ Do not confuse permission levels:
 | Team **Leader / Member** | Leaders manage membership; this does not grant the global administrator role. |
 | Vault sharing **Read / Write / Admin** | View; view and edit; administer sharing and vault operations. Owners retain their permissions. |
 
-Sharing permissions require a real access path to the vault, directly or through a team. A global role does not mean a missing cryptographic key can be recreated. If an action is missing or denied, check the activated edition, account role and resource permissions.
+<!-- markdownlint-enable MD013 -->
 
-In Community, an administrator may see a locked presentation of Professional: it is not active access to multi-user features.
+Sharing permissions require a real access path to the vault, directly or through
+a team. A global role does not mean a missing cryptographic key can be
+recreated. If an action is missing or denied, check the activated edition,
+account role and resource permissions.
+
+In Community, an administrator may see a locked presentation of Professional: it
+is not active access to multi-user features.
 
 ## Manage updates and optional networking
 
 ### Check for an update
 
-In **Profile & Security → Application updates**, choose **Check now**. Manual checks work even when automatic checks are disabled.
+In **Profile & Security → Application updates**, choose **Check now**. Manual
+checks work even when automatic checks are disabled.
 
-If you allow them, automatic checks contact GitHub at startup, **at most once a day**. The setting applies to your user account on this computer (each user of a shared computer decides for themselves), not to your HeelonVault account. GitHub receives your IP address, but this check sends no vault, account or license data.
+If you allow them, automatic checks contact GitHub at startup, **at most once a
+day**. The setting applies to your user account on this computer (each user of a
+shared computer decides for themselves), not to your HeelonVault account. GitHub
+receives your IP address, but this check sends no vault, account or license
+data.
 
-![Initial consent to update checks and manual check control](images/user-guide/en/updates-consent.png)
+![Initial consent to update checks and manual check
+control](images/user-guide/en/updates-consent.png)
 
-![Demonstration update notification: simulated version, not an announcement of a real release](images/user-guide/en/updates-available.png)
+![Demonstration update notification: simulated version, not an announcement of a
+real release](images/user-guide/en/updates-available.png)
 
-The version displayed in this screenshot is **simulated for testing**: it does not announce an actual release.
+The version displayed in this screenshot is **simulated for testing**: it does
+not announce an actual release.
 
-When an update is offered, open the official release notes and downloads, then use the installation method appropriate for your system. **This workflow does not automatically download and install anything.** Back up before replacing the application.
+When an update is offered, open the official release notes and downloads, then
+use the installation method appropriate for your system. **This workflow does
+not automatically download and install anything.** Back up before replacing the
+application.
 
 ### Understand URL checks
 
-Local URL diagnostics highlight issues such as HTTP, invalid syntax or an internationalized domain. **HTTPS does not prove a site is trustworthy.**
+Local URL diagnostics highlight issues such as HTTP, invalid syntax or an
+internationalized domain. **HTTPS does not prove a site is trustworthy.**
 
-In the editor, this assessment appears under the URL field as a badge: neutral for an unchecked HTTPS address, orange for a point of attention (HTTP, internal host, internationalized domain), red for a URL to fix. Hover a badge for details; the ⓘ button gathers the explanations. The **Check** button only appears for a public HTTPS address; a second badge then shows the online check result, with its time in the tooltip. This result stays displayed if you return to the secret during the session, as long as the host (scheme, domain, port) is unchanged; it is never saved and is cleared when the session locks or you sign out. Without a URL, nothing is shown.
+In the editor, this assessment appears under the URL field as a badge: neutral
+for an unchecked HTTPS address, orange for a point of attention (HTTP, internal
+host, internationalized domain), red for a URL to fix. Hover a badge for
+details; the ⓘ button gathers the explanations. The **Check** button only
+appears for a public HTTPS address; a second badge then shows the online check
+result, with its time in the tooltip. This result stays displayed if you return
+to the secret during the session, as long as the host (scheme, domain, port) is
+unchanged; it is never saved and is cleared when the session locks or you sign
+out. Without a URL, nothing is shown.
 
-In the editor, an online DNS/TLS check is optional and requests consent **for each check**. The DNS resolver and destination server may observe the domain and your IP address. The check contacts the host, not the page: it sends no path, query parameters, secret, cookie or login. Internal addresses are blocked.
+In the editor, an online DNS/TLS check is optional and requests consent **for
+each check**. The DNS resolver and destination server may observe the domain and
+your IP address. The check contacts the host, not the page: it sends no path,
+query parameters, secret, cookie or login. Internal addresses are blocked.
 
-A valid TLS certificate guarantees neither the site's reputation nor the page's existence. A network failure is not proof that a domain is malicious. The security center does not make these connections.
+A valid TLS certificate guarantees neither the site's reputation nor the page's
+existence. A network failure is not proof that a domain is malicious. The
+security center does not make these connections.
 
-External links, opening a URL and any configured federated-authentication functions are other explicit network actions. Local secret-management tasks do not require URL or update checks to be enabled.
+External links, opening a URL and any configured federated-authentication
+functions are other explicit network actions. Local secret-management tasks do
+not require URL or update checks to be enabled.
 
 ## Troubleshoot
+
+<!-- markdownlint-disable MD013 -->
 
 | Problem | Checks and action |
 | --- | --- |
@@ -320,16 +520,25 @@ External links, opening a URL and any configured federated-authentication functi
 | Phrase rejected during restore | Use the phrase associated with that file, in the correct order. Also check format, integrity and the single-account limit. The phrase alone is insufficient. |
 | Update check unavailable | Check connectivity and try later; local operations remain available. |
 
-To identify your installation, use the **About** dialog, or these commands if the binary is accessible from your terminal:
+<!-- markdownlint-enable MD013 -->
+
+To identify your installation, use the **About** dialog, or these commands if
+the binary is accessible from your terminal:
 
 ```sh
 heelonvault --version
 heelonvault --startup-check
 ```
 
-`--version` prints the installed version without opening the database or interface. `--startup-check` initializes services and applies normal migrations, then exits without opening the interface: **it is not a read-only diagnostic**. Use it with the same installation and correct database; there is no restore command here to substitute for the graphical workflow.
+`--version` prints the installed version without opening the database or
+interface. `--startup-check` initializes services and applies normal migrations,
+then exits without opening the interface: **it is not a read-only diagnostic**.
+Use it with the same installation and correct database; there is no restore
+command here to substitute for the graphical workflow.
 
-Before sharing logs with support, remove sensitive information. Never attach your master password, recovery phrase, TOTP QR code, private key or a CSV containing secrets.
+Before sharing logs with support, remove sensitive information. Never attach
+your master password, recovery phrase, TOTP QR code, private key or a CSV
+containing secrets.
 
 ### Further reading
 

@@ -2,7 +2,8 @@
 
 Language: EN | [FR](SECURITY.fr.md)
 
-Scope: the HeelonVault desktop application (`crates/heelonvault-core`, `crates/heelonvault-app`).
+Scope: the HeelonVault desktop application (`crates/heelonvault-core`,
+`crates/heelonvault-app`).
 
 Language note / Note de langue:
 
@@ -24,31 +25,36 @@ Security goals:
 ### Security-center and link-check boundaries
 
 The security center is local: strength/reuse checks concern password items only;
-expiration and URL syntax concern item metadata. Missing/corrupt data is reported
-explicitly, not counted as healthy. Reports do not contain plaintext or password
-fingerprints and are cleared on session lock. They do not certify absence of compromise.
+expiration and URL syntax concern item metadata. Missing/corrupt data is
+reported explicitly, not counted as healthy. Reports do not contain plaintext or
+password fingerprints and are cleared on session lock. They do not certify
+absence of compromise.
 
-URL network checks are disabled until the user consents to an individual check in the
-editor. The separate `heelonvault-url-check` crate resolves and contacts only public
-destinations and validates a TLS handshake using bundled trusted roots. It sends no HTTP
-request, path, query, credential or cookie. The DNS resolver and destination can observe
-the hostname and client IP. Local/intranet destinations are blocked. A successful TLS
-check means only that the certificate validated for that host at that time; reputation,
-revocation status via online OCSP/CRL, page existence and site legitimacy are not assessed.
-No reputation provider is enabled. Core's no-network invariant remains tested.
+URL network checks are disabled until the user consents to an individual check
+in the editor. The separate `heelonvault-url-check` crate resolves and contacts
+only public destinations and validates a TLS handshake using bundled trusted
+roots. It sends no HTTP request, path, query, credential or cookie. The DNS
+resolver and destination can observe the hostname and client IP. Local/intranet
+destinations are blocked. A successful TLS check means only that the certificate
+validated for that host at that time; reputation, revocation status via online
+OCSP/CRL, page existence and site legitimacy are not assessed. No reputation
+provider is enabled. Core's no-network invariant remains tested.
 
-Optional application update checks run in the App layer, not Core. Automatic checks require
-explicit consent, stored per operating-system user, and are limited to one attempt every
-24 hours at startup; the profile offers a one-off manual check. Requests go only to the official GitHub releases
-API over HTTPS, with no token, vault, account or license data. GitHub can observe the client
-IP. Redirects are rejected; request duration and response size are bounded. Only stable
-semver releases are considered, and release links use the fixed official repository.
-The feature neither downloads nor installs packages and does not attest their authenticity.
-Network or configuration errors are never presented as an up-to-date result.
+Optional application update checks run in the App layer, not Core. Automatic
+checks require explicit consent, stored per operating-system user, and are
+limited to one attempt every 24 hours at startup; the profile offers a one-off
+manual check. Requests go only to the official GitHub releases API over HTTPS,
+with no token, vault, account or license data. GitHub can observe the client IP.
+Redirects are rejected; request duration and response size are bounded. Only
+stable semver releases are considered, and release links use the fixed official
+repository. The feature neither downloads nor installs packages and does not
+attest their authenticity. Network or configuration errors are never presented
+as an up-to-date result.
 
 Main assumptions:
 
-- if the OS account is fully compromised while the app is unlocked, attacker impact remains high;
+- if the OS account is fully compromised while the app is unlocked, attacker
+  impact remains high;
 - the project focuses on local storage security, not cloud account security.
 
 ## 2. Cryptography in Rust
@@ -86,7 +92,8 @@ Important:
 
 - no plaintext password is persisted;
 - changing password rotates salt and hash;
-- auth service supports shutdown signaling to block operations during controlled shutdown.
+- auth service supports shutdown signaling to block operations during controlled
+  shutdown.
 
 ## 4. Login Identifier UX and Security
 
@@ -117,11 +124,13 @@ Current session controls:
 - default auto-lock delay: 5 minutes
 - app returns to login screen on logout/auto-lock
 - close-window path triggers secure logout behavior
-- login flow enforces TOTP verification when 2FA is enabled for the resolved account
+- login flow enforces TOTP verification when 2FA is enabled for the resolved
+  account
 
 ## 6. Password Policy and ANSSI Positioning
 
-This project follows an internal baseline inspired by ANSSI guidance (long unique passphrases, no reuse, context-based hardening).
+This project follows an internal baseline inspired by ANSSI guidance (long
+unique passphrases, no reuse, context-based hardening).
 
 Current technical rules in Rust:
 
@@ -154,7 +163,8 @@ Data that may remain in clear text for UX/indexing reasons:
 
 Operational recommendation:
 
-- do not place highly sensitive values in metadata fields intended for search/display.
+- do not place highly sensitive values in metadata fields intended for
+  search/display.
 
 ## 8. 2FA Status
 
@@ -174,20 +184,44 @@ Audit position:
 
 ## 8.1 First-Admin Bootstrap and Recovery Key
 
-When the application starts with no admin account, a 3-step bootstrap wizard is presented:
+When the application starts with no admin account, a 3-step bootstrap wizard is
+presented:
 
-1. **Identity step** — the user provides a username and password (minimum strength enforced, confirmation required);
-2. **Oath step** — a 24-word BIP39-style mnemonic recovery phrase is generated via `BackupService::generate_recovery_key()`. The user must verify two randomly drawn words before confirming, proving they have recorded the phrase;
-3. **Pending step** — `admin_service::bootstrap_first_admin_with_recovery()` runs in a background thread: it creates the account key, stores it encrypted under the password and under the recovery phrase, and stores a verifier of the phrase. On success **no session is opened**: the account key is wiped from memory and the regular sign-in screen is shown, username pre-filled.
+1. **Identity step** — the user provides a username and password (minimum
+   strength enforced, confirmation required);
+2. **Oath step** — a 24-word BIP39-style mnemonic recovery phrase is generated
+   via `BackupService::generate_recovery_key()`. The user must verify two
+   randomly drawn words before confirming, proving they have recorded the
+   phrase;
+3. **Pending step** — `admin_service::bootstrap_first_admin_with_recovery()`
+   runs in a background thread: it creates the account key, stores it encrypted
+   under the password and under the recovery phrase, and stores a verifier of
+   the phrase. On success **no session is opened**: the account key is wiped
+   from memory and the regular sign-in screen is shown, username pre-filled.
 
 Recovery key security properties:
 
 - generated from a cryptographically secure RNG (`getrandom`);
-- the phrase itself is never persisted in the database (only the account key sealed under it, and a verifier); it is the user's sole responsibility to store it safely;
-- clipboard copy sets a 60-second auto-clear timer; the clipboard is also wiped when the dialog closes;
-- on Linux/macOS, the clipboard content is served on demand through a custom provider that itself starts returning empty text once expired, so no unzeroized copy of the secret persists in memory beyond expiry. On **Windows**, GDK's clipboard backend (OLE/`IDataObject`) crashes with that same provider (`STATUS_ACCESS_VIOLATION` inside `libgtk-4-1.dll`, reproduced consistently); Windows instead uses GDK's built-in eager content provider, so the secret is copied into GDK-owned memory at copy time and cleared by overwriting the clipboard outright at expiry, rather than by the provider self-clearing on read. See `crates/heelonvault-app/src/ui/sensitive_clipboard.rs`.
-- after bootstrap, the recovery key can be re-exported at any time from `Profile & Security` (admin only), generating a new phrase wrapped in the same secure export dialog;
-- backup export/import (`.hvb` files) is gated behind `BackupApplicationService` which enforces RBAC: only admin-role users may perform these operations.
+- the phrase itself is never persisted in the database (only the account key
+  sealed under it, and a verifier); it is the user's sole responsibility to
+  store it safely;
+- clipboard copy sets a 60-second auto-clear timer; the clipboard is also wiped
+  when the dialog closes;
+- on Linux/macOS, the clipboard content is served on demand through a custom
+  provider that itself starts returning empty text once expired, so no
+  unzeroized copy of the secret persists in memory beyond expiry. On
+  **Windows**, GDK's clipboard backend (OLE/`IDataObject`) crashes with that
+  same provider (`STATUS_ACCESS_VIOLATION` inside `libgtk-4-1.dll`, reproduced
+  consistently); Windows instead uses GDK's built-in eager content provider, so
+  the secret is copied into GDK-owned memory at copy time and cleared by
+  overwriting the clipboard outright at expiry, rather than by the provider
+  self-clearing on read. See
+  `crates/heelonvault-app/src/ui/sensitive_clipboard.rs`.
+- after bootstrap, the recovery key can be re-exported at any time from
+  `Profile & Security` (admin only), generating a new phrase wrapped in the same
+  secure export dialog;
+- backup export/import (`.hvb` files) is gated behind `BackupApplicationService`
+  which enforces RBAC: only admin-role users may perform these operations.
 
 ## 9. Logging and Security Events
 
@@ -200,7 +234,8 @@ Current event coverage includes:
 Logging rules:
 
 - never log plaintext secrets;
-- keep technical details sufficient for incident triage without sensitive payload leakage.
+- keep technical details sufficient for incident triage without sensitive
+  payload leakage.
 
 ## 10. Security Testing
 
@@ -239,7 +274,8 @@ Confidentiality recommendation / Recommandation de confidentialite:
 
 - avoid sending plaintext secrets, full database files, or master passwords;
 - share minimal proof-of-concept and redacted logs;
-- if you need encrypted exchange, request secure keying instructions in your first message.
+- if you need encrypted exchange, request secure keying instructions in your
+  first message.
 
 Please include / Merci d'inclure:
 
@@ -260,6 +296,8 @@ Target response process (SLA) / Delais cibles de reponse:
 
 Use this matrix for fast intake prioritization before full CVSS scoring.
 
+<!-- markdownlint-disable MD013 -->
+
 | Priority | Exploitability | Impact on CIA | Operational target |
 | -------- | -------------- | ------------- | ------------------ |
 | P1 (Critical) | trivial or low-complexity remote exploit, no strong preconditions | high impact on confidentiality **and/or** integrity, or major availability loss | immediate handling, mitigation/fix target <= 7 days |
@@ -267,11 +305,16 @@ Use this matrix for fast intake prioritization before full CVSS scoring.
 | P3 (Medium) | exploit requires specific conditions, chaining, or user interaction | limited-to-moderate impact on confidentiality, integrity, availability | planned handling, mitigation/fix target <= 30 days |
 | P4 (Low) | difficult exploit path or theoretical only | low impact on confidentiality, integrity, availability | best effort in regular release cycle |
 
+<!-- markdownlint-enable MD013 -->
+
 CIA interpretation:
 
-- confidentiality: unauthorized disclosure of secrets, metadata, keys, or sensitive logs;
-- integrity: unauthorized modification of credentials, vault entries, or policy controls;
-- availability: lockout, crash loop, data corruption, or sustained denial of service.
+- confidentiality: unauthorized disclosure of secrets, metadata, keys, or
+  sensitive logs;
+- integrity: unauthorized modification of credentials, vault entries, or policy
+  controls;
+- availability: lockout, crash loop, data corruption, or sustained denial of
+  service.
 
 Remediation targets by severity:
 
@@ -282,7 +325,8 @@ Remediation targets by severity:
 
 Coordinated disclosure policy:
 
-- public disclosure only after a fix or mitigation is available, unless required by law;
+- public disclosure only after a fix or mitigation is available, unless required
+  by law;
 - reporters are credited (optional) after coordinated disclosure.
 
 ## 12. Compliance and Hardening Roadmap
@@ -290,8 +334,10 @@ Coordinated disclosure policy:
 Completed:
 
 - [x] MFA lifecycle hardened: TOTP activation/deactivation fully implemented
-- [x] Backup/recovery workflow secured: recovery key generation with clipboard auto-wipe, mandatory verification, RBAC-gated backup operations
-- [x] Audit trail for admin-sensitive operations (audit_log table, migration 0013)
+- [x] Backup/recovery workflow secured: recovery key generation with clipboard
+  auto-wipe, mandatory verification, RBAC-gated backup operations
+- [x] Audit trail for admin-sensitive operations (audit_log table,
+  migration 0013)
 
 Near-term priorities:
 
@@ -321,16 +367,18 @@ main, every pull request, and daily):
   `sbom.cyclonedx.json` at the repository root; the `check-sbom` CI job
   regenerates it on every relevant push and fails the build if the committed
   file has drifted from the actual dependency graph.
-- **Signed release SBOM**: on every `vX.Y.Z` tag, `.github/workflows/sbom-release.yml`
-  attaches `heelonvault-sbom-<tag>.cyclonedx.json` and its `.sha256` to the
-  [GitHub release](https://github.com/ppaperso/heelonvault-core/releases/latest),
-  with a Sigstore build-provenance attestation:
+- **Signed release SBOM**: on every `vX.Y.Z` tag,
+  `.github/workflows/sbom-release.yml` attaches
+  `heelonvault-sbom-<tag>.cyclonedx.json` and its `.sha256` to the [GitHub
+  release](https://github.com/ppaperso/heelonvault-core/releases/latest), with a
+  Sigstore build-provenance attestation:
   `gh attestation verify heelonvault-sbom-<tag>.cyclonedx.json --repo ppaperso/heelonvault-core`.
-- **Proprietary component**: `heelonvault-premium` (license verification, administration, teams,
-  audit report) is proprietary and its source is not public. It is listed in the SBOM with its
-  dependencies. On request, a customer's security teams (IT department, CISO, appointed auditor)
-  can be given read access to that source for audit purposes, under a non-disclosure agreement
-  or equivalent: contact `support@heelonys.fr`.
+- **Proprietary component**: `heelonvault-premium` (license verification,
+  administration, teams, audit report) is proprietary and its source is not
+  public. It is listed in the SBOM with its dependencies. On request, a
+  customer's security teams (IT department, CISO, appointed auditor) can be
+  given read access to that source for audit purposes, under a non-disclosure
+  agreement or equivalent: contact `support@heelonys.fr`.
 
 Regulatory context: the EU **Cyber Resilience Act (CRA)** introduces SBOM and
 vulnerability-handling obligations for manufacturers of products with digital

@@ -27,7 +27,8 @@ sources and build outputs must not be cached in this public repository.
 
 ### Development workflow
 
-1. Review the PR while its checks run; merge only after approval and green checks.
+1. Review the PR while its checks run; merge only after approval and green
+   checks.
 2. Refresh local `main` after merging and start the next PR immediately. The
    post-merge validation may run concurrently; it need not delay preparation.
 3. If `main` fails, investigate before further merges. Require successful
@@ -51,12 +52,15 @@ No workflow automatically merges a PR or publishes a release.
 ## Executive Summary
 
 The current CI pipeline (`ci.yml`) has fundamental structural issues causing:
+
 - **80% resource waste**: Jobs execute in parallel despite dependencies
 - **False positives**: SBOM validation passes even when builds fail
 - **Blind failures**: Impossible to diagnose root causes without detailed logs
-- **Code duplication**: 40% of workflow is repeated logic (checkout, build, package)
+- **Code duplication**: 40% of workflow is repeated logic (checkout, build,
+  package)
 
 **Root Cause of Recent Run #25908260725 Failures**:
+
 - Linux (build-and-verify): Failed on `cargo fmt --check` (formatting issues)
 - macOS: Failed on dependency installation (Homebrew timeout/missing formula)
 - Windows: Failed on MSYS2 toolchain setup (conflicting package versions)
@@ -68,7 +72,9 @@ The current CI pipeline (`ci.yml`) has fundamental structural issues causing:
 ## Current Architecture Problems
 
 ### Problem 1: No Job Dependencies (Critical)
+
 **Current State**:
+
 ```yaml
 jobs:
   build-and-verify:
@@ -83,9 +89,11 @@ jobs:
     runs-on: ubuntu-24.04  # ← No `needs:` dependency!
 ```
 
-**Issue**: All 5 jobs execute in parallel. `check-sbom` succeeds even if all builds fail.
+**Issue**: All 5 jobs execute in parallel. `check-sbom` succeeds even if all
+builds fail.
 
-**Impact**: 
+**Impact**:
+
 - False sense of CI passing (1 green job on dashboard)
 - No early exit on critical failures
 - Wasted runner time (~$15/run in cloud)
@@ -93,7 +101,9 @@ jobs:
 ---
 
 ### Problem 2: Massive Code Duplication
+
 **Repeated across 3+ jobs**:
+
 ```yaml
 # Repeated 4 times (Ubuntu, Fedora, macOS, Windows)
 - Checkout
@@ -115,6 +125,7 @@ jobs:
 ```
 
 **Lines of Code**:
+
 - `build-and-verify`: 95 lines
 - `build-and-verify-fedora`: 85 lines (75% duplication)
 - `build-and-verify-macos`: 40 lines
@@ -124,7 +135,9 @@ jobs:
 ---
 
 ### Problem 3: No Fail-Fast Strategy
+
 **Current**: `build-and-verify` has 11 sequential steps:
+
 1. Checkout (fast)
 2. Install deps (slow)
 3. Install Rust (medium)
@@ -137,12 +150,15 @@ jobs:
 10. Package dist (instant)
 11. Smoke tests (medium)
 
-**Problem**: Formatting check is step 5, but most valuable if first. If it fails, steps 2-4 are wasted.
+**Problem**: Formatting check is step 5, but most valuable if first. If it
+fails, steps 2-4 are wasted.
 
 ---
 
 ### Problem 4: build-and-verify Too Heavy
+
 **Single job responsible for**:
+
 - Linux validation (fmt, lint, build)
 - Linux testing (test compilation, smoke tests)
 - Linux packaging (dist creation, scripts)
@@ -152,6 +168,7 @@ If any step fails, entire job marked red with no granular visibility.
 ---
 
 ### Problem 5: check-sbom Independent of Build Success
+
 ```yaml
 check-sbom:
   runs-on: ubuntu-24.04
@@ -163,13 +180,15 @@ check-sbom:
     - Compare with committed SBOM
 ```
 
-**Issue**: Executes even if `build-and-verify` failed. Should only run if builds succeeded.
+**Issue**: Executes even if `build-and-verify` failed. Should only run if builds
+succeeded.
 
 ---
 
 ## Proposed Solution: Three-Stage Pipeline
 
 ### **Stage 1: Validation (5 min, must-pass)**
+
 ```yaml
 validate-source:
   runs-on: ubuntu-24.04
@@ -184,12 +203,15 @@ validate-source:
 **Purpose**: Reject broken code immediately before any build attempts.
 
 **Win-Condition**: All checks pass → proceed to Stage 2  
-**Fail-Condition**: Any check fails → block all downstream jobs (saves 30+ min and $5)
+**Fail-Condition**: Any check fails → block all downstream jobs (saves 30+ min
+and $5)
 
 ---
 
 ### **Stage 2: Build (20 min, parallel)**
+
 Each platform runs in parallel:
+
 ```yaml
 build-and-verify:
   needs: [validate-source]
@@ -218,6 +240,7 @@ build-and-verify-windows:
 ```
 
 **Key Changes**:
+
 - All have explicit `needs: [validate-source]`
 - Parallel execution (independent builds)
 - Each platform isolated in its own job
@@ -226,6 +249,7 @@ build-and-verify-windows:
 ---
 
 ### **Stage 3: Verification (5 min)**
+
 ```yaml
 check-sbom:
   needs: [build-and-verify, build-and-verify-fedora, build-and-verify-macos, build-and-verify-windows]
@@ -241,6 +265,7 @@ publish-artifacts:
 ```
 
 **Dependencies**:
+
 - SBOM check waits for ALL builds to pass
 - Artifact publication waits for SBOM verification
 
@@ -249,6 +274,7 @@ publish-artifacts:
 ## Implementation Roadmap
 
 ### **Phase 1: Add Dependencies (5 min, highest priority)**
+
 **Action**: Add `needs:` directives
 
 ```yaml
@@ -270,6 +296,7 @@ check-sbom:
 ---
 
 ### **Phase 2: Extract Early Validation (20 min, medium priority)**
+
 **Action**: Create new `validate-source` job with early checks
 
 ```yaml
@@ -284,13 +311,15 @@ validate-source:
 ```
 
 **Add to all build jobs**:
+
 ```yaml
 build-and-verify:
   needs: [validate-source]
   # ...
 ```
 
-**Impact**: 
+**Impact**:
+
 - Saves ~15 min per failed-validation run
 - Clear separation of concerns
 - Faster feedback loop
@@ -302,7 +331,9 @@ build-and-verify:
 ---
 
 ### **Phase 3: Create Composite Action for DRY (30 min, medium priority)**
+
 **Create** `.github/actions/setup-rust-build/action.yml`:
+
 ```yaml
 name: Setup Rust Build
 description: Install and cache Rust toolchain with dependencies
@@ -336,6 +367,7 @@ runs:
 ```
 
 **Usage in each build job**:
+
 ```yaml
 build-and-verify:
   steps:
@@ -346,6 +378,7 @@ build-and-verify:
 ```
 
 **Impact**:
+
 - Reduce duplication from 255 → 150 lines
 - Single source of truth for setup logic
 - Easier maintenance
@@ -357,6 +390,7 @@ build-and-verify:
 ---
 
 ### **Phase 4: Add Dependency Caching (15 min, low priority)**
+
 **Action**: Cache system packages to speed up subsequent runs
 
 ```yaml
@@ -387,6 +421,7 @@ build-and-verify:
 ---
 
 ### **Phase 5: Add Visibility & Debugging (20 min, low priority)**
+
 **Action**: Add job summary and early debugging on failure
 
 ```yaml
@@ -410,7 +445,8 @@ build-and-verify:
     uname -a
 ```
 
-**Impact**: 
+**Impact**:
+
 - Clear visual summary on PR checks
 - Easier diagnosis of failures
 - Better historical tracking
@@ -424,7 +460,8 @@ build-and-verify:
 ## Expected Outcomes
 
 ### Before Optimization
-```
+
+```text
 Total Time: 60 min (parallel)
 ├─ Validate stage: ✅ (implicit, baked into build)
 ├─ Build stage: 20 min (all jobs parallel)
@@ -435,7 +472,8 @@ Cost: $15/run (4 runners × 15 min average)
 ```
 
 ### After Phase 1+2 (Recommended MVP)
-```
+
+```text
 Total Time: 35 min (15 min faster for validation failures)
 ├─ Validate stage: 5 min (fails fast, blocks downstream)
 ├─ Build stage: 20 min (if validation passes)
@@ -448,7 +486,8 @@ Savings: 50% faster on failures, 50% cheaper
 ```
 
 ### After All Phases (Full Optimization)
-```
+
+```text
 Total Time: 25 min
 ├─ Validate stage: 5 min (early exit on fail)
 ├─ Build stage: 15 min (faster deps via cache, no duplication)
@@ -464,13 +503,16 @@ Savings: 58% faster, 67% cheaper, much clearer feedback
 ## Quick Wins (Do Now)
 
 ### 1. Fix Immediate Format Issues ✅ DONE
+
 **Command**: `cargo fmt --all`  
 **Status**: Completed, pushed to remediation/dependabot-phase4-5
 
 ---
 
 ### 2. Add `needs:` to check-sbom (5 min)
-**Action**: 
+
+**Action**:
+
 ```yaml
 check-sbom:
   needs: 
@@ -485,6 +527,7 @@ check-sbom:
 ---
 
 ### 3. Create validate-source Job (20 min)
+
 **Action**: Extract fmt+clippy+desktop-file-validate into new job  
 **Effect**: Blocks builds on validation failure, saves ~15 min per run
 
@@ -493,7 +536,7 @@ check-sbom:
 ## Timeline
 
 | Phase | Component | Effort | Impact | Priority |
-|-------|-----------|--------|--------|----------|
+| ------- | ----------- | -------- | -------- | ---------- |
 | 1 | Add `needs:` directives | 5 min | High | **IMMEDIATE** |
 | 2 | Extract validate-source | 20 min | High | Week 1 |
 | 3 | Composite action | 30 min | Medium | Week 2 |
@@ -515,6 +558,7 @@ check-sbom:
 ## Rollback Strategy
 
 Each phase is independently deployable:
+
 - Phase 1 (needs): Zero risk, additive only
 - Phase 2 (validate): Zero risk, new isolated job
 - Phase 3 (composite): Test in feature branch before merging
@@ -524,6 +568,9 @@ Each phase is independently deployable:
 
 ## References
 
-- [GitHub Actions: Job Dependencies](https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#jobsjob_idneeds)
-- [GitHub Actions: Composite Actions](https://docs.github.com/en/actions/creating-actions/metadata-syntax-for-github-actions#composite)
-- [Rust Formatting Standards](https://rust-lang.github.io/api-guidelines/about.html)
+- [GitHub Actions: Job
+  Dependencies](https://docs.github.com/en/actions/using-workflows/workflow-syntax-for-github-actions#jobsjob_idneeds)
+- [GitHub Actions: Composite
+  Actions](https://docs.github.com/en/actions/creating-actions/metadata-syntax-for-github-actions#composite)
+- [Rust Formatting
+  Standards](https://rust-lang.github.io/api-guidelines/about.html)
