@@ -182,13 +182,18 @@ def generate_md():
     lines.append(
         "> **Machine-readable inventory:** The full SBOM (Software Bill of Materials) in"
     )
+    lines.append("> CycloneDX 1.4 JSON format is available at")
     lines.append(
-        "> CycloneDX 1.4 JSON format is available at [`sbom.cyclonedx.json`](../sbom.cyclonedx.json) (signed copy attached to each [GitHub release](https://github.com/ppaperso/heelonvault-core/releases/latest))."
+        "> [`sbom.cyclonedx.json`](../sbom.cyclonedx.json) (signed copy attached to each"
+    )
+    lines.append("> [GitHub")
+    lines.append(
+        "> release](https://github.com/ppaperso/heelonvault-core/releases/latest)). It is"
     )
     lines.append(
-        "> It is regenerated automatically on every release and can be ingested by tools"
+        "> regenerated automatically on every release and can be ingested by tools such"
     )
-    lines.append("> such as OWASP Dependency-Track, Grype, or Trivy.")
+    lines.append("> as OWASP Dependency-Track, Grype, or Trivy.")
     lines.append("")
     lines.append("## 1. System Libraries (dynamically linked at runtime)")
     lines.append("")
@@ -200,12 +205,17 @@ def generate_md():
     )
     lines.append("statically compiled into the HeelonVault executable.")
     lines.append("")
+    # Tables cannot be wrapped: scope the line-length exception to each table.
+    lines.append("<!-- markdownlint-disable MD013 -->")
+    lines.append("")
     lines.append("| Library | Version | License | Source |")
     lines.append("| ------- | ------- | ------- | ------ |")
     for lib in system_libs:
         lines.append(
-            f"| {lib['name']} | {lib['version']} | {lib['license']} | {lib['source']} |"
+            f"| {lib['name']} | {lib['version']} | {lib['license']} | <{lib['source']}> |"
         )
+    lines.append("")
+    lines.append("<!-- markdownlint-enable MD013 -->")
     lines.append("")
     lines.append(
         "> In compliance with LGPL-2.1, users may replace these libraries with compatible"
@@ -258,6 +268,8 @@ def generate_md():
     lines.append("---")
     lines.append("")
     lines.append("## 3. License Summary")
+    lines.append("")
+    lines.append("<!-- markdownlint-disable MD013 -->")
     lines.append("")
     lines.append("| License | Count | Notes |")
     lines.append("| ------- | ----- | ----- |")
@@ -332,6 +344,8 @@ def generate_md():
     )
 
     lines.append("")
+    lines.append("<!-- markdownlint-enable MD013 -->")
+    lines.append("")
     lines.append(
         "> No copyleft licenses (GPL, LGPL, AGPL, EUPL) are present in the statically"
     )
@@ -349,7 +363,6 @@ def generate_md():
         "cargo metadata --format-version 1 | python3 scripts/gen-third-party-licenses.py"
     )
     lines.append("```")
-    lines.append("")
 
     return "\n".join(lines)
 

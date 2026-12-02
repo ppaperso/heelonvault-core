@@ -3,8 +3,8 @@
 ## Objectif et perimetre
 
 Actualiser les graphes Cargo de Core/App et Premium, corriger le controle
-supply-chain et conserver la compatibilite des coffres, sauvegardes et phrases de
-recuperation. Les deux depots restent des unites de livraison distinctes :
+supply-chain et conserver la compatibilite des coffres, sauvegardes et phrases
+de recuperation. Les deux depots restent des unites de livraison distinctes :
 chacun conserve son propre `Cargo.lock`. Aucune base utilisateur n'est modifiee.
 
 ## Maintenance corrective du 24 octobre 2026
@@ -83,7 +83,8 @@ Cette maintenance succede aux resultats historiques ci-dessous :
    - Lire les changements upstream et etablir des vecteurs de reference avant
      de changer la contrainte majeure.
    - Tester les correspondances entropie/phrase, le checksum, les entrees
-     invalides, le dechiffrement d'une sauvegarde historique et son verificateur.
+     invalides, le dechiffrement d'une sauvegarde historique et son
+     verificateur.
    - Ne pas changer le format des phrases, leur normalisation ou la derivation
      des cles ; verifier que l'API publique de Core reste compatible.
 5. **Validation finale et SBOM**
@@ -131,6 +132,8 @@ retablir une version vulnerable et ne jamais supprimer le travail d'autrui.
 
 Toutes les phases locales ont ete executees dans l'ordre indique :
 
+<!-- markdownlint-disable MD013 -->
+
 | Controle | Core/App | Premium autonome |
 | --- | --- | --- |
 | Correctifs RustSec | Rustls 0.23.46, Quinn-proto 0.11.19 | Identiques |
@@ -141,6 +144,8 @@ Toutes les phases locales ont ete executees dans l'ordre indique :
 | Tests reels, toutes cibles et fonctionnalites | 322 reussis, aucun ignore | 18 reussis, aucun ignore |
 | Audit des lockfiles, avertissements interdits | Aucun avis ni avertissement | Aucun avis ni avertissement |
 | Cargo-deny, toutes fonctionnalites, avertissements interdits | Toutes politiques OK | Advisories OK |
+
+<!-- markdownlint-enable MD013 -->
 
 - Les six tests de sauvegarde existants et quatre tests de compatibilite sont
   passes avant et apres migration BIP39. Les donnees publiques figees avec

@@ -7,13 +7,17 @@ Executer les scripts depuis la racine du depot.
 
 ## Scripts disponibles
 
-- `scripts/backup-prod-before-tests.sh` : cree une archive de sauvegarde avant tests manuels.
-- `scripts/fix-permissions.sh` : corrige les permissions et ACL sur les repertoires de donnees.
-- `scripts/check-core-standalone.sh` : execute les controles qualite de `heelonvault-core` sans `heelonvault-premium`.
+- `scripts/backup-prod-before-tests.sh` : cree une archive de sauvegarde avant
+  tests manuels.
+- `scripts/fix-permissions.sh` : corrige les permissions et ACL sur les
+  repertoires de donnees.
+- `scripts/check-core-standalone.sh` : execute les controles qualite de
+  `heelonvault-core` sans `heelonvault-premium`.
 
 ## Developpement Rust
 
-Pour le developpement et les tests, utiliser les scripts racine et commandes Rust :
+Pour le developpement et les tests, utiliser les scripts racine et commandes
+Rust :
 
 ```bash
 ./scripts/run-dev.sh

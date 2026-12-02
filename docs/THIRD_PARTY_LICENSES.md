@@ -6,9 +6,12 @@ HeelonVault incorporates or links against third-party software. This document
 lists those components and their license terms.
 
 > **Machine-readable inventory:** The full SBOM (Software Bill of Materials) in
-> CycloneDX 1.4 JSON format is available at [`sbom.cyclonedx.json`](../sbom.cyclonedx.json) (signed copy attached to each [GitHub release](https://github.com/ppaperso/heelonvault-core/releases/latest)).
-> It is regenerated automatically on every release and can be ingested by tools
-> such as OWASP Dependency-Track, Grype, or Trivy.
+> CycloneDX 1.4 JSON format is available at
+> [`sbom.cyclonedx.json`](../sbom.cyclonedx.json) (signed copy attached to each
+> [GitHub
+> release](https://github.com/ppaperso/heelonvault-core/releases/latest)). It is
+> regenerated automatically on every release and can be ingested by tools such
+> as OWASP Dependency-Track, Grype, or Trivy.
 
 ## 1. System Libraries (dynamically linked at runtime)
 
@@ -16,14 +19,18 @@ These libraries are **not embedded** in the HeelonVault binary. They are loaded
 from the operating system at runtime via the dynamic linker. No LGPL code is
 statically compiled into the HeelonVault executable.
 
+<!-- markdownlint-disable MD013 -->
+
 | Library | Version | License | Source |
 | ------- | ------- | ------- | ------ |
-| GTK 4 | ≥ 4.6 | LGPL-2.1-or-later | https://gitlab.gnome.org/GNOME/gtk |
-| libadwaita | ≥ 1.2 | LGPL-2.1-or-later | https://gitlab.gnome.org/GNOME/libadwaita |
-| GLib / GObject / GIO | ≥ 2.66 | LGPL-2.1-or-later | https://gitlab.gnome.org/GNOME/glib |
-| Pango | current | LGPL-2.1-or-later | https://gitlab.gnome.org/GNOME/pango |
-| Cairo | current | LGPL-2.1-or-later | https://gitlab.freedesktop.org/cairo/cairo |
-| SQLite | ≥ 3.35 | Public Domain | https://www.sqlite.org |
+| GTK 4 | ≥ 4.6 | LGPL-2.1-or-later | <https://gitlab.gnome.org/GNOME/gtk> |
+| libadwaita | ≥ 1.2 | LGPL-2.1-or-later | <https://gitlab.gnome.org/GNOME/libadwaita> |
+| GLib / GObject / GIO | ≥ 2.66 | LGPL-2.1-or-later | <https://gitlab.gnome.org/GNOME/glib> |
+| Pango | current | LGPL-2.1-or-later | <https://gitlab.gnome.org/GNOME/pango> |
+| Cairo | current | LGPL-2.1-or-later | <https://gitlab.freedesktop.org/cairo/cairo> |
+| SQLite | ≥ 3.35 | Public Domain | <https://www.sqlite.org> |
+
+<!-- markdownlint-enable MD013 -->
 
 > In compliance with LGPL-2.1, users may replace these libraries with compatible
 > versions. Copies of the LGPL-2.1 text can be found at
@@ -99,7 +106,6 @@ equivalent). The full license texts are available via
 | bitcoin_hashes | 0.14.101 | CC0-1.0 |
 | bitflags | 2.13.2 | MIT OR Apache-2.0 |
 | blake2 | 0.11.0 | MIT OR Apache-2.0 |
-| block-buffer | 0.10.4 | MIT OR Apache-2.0 |
 | block-buffer | 0.12.1 | MIT OR Apache-2.0 |
 | borsh | 1.8.1 | MIT OR Apache-2.0 |
 | borsh-derive | 1.8.1 | Apache-2.0 |
@@ -134,7 +140,6 @@ equivalent). The full license texts are available via
 | core-foundation-sys | 0.8.7 | MIT OR Apache-2.0 |
 | core_detect | 1.0.0 | MIT/Apache-2.0 |
 | cpubits | 0.1.1 | MIT OR Apache-2.0 |
-| cpufeatures | 0.2.17 | MIT OR Apache-2.0 |
 | cpufeatures | 0.3.1 | MIT OR Apache-2.0 |
 | crc | 3.4.0 | MIT OR Apache-2.0 |
 | crc-catalog | 2.5.0 | MIT OR Apache-2.0 |
@@ -147,7 +152,6 @@ equivalent). The full license texts are available via
 | crossbeam-queue | 0.3.14 | MIT OR Apache-2.0 |
 | crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 |
 | crunchy | 0.2.4 | MIT |
-| crypto-common | 0.1.7 | MIT OR Apache-2.0 |
 | crypto-common | 0.2.2 | MIT OR Apache-2.0 |
 | csv | 1.4.0 | Unlicense/MIT |
 | csv-core | 0.1.13 | Unlicense/MIT |
@@ -162,7 +166,6 @@ equivalent). The full license texts are available via
 | derive_builder | 0.20.2 | MIT OR Apache-2.0 |
 | derive_builder_core | 0.20.2 | MIT OR Apache-2.0 |
 | derive_builder_macro | 0.20.2 | MIT OR Apache-2.0 |
-| digest | 0.10.7 | MIT OR Apache-2.0 |
 | digest | 0.11.3 | MIT OR Apache-2.0 |
 | directories | 6.0.0 | MIT OR Apache-2.0 |
 | dirs-sys | 0.5.0 | MIT OR Apache-2.0 |
@@ -195,7 +198,7 @@ equivalent). The full license texts are available via
 | flume | 0.12.0 | Apache-2.0/MIT |
 | fnv | 1.0.7 | Apache-2.0 / MIT |
 | foldhash | 0.2.0 | Zlib |
-| form_urlencoded | 1.2.2 | MIT OR Apache-2.0 |
+| form_urlencoded | 1.2.3 | MIT OR Apache-2.0 |
 | fs_extra | 1.3.0 | MIT |
 | futures-channel | 0.3.34 | MIT OR Apache-2.0 |
 | futures-core | 0.3.34 | MIT OR Apache-2.0 |
@@ -236,10 +239,10 @@ equivalent). The full license texts are available via
 | hashbrown | 0.17.1 | MIT OR Apache-2.0 |
 | hashlink | 0.11.1 | MIT OR Apache-2.0 |
 | heck | 0.5.0 | MIT OR Apache-2.0 |
-| heelonvault-app | 2.1.1 | Apache-2.0 |
-| heelonvault-core | 2.1.1 | Apache-2.0 |
-| heelonvault-premium | 2.1.1 | LicenseRef-Heelonys-Proprietary |
-| heelonvault-url-check | 2.1.1 | Apache-2.0 |
+| heelonvault-app | 3.0.0 | Apache-2.0 |
+| heelonvault-core | 3.0.0 | Apache-2.0 |
+| heelonvault-premium | 3.0.0 | LicenseRef-Heelonys-Proprietary |
+| heelonvault-url-check | 3.0.0 | Apache-2.0 |
 | hex | 0.4.3 | MIT OR Apache-2.0 |
 | hex-conservative | 0.2.3 | CC0-1.0 |
 | hkdf | 0.13.0 | MIT OR Apache-2.0 |
@@ -285,7 +288,7 @@ equivalent). The full license texts are available via
 | libadwaita-sys | 0.9.2 | MIT |
 | libc | 0.2.191 | MIT OR Apache-2.0 |
 | libredox | 0.1.25 | MIT |
-| libsqlite3-sys | 0.37.0 | MIT |
+| libsqlite3-sys | 0.39.1 | MIT |
 | linux-raw-sys | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | litemap | 0.8.3 | Unicode-3.0 |
 | lock_api | 0.4.14 | MIT OR Apache-2.0 |
@@ -309,6 +312,7 @@ equivalent). The full license texts are available via
 | objc2-core-foundation | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-encode | 4.1.0 | MIT |
 | objc2-foundation | 0.3.2 | MIT |
+| objc2-system-configuration | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 |
 | oorandom | 11.1.5 | MIT |
 | openssl-probe | 0.2.1 | MIT OR Apache-2.0 |
@@ -361,7 +365,7 @@ equivalent). The full license texts are available via
 | rstest_macros | 0.28.0 | MIT OR Apache-2.0 |
 | rustc-hash | 2.1.3 | Apache-2.0 OR MIT |
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 |
-| rustix | 1.1.5 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
+| rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT |
 | rustls | 0.23.46 | Apache-2.0 OR ISC OR MIT |
 | rustls-native-certs | 0.8.5 | Apache-2.0 OR ISC OR MIT |
 | rustls-pki-types | 1.15.1 | MIT OR Apache-2.0 |
@@ -386,7 +390,6 @@ equivalent). The full license texts are available via
 | serde_spanned | 1.1.2 | MIT OR Apache-2.0 |
 | serde_urlencoded | 0.7.1 | MIT/Apache-2.0 |
 | sha1 | 0.11.0 | MIT OR Apache-2.0 |
-| sha2 | 0.10.9 | MIT OR Apache-2.0 |
 | sha2 | 0.11.1 | MIT OR Apache-2.0 |
 | sharded-slab | 0.1.7 | MIT |
 | shlex | 2.0.1 | MIT OR Apache-2.0 |
@@ -398,12 +401,12 @@ equivalent). The full license texts are available via
 | smallvec | 1.16.4 | MIT OR Apache-2.0 |
 | socket2 | 0.6.5 | MIT OR Apache-2.0 |
 | spin | 0.9.9 | MIT |
-| sqlx-core | 0.9.0 | MIT OR Apache-2.0 |
-| sqlx-macros | 0.9.0 | MIT OR Apache-2.0 |
-| sqlx-macros-core | 0.9.0 | MIT OR Apache-2.0 |
-| sqlx-mysql | 0.9.0 | MIT OR Apache-2.0 |
-| sqlx-postgres | 0.9.0 | MIT OR Apache-2.0 |
-| sqlx-sqlite | 0.9.0 | MIT OR Apache-2.0 |
+| sqlx-core | 0.9.1 | MIT OR Apache-2.0 |
+| sqlx-macros | 0.9.1 | MIT OR Apache-2.0 |
+| sqlx-macros-core | 0.9.1 | MIT OR Apache-2.0 |
+| sqlx-mysql | 0.9.1 | MIT OR Apache-2.0 |
+| sqlx-postgres | 0.9.1 | MIT OR Apache-2.0 |
+| sqlx-sqlite | 0.9.1 | MIT OR Apache-2.0 |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 |
 | stringprep | 0.1.5 | MIT/Apache-2.0 |
 | strsim | 0.11.1 | MIT |
@@ -462,7 +465,7 @@ equivalent). The full license texts are available via
 | unicode-properties | 0.1.4 | MIT/Apache-2.0 |
 | universal-hash | 0.6.1 | MIT OR Apache-2.0 |
 | untrusted | 0.9.0 | ISC |
-| url | 2.5.8 | MIT OR Apache-2.0 |
+| url | 2.5.9 | MIT OR Apache-2.0 |
 | urlencoding | 2.1.3 | MIT |
 | utf8_iter | 1.0.4 | Apache-2.0 OR MIT |
 | uuid | 1.29.0 | Apache-2.0 OR MIT |
@@ -532,10 +535,12 @@ equivalent). The full license texts are available via
 
 ## 3. License Summary
 
+<!-- markdownlint-disable MD013 -->
+
 | License | Count | Notes |
 | ------- | ----- | ----- |
-| MIT OR Apache-2.0 (and variants) | ~228 | Fully permissive |
-| MIT only | ~114 | Fully permissive |
+| MIT OR Apache-2.0 (and variants) | ~226 | Fully permissive |
+| MIT only | ~113 | Fully permissive |
 | Unicode-3.0 | 20 | Permissive (Unicode data) |
 | BSD-2-Clause / BSD-3-Clause | 7 | Permissive |
 | Apache-2.0 WITH LLVM-exception | 4 | Permissive (LLVM exception) |
@@ -543,9 +548,11 @@ equivalent). The full license texts are available via
 | ISC | 8 | Permissive |
 | CC0-1.0 | 5 | Public domain equivalent |
 | Unlicense/MIT | 7 | Public domain / permissive |
-| Zlib | 10 | Permissive |
+| Zlib | 11 | Permissive |
 | CDLA-Permissive-2.0 | 2 | `webpki-roots` data license |
 | LicenseRef-Heelonys-Proprietary | 1 | `heelonvault-premium` — proprietary, source readable for audit under NDA |
+
+<!-- markdownlint-enable MD013 -->
 
 > No copyleft licenses (GPL, LGPL, AGPL, EUPL) are present in the statically
 > compiled Rust dependency tree. The only LGPL components are the system
@@ -558,4 +565,3 @@ equivalent). The full license texts are available via
 ```bash
 cargo metadata --format-version 1 | python3 scripts/gen-third-party-licenses.py
 ```
-

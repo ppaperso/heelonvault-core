@@ -7,8 +7,10 @@ Scope: user password rotation safety and zero data-loss guarantees.
 
 - Phase A implemented: hardened models and UserService API in place.
 - Phase B implemented: secured backup ticket export/restore flow in place.
-- Phase C implemented: orchestration with pre-check, atomic DB mutation, and post-validation in place.
-- Runtime validation completed: master key change executed successfully in the application.
+- Phase C implemented: orchestration with pre-check, atomic DB mutation, and
+  post-validation in place.
+- Runtime validation completed: master key change executed successfully in the
+  application.
 - Automated validation completed: broad test run (`cargo test`) green.
 
 ## 1) Objective
@@ -25,15 +27,18 @@ Implement a robust master key rotation workflow that guarantees:
 Secrets are encrypted with the vault key, not with the user master key.
 Therefore, during master key rotation:
 
-- mandatory re-encryption target: vault key envelopes (owner envelope and per-user share envelopes),
+- mandatory re-encryption target: vault key envelopes (owner envelope and
+  per-user share envelopes),
 - no bulk re-encryption of secret blobs required,
-- mandatory validation target: opening vaults and decrypting at least one secret per non-empty vault.
+- mandatory validation target: opening vaults and decrypting at least one secret
+  per non-empty vault.
 
 ## 3) Current Risk to Eliminate
 
 Current flow can enter a partially migrated state:
 
-- password update and auth envelope update occur before complete vault envelope migration,
+- password update and auth envelope update occur before complete vault envelope
+  migration,
 - if one envelope rewrap fails, user may lose access to a subset of vaults,
 - no automatic backup restore path exists.
 
@@ -70,13 +75,16 @@ Add a hardened endpoint in src/services/user_service.rs:
   - elapsed_ms: u128
 
 - New method:
-  - rotate_master_key_hardened(request: MasterKeyRotationRequest) -> Result<MasterKeyRotationReport, AppError>
+  - rotate_master_key_hardened(request: MasterKeyRotationRequest) ->
+    Result<MasterKeyRotationReport, AppError>
 
-Keep existing change_master_password method for compatibility, but migrate UI callsites to the hardened method.
+Keep existing change_master_password method for compatibility, but migrate UI
+callsites to the hardened method.
 
 ### 4.2 AuthService API
 
-Add deterministic, non-mutating envelope generation to avoid mutating in-memory auth state too early.
+Add deterministic, non-mutating envelope generation to avoid mutating in-memory
+auth state too early.
 
 In src/services/auth_service.rs add:
 
@@ -96,7 +104,8 @@ Behavior:
 
 Also add:
 
-- reload_user_envelope(username: &str, envelope: `SecretBox<Vec<u8>>`) -> Result<(), AppError>
+- reload_user_envelope(username: &str, envelope: `SecretBox<Vec<u8>>`) ->
+  Result<(), AppError>
 
 This can delegate to upsert_password_envelope.
 
@@ -136,7 +145,8 @@ In src/services/vault_service.rs add optional helper:
   master_key: `SecretBox<Vec<u8>>`,
 ) -> `Result<Vec<(Uuid, SecretBox<Vec<u8>>)>, AppError>`
 
-This is convenience only. Validation can also be implemented directly by list_user_vaults + open_vault_for_user.
+This is convenience only. Validation can also be implemented directly by
+list_user_vaults + open_vault_for_user.
 
 ## 5) Exact Operation Order
 
@@ -147,13 +157,16 @@ Execution order for rotate_master_key_hardened.
 3. Preflight inventory:
    - list accessible vaults,
    - classify owner vs shared access,
-   - fail fast if no accessible vault only if policy requires at least one (optional).
+   - fail fast if no accessible vault only if policy requires at least one
+     (optional).
 4. Preflight old-key validation:
    - derive old master key from current password,
    - open each accessible vault with old key,
-   - if validation_mode is VaultAndSampleSecret: decrypt first secret in each non-empty vault.
+   - if validation_mode is VaultAndSampleSecret: decrypt first secret in each
+     non-empty vault.
    - on failure: stop before any write.
-5. Build new password envelope without mutation via build_password_envelope_for_rotation.
+5. Build new password envelope without mutation via
+   build_password_envelope_for_rotation.
 6. Derive new master key using same credentials (non-mutating path).
 7. Create automatic backup (if require_backup):
    - generate recovery phrase,
@@ -162,14 +175,17 @@ Execution order for rotate_master_key_hardened.
 8. Start database transaction.
 9. Persist user password envelope in DB inside transaction.
 10. Rewrap all vault key envelopes in transaction:
-    - owner vaults: read owner envelope, decrypt with old key, encrypt with new key, update owner envelope,
-    - shared vault access rows: read user share envelope, decrypt with old key, encrypt with new key, update key share envelope.
+    - owner vaults: read owner envelope, decrypt with old key, encrypt with new
+      key, update owner envelope,
+    - shared vault access rows: read user share envelope, decrypt with old key,
+      encrypt with new key, update key share envelope.
 11. Post-write validation before commit:
     - reopen every accessible vault using new key and requester context,
     - if VaultAndSampleSecret: decrypt sample secrets again.
 12. Commit transaction.
 13. Update in-memory auth store with new envelope via reload_user_envelope.
-14. Final integrity check outside transaction (defensive repeat open on all vaults).
+14. Final integrity check outside transaction (defensive repeat open on all
+    vaults).
 15. On success:
     - write audit success,
     - remove backup if keep_backup_on_success is false,
@@ -177,7 +193,8 @@ Execution order for rotate_master_key_hardened.
 
 Failure paths:
 
-- Failure before transaction commit: rollback transaction and return error. Backup retained.
+- Failure before transaction commit: rollback transaction and return error.
+  Backup retained.
 - Failure after commit but before final success:
   - restore backup automatically using backup ticket,
   - reload auth envelope from restored DB,
