@@ -58,14 +58,14 @@
 @define-color hv_hero_text_muted #A9C2C4;
 @define-color hv_hero_accent #57C7BE;
 
-/* Heelonys certification seal: a dark, gold-trimmed brand mark kept on purpose. */
-@define-color hv_seal_bg #1E2329;
-@define-color hv_seal_bg_deep #0F1217;
-@define-color hv_seal_bg_hover #252A31;
-@define-color hv_seal_bg_hover_deep #101419;
-@define-color hv_seal_gold #B68D4C;
-@define-color hv_seal_text #F0EBDD;
-@define-color hv_seal_customer #F1EEE5;
+/* Header license pills: flat hairline pills, neutral grey for Free, light teal for Premium. */
+@define-color hv_license_free_bg #F3F4F6;
+@define-color hv_license_free_border #E5E7EB;
+@define-color hv_license_free_text #4B5563;
+@define-color hv_license_free_dot #9CA3AF;
+@define-color hv_license_premium_bg #E8F5F2;
+@define-color hv_license_premium_border #B7DFD6;
+@define-color hv_license_premium_text #0F5C52;
 
 /* libadwaita widgets (switches, checks, progress bars, selections) follow the brand. */
 @define-color accent_bg_color @hv_brand_700;

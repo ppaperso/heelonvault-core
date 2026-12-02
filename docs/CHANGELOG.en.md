@@ -263,6 +263,14 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
   width honoured, retranslation from the language menu, captures available
   through `HEELONVAULT_UI_SNAPSHOT_DIR`.
 
+- Header license badge redesigned as a flat hairline pill (24 px, no shadow,
+  sentence case): **Free** on a neutral grey background with a grey dot,
+  **Premium** on a very light teal background with a checked shield. It
+  replaces the dark "HEELONYS CERTIFIED | CUSTOMER" seal. A tooltip gives the
+  edition, its state (active or expired), the holder, a masked reference
+  (`HV-…-8F4A`) and the validity date; clicking the Premium pill opens the
+  license diagnostics.
+
 ### Interface fixes
 
 - Dashboard: the **list** view becomes the default (an already saved choice,

@@ -1386,7 +1386,7 @@ pub(super) mod tests {
             shell.remove(&sidebar.frame);
             shell.remove(&panel.frame);
             let content = super::super::shell::build_content_shell(&sidebar.frame, &panel.frame);
-            let (header, _, _, _, _, _, _) = super::super::window::views::build_header_bar(
+            let (header, _, _, _, _, _, _, _) = super::super::window::views::build_header_bar(
                 &crate::ui::license_badge::LicenseDisplay::community(),
             );
             let root = gtk4::Box::new(Orientation::Vertical, 0);
