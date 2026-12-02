@@ -40,6 +40,7 @@ pub fn build_header_bar(
     gtk4::Label,
     gtk4::Label,
     Rc<dyn Fn()>,
+    Option<gtk4::Button>,
     gtk4::Button,
 ) {
     let header_bar = adw::HeaderBar::new();
@@ -69,13 +70,12 @@ pub fn build_header_bar(
     header_plan_badge.add_css_class("header-beta-badge");
 
     // License badge
-    let (header_license_badge, header_license_refresh) =
-        super::super::header::build_header_license_badge(license);
+    let header_license = super::super::header::build_header_license_badge(license);
 
     title_box.append(&logo);
     title_box.append(&title_label);
     title_box.append(&header_plan_badge);
-    title_box.append(&header_license_badge);
+    title_box.append(&header_license.widget);
 
     header_bar.set_title_widget(Some(&title_box));
 
@@ -93,7 +93,8 @@ pub fn build_header_bar(
         logo,
         title_label,
         header_plan_badge,
-        header_license_refresh,
+        header_license.refresh,
+        header_license.premium_button,
         help_button,
     )
 }

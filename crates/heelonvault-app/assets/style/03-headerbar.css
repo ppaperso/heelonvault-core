@@ -89,14 +89,6 @@ headerbar .header-badge {
     margin-bottom: 0;
 }
 
-headerbar label.license-badge-community {
-    background: @hv_brand_50;
-    color: @hv_brand_800;
-    border-radius: 999px;
-    padding: 3px 10px;
-    font-weight: 700;
-}
-
 headerbar label.admin-badge,
 headerbar .admin-badge,
 headerbar label.dev-badge,
@@ -152,42 +144,63 @@ headerbar button.header-pin-badge label.status-role-user.pin-status-critical {
     100% { opacity: 1.0; }
 }
 
-/* Compact Heelonys seal (dark and gold on purpose, see 06-cards-generic.css). */
-headerbar .heelonys-seal-compact {
-    padding: 3px 7px;
-    border-radius: 8px;
-    margin-top: 0;
-    margin-bottom: 0;
+/* License pill: flat hairline pill, 24px tall, mixed case, no shadow (see hv_license_*). */
+headerbar box.license-pill {
+    min-height: 22px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    box-shadow: none;
 }
 
-headerbar .heelonys-seal-compact .heelonys-seal-cert {
-    font-size: 0.56rem;
-    letter-spacing: 0.06em;
+headerbar box.license-pill label.license-pill-label {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0;
 }
 
-headerbar .heelonys-seal-compact .heelonys-seal-customer {
-    font-size: 0.70rem;
-    font-weight: 700;
+headerbar box.license-pill-free {
+    background: @hv_license_free_bg;
+    border-color: @hv_license_free_border;
 }
 
-headerbar .heelonys-seal-compact .heelonys-seal-divider {
-    min-height: 14px;
+headerbar box.license-pill-free label.license-pill-label {
+    color: @hv_license_free_text;
 }
 
-/* The seal keeps its own light-on-dark text inside a white title bar. */
-headerbar .heelonys-seal label,
-headerbar .heelonys-seal image {
-    color: @hv_seal_text;
+headerbar box.license-pill-free box.license-pill-dot {
+    min-width: 6px;
+    min-height: 6px;
+    border-radius: 999px;
+    background: @hv_license_free_dot;
 }
 
-headerbar .heelonys-seal .heelonys-seal-shield,
-headerbar .heelonys-seal .heelonys-seal-dot,
-headerbar .heelonys-seal .heelonys-seal-cert {
-    color: @hv_seal_gold;
+headerbar box.license-pill-premium {
+    background: @hv_license_premium_bg;
+    border-color: @hv_license_premium_border;
 }
 
-headerbar .heelonys-seal .heelonys-seal-customer {
-    color: @hv_seal_customer;
+headerbar box.license-pill-premium label.license-pill-label,
+headerbar box.license-pill-premium image.license-pill-icon {
+    color: @hv_license_premium_text;
+}
+
+headerbar box.license-pill-premium image.license-pill-icon {
+    -gtk-icon-size: 13px;
+}
+
+/* The Premium pill is clickable (license diagnostics): the button itself stays invisible. */
+headerbar button.license-pill-button {
+    padding: 0;
+    min-height: 0;
+    min-width: 0;
+    border-radius: 999px;
+    background: transparent;
+    box-shadow: none;
+}
+
+headerbar button.license-pill-button:hover box.license-pill-premium {
+    border-color: @hv_license_premium_text;
 }
 
 /* ── Main window ───────────────────────────────────────────────────────── */

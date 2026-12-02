@@ -149,6 +149,7 @@ where
         _title_label,
         _header_plan_badge,
         header_license_refresh,
+        header_license_button,
         help_button,
     ) = views::build_header_bar(&license);
     let (root, toast_overlay) = views::build_root_container();
@@ -521,8 +522,12 @@ where
     );
 
     // Translation callback of the certification menu (premium only).
+    // Without Premium the header pill is never a button.
     #[cfg(not(feature = "premium"))]
-    let certification_refresh: Option<Rc<dyn Fn()>> = None;
+    let certification_refresh: Option<Rc<dyn Fn()>> = {
+        debug_assert!(header_license_button.is_none());
+        None
+    };
     #[cfg(feature = "premium")]
     let certification_refresh: Option<Rc<dyn Fn()>> = {
         let audit_report_service = Arc::new(AuditReportService::new(
@@ -534,6 +539,9 @@ where
         let report_customer_name = license
             .customer_name()
             .unwrap_or_else(|| heelonvault_core::tr!("license-report-default-customer"));
+        if let Some(button) = &header_license_button {
+            events::connect_license_diagnostics(button, &window, Arc::clone(&license_service));
+        }
         Some(events::setup_certification_handlers(
             &sidebar_panel.certification_menu_button,
             &window,

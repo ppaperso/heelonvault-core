@@ -1,4 +1,4 @@
-/* Generic .card component and the Heelonys certification seal. */
+/* Generic .card component. */
 
     .card {
         background: @hv_surface;
@@ -6,76 +6,3 @@
         border-radius: 12px;
         box-shadow: 0 1px 2px @hv_shadow_soft;
     }
-
-/* Heelonys certification seal: the one dark, gradient surface, kept on purpose as a brand
-   mark (see hv_seal_* in 00-tokens.css). */
-.heelonys-seal {
-    border-radius: 8px;
-    border: 1px solid alpha(@hv_seal_gold, 0.88);
-    background-image:
-        linear-gradient(135deg, alpha(@hv_on_brand, 0.12), alpha(@hv_on_brand, 0.0) 28%),
-        linear-gradient(145deg, @hv_seal_bg, @hv_seal_bg_deep);
-    color: @hv_seal_text;
-    padding: 5px 9px;
-    box-shadow:
-        0 0 8px alpha(@hv_seal_gold, 0.18),
-        0 4px 12px alpha(@hv_seal_bg_deep, 0.42),
-        inset 0 1px 0 alpha(@hv_on_brand, 0.12),
-        inset 0 -1px 0 alpha(#000000, 0.28);
-}
-
-.heelonys-seal:hover {
-    background-image:
-        linear-gradient(128deg, alpha(@hv_on_brand, 0.24), alpha(@hv_on_brand, 0.0) 36%),
-        linear-gradient(145deg, @hv_seal_bg_hover, @hv_seal_bg_hover_deep);
-    box-shadow:
-        0 0 11px alpha(@hv_seal_gold, 0.24),
-        0 5px 15px alpha(@hv_seal_bg_deep, 0.50),
-        inset 0 1px 0 alpha(@hv_on_brand, 0.16),
-        inset 0 -1px 0 alpha(#000000, 0.34);
-}
-
-.heelonys-seal-compact {
-    border-radius: 8px;
-    padding: 4px 8px;
-}
-
-.heelonys-seal-emblem {
-    margin-right: 1px;
-}
-
-.heelonys-seal-shield,
-.heelonys-seal-dot,
-.heelonys-seal-divider,
-.heelonys-seal-cert {
-    color: @hv_seal_gold;
-}
-
-.heelonys-seal-shield {
-    -gtk-icon-size: 14px;
-    opacity: 0.96;
-}
-
-.heelonys-seal-dot {
-    font-size: 0.72rem;
-    font-weight: 800;
-    opacity: 0.95;
-}
-
-.heelonys-seal-divider {
-    min-height: 20px;
-    opacity: 0.72;
-}
-
-.heelonys-seal-cert {
-    font-size: 0.64rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-}
-
-.heelonys-seal-customer {
-    color: @hv_seal_customer;
-    font-size: 0.78rem;
-    font-weight: 800;
-}
-

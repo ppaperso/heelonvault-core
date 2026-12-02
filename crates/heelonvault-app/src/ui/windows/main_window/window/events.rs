@@ -775,6 +775,27 @@ pub fn setup_motion_controller(
     window.add_controller(motion_controller);
 }
 
+/// Open the license diagnostics (Trust console) from the header Premium pill.
+#[cfg(feature = "premium")]
+pub fn connect_license_diagnostics(
+    button: &gtk4::Button,
+    window: &adw::ApplicationWindow,
+    license_service: Arc<LicenseService>,
+) {
+    let window = window.clone();
+    button.connect_clicked(move |_| {
+        crate::ui::windows::main_window::certification::show_certification_diagnostics_dialog(
+            &window,
+            Arc::clone(&license_service),
+            Rc::new(
+                move |window: &adw::ApplicationWindow, title: &str, message: &str| {
+                    super::super::MainWindow::show_feedback_dialog(window, title, message);
+                },
+            ),
+        );
+    });
+}
+
 /// Setup the certification popover and handlers (premium feature)
 ///
 /// Creates the certification menu with report buttons (24h, 7d, 30d) and diagnostics, and

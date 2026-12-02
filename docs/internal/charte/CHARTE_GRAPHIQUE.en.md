@@ -29,8 +29,8 @@ is shared.
    information, each with a light background (`*_bg`) and dark text
    (`*_strong`).
 5. **No gradients, one elevation level.** No coloured banners, no coloured
-   stripe on cards, no lift effect on hover. The only exception is the Heelonys
-   certification seal (see below).
+   stripe on cards, no lift effect on hover. The only exception is the sign-in
+   screen brand banner (`hv_hero_*`).
 6. **Sentence case everywhere.** Labels, badges and pills read "Duplicate",
    "Weak password", never all caps and never with an emoji.
 
@@ -86,12 +86,18 @@ A semantic badge always pairs its `*_bg` background with its `*_strong` text.
 The `*_bright` variants are for graphical indicators (gauges, colour dots), not
 text.
 
-### Heelonys certification seal
+### License pills
 
-The `hv_seal_*` tokens (dark background, gold trim) belong to the certification
-seal (sign-in screen and main window header). It is the application's only dark
-and only gradient surface, kept on purpose as a brand mark; do not reuse its
-tokens or gradients elsewhere.
+The main window header shows the edition in a flat hairline pill (24 px tall,
+1 px border, no shadow, sentence case):
+
+- **Free**: neutral grey background, 6 px grey dot, `hv_license_free_*` tokens;
+- **Premium**: very light teal background, 13 px checked shield,
+  `hv_license_premium_*` tokens. It is clickable and opens the license
+  diagnostics.
+
+The holder name, masked reference and validity date go in the tooltip, not in
+the pill. These tokens are for these pills only.
 
 ### libadwaita accent
 

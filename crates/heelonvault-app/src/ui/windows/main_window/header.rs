@@ -5,51 +5,62 @@ use gtk4::{Align, Orientation};
 
 use crate::ui::license_badge::LicenseDisplay;
 
-/// Header license badge (Community) or seal (Professional), plus the callback that
-/// re-applies its translation on a language change.
-pub(super) fn build_header_license_badge(license: &LicenseDisplay) -> (gtk4::Widget, Rc<dyn Fn()>) {
-    if let Some(customer_name) = license.customer_name() {
-        let seal = gtk4::Box::builder()
-            .orientation(Orientation::Horizontal)
-            .spacing(6)
+/// Header license pill: "Free" or "Premium", with the license facts in its tooltip.
+pub(super) struct HeaderLicenseBadge {
+    pub widget: gtk4::Widget,
+    /// Re-applies the label and tooltip translations on a language change.
+    pub refresh: Rc<dyn Fn()>,
+    /// The Premium pill is a button that opens the license diagnostics; `None` for Free.
+    pub premium_button: Option<gtk4::Button>,
+}
+
+pub(super) fn build_header_license_badge(license: &LicenseDisplay) -> HeaderLicenseBadge {
+    let pill = gtk4::Box::builder()
+        .orientation(Orientation::Horizontal)
+        .spacing(6)
+        .valign(Align::Center)
+        .build();
+    pill.add_css_class("license-pill");
+
+    if license.is_premium() {
+        pill.add_css_class("license-pill-premium");
+        let shield = gtk4::Image::from_icon_name("hv-shield-ok-symbolic");
+        shield.add_css_class("license-pill-icon");
+        pill.append(&shield);
+    } else {
+        pill.add_css_class("license-pill-free");
+        let dot = gtk4::Box::builder().valign(Align::Center).build();
+        dot.add_css_class("license-pill-dot");
+        pill.append(&dot);
+    }
+
+    let label = gtk4::Label::new(Some(license.pill_label().as_str()));
+    label.add_css_class("license-pill-label");
+    pill.append(&label);
+
+    let (widget, premium_button) = if license.is_premium() {
+        let button = gtk4::Button::builder()
+            .child(&pill)
             .valign(Align::Center)
             .build();
-        seal.add_css_class("header-badge");
-        seal.add_css_class("heelonys-seal");
-        seal.add_css_class("heelonys-seal-compact");
-
-        let shield_icon = gtk4::Image::from_icon_name("hv-shield-symbolic");
-        shield_icon.add_css_class("heelonys-seal-shield");
-
-        let cert_label = gtk4::Label::new(Some(
-            heelonvault_core::tr!("license-seal-certified").as_str(),
-        ));
-        cert_label.add_css_class("heelonys-seal-cert");
-
-        let divider = gtk4::Separator::new(Orientation::Vertical);
-        divider.add_css_class("heelonys-seal-divider");
-
-        let customer_label = gtk4::Label::new(Some(customer_name.as_str()));
-        customer_label.add_css_class("heelonys-seal-customer");
-
-        seal.append(&shield_icon);
-        seal.append(&cert_label);
-        seal.append(&divider);
-        seal.append(&customer_label);
-
-        let refresh: Rc<dyn Fn()> = Rc::new(move || {
-            cert_label.set_text(heelonvault_core::tr!("license-seal-certified").as_str());
-        });
-        (seal.upcast::<gtk4::Widget>(), refresh)
+        button.add_css_class("flat");
+        button.add_css_class("license-pill-button");
+        (button.clone().upcast::<gtk4::Widget>(), Some(button))
     } else {
-        let badge = gtk4::Label::new(Some(license.badge_text().as_str()));
-        badge.add_css_class("header-badge");
-        badge.add_css_class("license-badge-community");
-        let license = license.clone();
-        let badge_for_refresh = badge.clone();
-        let refresh: Rc<dyn Fn()> = Rc::new(move || {
-            badge_for_refresh.set_text(license.badge_text().as_str());
-        });
-        (badge.upcast::<gtk4::Widget>(), refresh)
+        (pill.upcast::<gtk4::Widget>(), None)
+    };
+    widget.set_tooltip_text(Some(license.tooltip_text().as_str()));
+
+    let license = license.clone();
+    let widget_for_refresh = widget.clone();
+    let refresh: Rc<dyn Fn()> = Rc::new(move || {
+        label.set_text(license.pill_label().as_str());
+        widget_for_refresh.set_tooltip_text(Some(license.tooltip_text().as_str()));
+    });
+
+    HeaderLicenseBadge {
+        widget,
+        refresh,
+        premium_button,
     }
 }

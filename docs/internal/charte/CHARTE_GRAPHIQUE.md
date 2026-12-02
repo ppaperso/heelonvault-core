@@ -31,7 +31,7 @@ de sarcelles du logo est commune.
    (`*_strong`).
 5. **Aucun dégradé, un seul niveau d'ombre.** Pas de bandeau coloré, pas de
    liseré de couleur sur les cartes, pas d'effet de soulèvement au survol. Seule
-   exception : le sceau de certification Heelonys (voir plus bas).
+   exception : le bandeau de marque de l'écran de connexion (`hv_hero_*`).
 6. **Casse de phrase partout.** Libellés, badges et pastilles s'écrivent «
    Doublon », « Mot de passe faible », jamais en capitales ni avec un émoji.
 
@@ -87,13 +87,18 @@ Un badge sémantique associe toujours son fond `*_bg` à son texte `*_strong`. L
 variantes `*_bright` sont réservées aux indicateurs graphiques (jauges,
 pastilles de couleur), pas au texte.
 
-### Sceau de certification Heelonys
+### Pastilles de licence
 
-Les tokens `hv_seal_*` (fond sombre, filet doré) appartiennent au sceau de
-certification (écran de connexion et en-tête de la fenêtre principale). C'est la
-seule surface sombre et la seule surface en dégradé de l'application, conservée
-volontairement comme marque ; ne réutilisez ni ses tokens ni ses dégradés
-ailleurs.
+L'en-tête de la fenêtre principale affiche l'édition dans une pastille plate à
+filet fin (24 px de haut, bordure de 1 px, aucune ombre, casse de phrase) :
+
+- **Free** : fond gris neutre, pastille ronde grise de 6 px, tokens
+  `hv_license_free_*` ;
+- **Premium** : fond sarcelle très clair, bouclier validé de 13 px, tokens
+  `hv_license_premium_*`. Elle est cliquable et ouvre le diagnostic de licence.
+
+Le nom du titulaire, la référence masquée et la date de validité figurent dans
+l'info-bulle, pas dans la pastille. Ces tokens ne servent qu'à ces pastilles.
 
 ### Accent libadwaita
 

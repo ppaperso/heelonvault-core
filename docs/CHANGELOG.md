@@ -293,6 +293,14 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
   largeur minimale respectée, retraduction depuis le menu de langue, captures
   disponibles via `HEELONVAULT_UI_SNAPSHOT_DIR`.
 
+- Badge de licence de l'en-tête redessiné en pastille plate à filet fin
+  (24 px, sans ombre, casse de phrase) : **Free** sur fond gris neutre avec une
+  pastille grise, **Premium** sur fond sarcelle très clair avec un bouclier
+  validé. Il remplace le sceau sombre « CERTIFIÉ HEELONYS | CLIENT ». Une
+  infobulle donne l'édition, l'état (active ou expirée), le titulaire, une
+  référence masquée (`HV-…-8F4A`) et la date de validité ; un clic sur la
+  pastille Premium ouvre le diagnostic de licence.
+
 ### Corrections d'interface
 
 - Tableau de bord : la vue **liste** devient la vue par défaut (un choix déjà
