@@ -64,8 +64,8 @@ view.
 
 ### Add an entry
 
-1. Choose the destination vault, then **New secret**, at the end of the
-   counters row above the secrets (or `Ctrl+N`). An empty vault offers **Create
+1. Choose the destination vault, then **New secret**, at the top right of the
+   secrets panel (or `Ctrl+N`). An empty vault offers **Create
    a secret** directly. On a shared vault, only a vault administrator can add a
    secret: the button stays greyed out for other members.
 2. Select the type and enter a title and the required value.
@@ -181,8 +181,11 @@ separate recovery option.
 
 ## Search and organize
 
-Search uses the **active vault** by default. Enable **MultiVault** to search
-across vaults you can access. Searching does not grant additional permissions.
+The search bar sits at the top of the secrets panel. It searches the **active
+vault** by default (**This vault**); choose **All vaults** to search across
+vaults you can access. The field's placeholder states the scope. When nothing
+matches in the vault, **Search all vaults** widens the search in one click.
+`Esc` clears the search. Searching does not grant additional permissions.
 
 The list reports whether loading is complete, partial or unavailable. For
 partial results, the banner counts inaccessible vaults and unreadable entries:
@@ -523,7 +526,7 @@ not require URL or update checks to be enabled.
 | Sign-in refused | Check username, keyboard layout and password; respect any delay after failed attempts. For TOTP, check the phone's clock and use a fresh code. |
 | PIN refused or missing after restart | It is limited to the in-memory session. Use the master password; after three failures or expiry, configure it again once signed in. |
 | Session locks too quickly | Adjust the profile timeout rather than disabling protection. |
-| Secret missing | Check active vault, MultiVault, search, filters and trash. Revoked sharing may also remove your access. |
+| Secret missing | Check active vault, search scope (This vault or All vaults), search, filters and trash. Revoked sharing may also remove your access. |
 | Partially successful import | Review the summary, seven-column format and target-vault permissions. Reimport only rows not already created. |
 | Decryption error during import | Check the selected vault and access to its keys; this message does not necessarily mean the CSV is invalid. Do not reset the database to work around it. |
 | Phrase rejected during restore | Use the phrase associated with that file, in the correct order. Also check format, integrity and the single-account limit. The phrase alone is insufficient. |

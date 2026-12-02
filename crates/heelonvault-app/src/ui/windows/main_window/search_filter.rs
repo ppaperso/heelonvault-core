@@ -49,9 +49,14 @@ pub(super) fn apply_filters(secret_flow: &gtk4::FlowBox, filter_runtime: &Filter
         cursor = child.next_sibling();
     }
 
+    let nothing_visible = visible_count == 0;
     filter_runtime
         .filtered_status_page
-        .set_visible(visible_count == 0);
+        .set_visible(nothing_visible);
+    // Clickable ("search all vaults") only while shown: hidden, it must not eat list clicks.
+    filter_runtime
+        .filtered_status_page
+        .set_can_target(nothing_visible);
     let search = filter_runtime.search_text.borrow().clone();
     super::list_chips::render_filters(
         &filter_runtime.filter_chips,

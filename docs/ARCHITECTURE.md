@@ -315,8 +315,9 @@ secret.
 - syntaxe par champ (`email:`, `tag:`, `type:`…), `champ: valeur` équivaut à
   `champ:valeur` ;
 - tolérance légère aux fautes pour les termes suffisamment longs ;
-- bouton **MultiCoffre** à gauche de la barre de recherche : recherche dans tous
-  les coffres ou seulement dans le coffre actif.
+- barre de recherche en tête du panneau des secrets, avec un choix de portée
+  **Ce coffre | Tous les coffres** : recherche dans le coffre actif ou dans tous
+  les coffres accessibles.
 
 ## Chemins de données
 

@@ -291,8 +291,8 @@ Indexed fields: title, login, email, URL, notes, category, tags, secret type.
 - field-scoped syntax (`email:`, `tag:`, `type:`…), `field: value` equals
   `field:value`;
 - light typo tolerance for long enough terms;
-- **MultiVault** toggle left of the search bar: search all vaults or only the
-  active one.
+- search bar at the top of the secrets panel, with a **This vault | All
+  vaults** scope switch: search the active vault or every accessible vault.
 
 ## Data Paths
 

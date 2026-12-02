@@ -223,14 +223,6 @@ label.header-beta-badge {
     margin-left: 2px;
 }
 
-entry.main-search-entry,
-searchentry.main-search-entry {
-    border-radius: 12px;
-    border: 1px solid @hv_border_strong;
-    background: @hv_surface;
-    padding: 8px 12px;
-}
-
 /* Clipboard exposure indicator (ui/widgets/clipboard_indicator.rs): the ring is drawn in
    cairo, these rules only tint the icon and frame the button. */
 button.header-clipboard-indicator {

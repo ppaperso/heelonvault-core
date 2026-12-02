@@ -143,6 +143,9 @@ struct CenterPanelWidgets {
     empty_title: gtk4::Label,
     empty_copy: gtk4::Label,
     create_secret: create_secret::CreateSecret,
+    /// Receives the shell's search bar, at the top of the secrets panel.
+    search_slot: gtk4::Box,
+    search_everywhere_button: gtk4::Button,
 }
 
 struct ProfileViewWidgets {

@@ -56,7 +56,7 @@ Vérification, installation pas à pas et premier lancement :
 | **Authentification** | Dérivation Argon2id (résistante aux GPU) + double authentification TOTP (RFC 6238) |
 | **Premier lancement** | Assistant guidé de création du compte administrateur, puis connexion explicite |
 | **Clé de récupération** | Phrase de 24 mots générée à l'initialisation ; permet de redéfinir le mot de passe maître sans perdre les coffres ; réexportable depuis le profil |
-| **Coffres** | Plusieurs coffres par compte ; recherche dans le coffre actif ou dans tous (MultiCoffre) |
+| **Coffres** | Plusieurs coffres par compte ; recherche dans le coffre actif ou dans tous |
 | **Affichage** | Cartes ou liste compacte, tri par fréquence d'usage, badges (robustesse, doublon, incomplet, santé, partagé) |
 | **Presse-papiers** | Mot de passe déchiffré seulement au moment de la copie, effacement automatique (20 s, 60 s pour la phrase de récupération), indicateur d'exposition dans la barre d'en-tête |
 | **Recherche** | Titre, login, email, URL, notes, catégorie, tags, type ; syntaxe `champ:valeur`, normalisation Unicode, raccourci `#sante` |

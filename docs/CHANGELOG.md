@@ -303,15 +303,26 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 
 ### Corrections d'interface
 
-- Création d'un secret : la petite icône **+** de la barre d'en-tête, à
-  l'écart des secrets, laisse place à un bouton **Nouveau secret** bien visible
-  au bout de la rangée des compteurs, au-dessus des secrets. Un coffre vide
+- Recherche : la barre de recherche pleine largeur, au-dessus de la barre
+  latérale et des secrets, est remplacée par une barre compacte en tête du
+  panneau des secrets, au plus près des résultats qu'elle filtre ; la barre
+  latérale occupe désormais toute la hauteur de la fenêtre. Le bouton
+  **MultiCoffre** devient un choix de portée **Ce coffre | Tous les coffres**
+  accolé au champ, et le texte du champ rappelle la portée (« Rechercher dans
+  ce coffre » ou « … dans tous les coffres »). Quand rien ne correspond dans le
+  coffre, **Chercher dans tous les coffres** élargit la recherche en un clic.
+  `Échap` vide la recherche et rend le clavier à la liste ; `Ctrl+F` ramène à
+  la liste depuis une autre page (Profil, Corbeille…) avant de placer le
+  curseur dans la recherche.
+- Création d'un secret : la petite icône **+** de la barre d'en-tête, à l'écart
+  des secrets, laisse place à un bouton **Nouveau secret** bien visible en haut
+  à droite du panneau des secrets, à côté de la recherche. Un coffre vide
   propose directement **Créer un secret**, et le raccourci `Ctrl+N` ouvre
   l'éditeur depuis n'importe quelle page (les modifications en cours sont
   protégées comme pour toute navigation). Sur un coffre partagé où vous n'êtes
-  pas administrateur, le bouton est grisé et son infobulle explique pourquoi,
-  au lieu d'un refus après le clic. Le titre d'un coffre devenu inaccessible
-  ne redevient plus « Aucun secret » après un changement de langue.
+  pas administrateur, le bouton est grisé et son infobulle explique pourquoi, au
+  lieu d'un refus après le clic. Le titre d'un coffre devenu inaccessible ne
+  redevient plus « Aucun secret » après un changement de langue.
 - Corbeille : elle n'est plus une icône de la barre d'en-tête ouvrant une
   fenêtre séparée, mais une entrée **Corbeille** de la barre latérale, sous les
   catégories, qui s'ouvre dans le panneau principal comme Sauvegardes, Profil,

@@ -189,7 +189,11 @@ where
 
     install_flow_filter_and_sort(&center_panel.secret_flow, &filter_runtime);
 
-    let content_shell = shell::build_content_shell(&sidebar_panel.frame, &center_panel.frame);
+    let content_shell = shell::build_content_shell(
+        &sidebar_panel.frame,
+        &center_panel.frame,
+        &center_panel.search_slot,
+    );
     let search_entry = content_shell.search_entry;
     let multivault_toggle = content_shell.multivault_toggle;
     let shell_refresh_i18n = content_shell.refresh_i18n;
@@ -414,9 +418,26 @@ where
         admin_user_id,
     );
 
+    // The search bar lives on the secrets page: Ctrl+F from another page goes back there
+    // first, through the editor navigation (unsaved changes are confirmed).
+    let reveal_search: Rc<dyn Fn()> = {
+        let navigation = editor_navigation.clone();
+        let main_stack = center_panel.main_stack.clone();
+        let search_entry = search_entry.clone();
+        Rc::new(move || {
+            let main_stack = main_stack.clone();
+            let search_entry = search_entry.clone();
+            navigation.request(move || {
+                main_stack.set_visible_child_name("entries_view");
+                search_entry.grab_focus();
+                search_entry.select_region(0, -1);
+            });
+        })
+    };
     events::setup_key_controller(
         &window,
         &search_entry,
+        reveal_search,
         &center_panel.secret_flow,
         Rc::clone(&filter_runtime.actions_by_widget),
         Rc::clone(&auto_lock_source),
@@ -522,6 +543,18 @@ where
         search_entry.clone(),
         Rc::clone(&secret_reload),
     );
+    // "No result in this vault" offers the cross-vault search, unless it is already on.
+    multivault_toggle
+        .bind_property("active", &center_panel.search_everywhere_button, "visible")
+        .invert_boolean()
+        .sync_create()
+        .build();
+    {
+        let multivault_toggle = multivault_toggle.clone();
+        center_panel
+            .search_everywhere_button
+            .connect_clicked(move |_| multivault_toggle.set_active(true));
+    }
 
     vault_list::setup_vault_selection_handlers(
         &sidebar_panel,

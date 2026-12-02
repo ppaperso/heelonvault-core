@@ -514,6 +514,22 @@ pub fn setup_search_entry_handlers(
         apply_filters(&flow_for_search, &filter_for_search);
     });
 
+    // Escape clears the search and hands the keyboard back to the list.
+    {
+        let flow = secret_flow.clone();
+        search_entry.connect_stop_search(move |entry| {
+            entry.set_text("");
+            match flow.selected_children().first() {
+                Some(child) => {
+                    child.grab_focus();
+                }
+                None => {
+                    flow.grab_focus();
+                }
+            }
+        });
+    }
+
     // Enter key handler - jump to first visible card
     let flow_for_search_activate = secret_flow.clone();
     search_entry.connect_activate(move |entry| {
@@ -543,6 +559,7 @@ pub fn setup_search_entry_handlers(
 pub fn setup_key_controller(
     window: &adw::ApplicationWindow,
     search_entry: &gtk4::SearchEntry,
+    reveal_search: Rc<dyn Fn()>,
     secret_flow: &gtk4::FlowBox,
     actions_by_widget: Rc<RefCell<HashMap<String, SecretQuickActions>>>,
     auto_lock_source: Rc<RefCell<Option<glib::SourceId>>>,
@@ -577,6 +594,11 @@ pub fn setup_key_controller(
             || state.contains(gtk4::gdk::ModifierType::META_MASK);
 
         if ctrl_or_meta && matches!(key, gtk4::gdk::Key::f | gtk4::gdk::Key::F) {
+            if !search_entry_for_key.is_mapped() {
+                // Another page is shown: the search bar is on the secrets page.
+                reveal_search();
+                return glib::Propagation::Stop;
+            }
             search_entry_for_key.grab_focus();
             search_entry_for_key.select_region(0, -1);
             return glib::Propagation::Stop;

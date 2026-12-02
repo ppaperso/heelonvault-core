@@ -367,7 +367,8 @@ main-category-ssh-keys = Clés SSH
 main-category-documents = Documents sécurisés
 main-account-title = Compte
 main-profile-security = Profil & Sécurité
-main-search-placeholder = Rechercher un secret
+main-search-placeholder = Rechercher dans ce coffre
+main-search-placeholder-all = Rechercher dans tous les coffres
 main-search-keyboard-tooltip = Ctrl+F (Cmd+F sur macOS) : sélectionner la recherche. Entrée : aller au premier résultat. Les flèches déplacent le curseur dans le texte.
 main-status-total-tooltip = Nombre total de secrets dans ce coffre
 main-status-noncompliant-tooltip = Secrets non conformes: faibles ou en doublon
@@ -787,8 +788,11 @@ license-status-professional = Édition Professionnelle
 license-status-invalid = Licence invalide
 
 ## Aide à la recherche
-main-search-multivault-label = MultiCoffre
-main-search-multivault-tooltip = Activer la recherche dans tous les coffres
+main-search-scope-vault = Ce coffre
+main-search-scope-vault-tooltip = Chercher dans le coffre sélectionné
+main-search-scope-all = Tous les coffres
+main-search-scope-all-tooltip = Chercher dans tous les coffres auxquels vous avez accès
+main-search-everywhere = Chercher dans tous les coffres
 main-search-help-tooltip = Aide sur la recherche
 main-search-help-title = Aide à la recherche
 main-search-help-no-prefix-title = Sans préfixe de champ

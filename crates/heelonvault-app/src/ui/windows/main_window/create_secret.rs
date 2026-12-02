@@ -1,7 +1,7 @@
 //! "New secret": the primary action of the secret list.
 //!
-//! One window action (`win.new-secret`, `Ctrl+N`) backs two buttons: a pill at the right end
-//! of the status row above the secrets, and a larger one in the empty state of an empty vault,
+//! One window action (`win.new-secret`, `Ctrl+N`) backs two buttons: a pill at the top right
+//! of the secrets panel, next to the search, and a larger one in the empty state of an empty vault,
 //! which is where creating matters most. Both follow the action's enabled state, so a shared
 //! vault the user cannot write to greys them out (with an explanation) instead of refusing
 //! after the click. The click handler still re-checks access on its own.

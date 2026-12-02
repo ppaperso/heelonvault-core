@@ -273,12 +273,21 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Interface fixes
 
+- Search: the full-width search bar, above both the sidebar and the secrets,
+  gives way to a compact bar at the top of the secrets panel, next to the
+  results it filters; the sidebar now spans the full window height. The
+  **MultiVault** button becomes a **This vault | All vaults** scope switch next
+  to the field, and the field's placeholder states the scope ("Search this
+  vault" or "Search all vaults"). When nothing matches in the vault, **Search
+  all vaults** widens the search in one click. `Esc` clears the search and
+  hands the keyboard back to the list; `Ctrl+F` returns to the list from
+  another page (Profile, Trash…) before focusing the search.
 - Creating a secret: the small **+** icon in the header bar, away from the
-  secrets, gives way to a clearly visible **New secret** button at the end of
-  the counters row, above the secrets. An empty vault offers **Create a
+  secrets, gives way to a clearly visible **New secret** button at the top right
+  of the secrets panel, next to the search. An empty vault offers **Create a
   secret** directly, and the `Ctrl+N` shortcut opens the editor from any page
-  (unsaved changes are protected as for any navigation). On a shared vault
-  where you are not an administrator, the button is greyed out and its tooltip
+  (unsaved changes are protected as for any navigation). On a shared vault where
+  you are not an administrator, the button is greyed out and its tooltip
   explains why, instead of a refusal after the click. The title of a vault that
   became inaccessible no longer reverts to "No secrets yet" after a language
   change.
