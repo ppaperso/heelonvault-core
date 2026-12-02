@@ -60,6 +60,8 @@ pub(super) fn build_center_panel(view_mode: SecretViewMode) -> CenterPanelWidget
     apply_view_mode_to_flow(&secret_flow, view_mode);
     list_scroll.set_child(Some(&secret_flow));
 
+    let create_secret = super::create_secret::CreateSecret::new();
+
     let filtered_status_page = adw::StatusPage::builder()
         .title(heelonvault_core::tr!("main-filtered-empty-title").as_str())
         .description(heelonvault_core::tr!("main-filtered-empty-description").as_str())
@@ -67,6 +69,14 @@ pub(super) fn build_center_panel(view_mode: SecretViewMode) -> CenterPanelWidget
         .build();
     filtered_status_page.set_visible(false);
     filtered_status_page.set_can_target(false);
+    // Nothing matches in this vault: one click widens the search to every vault. Hidden by
+    // the window while the search already covers all vaults.
+    let search_everywhere_button = gtk4::Button::builder()
+        .label(heelonvault_core::tr!("main-search-everywhere").as_str())
+        .halign(Align::Center)
+        .build();
+    search_everywhere_button.add_css_class("pill");
+    filtered_status_page.set_child(Some(&search_everywhere_button));
 
     let list_overlay = gtk4::Overlay::new();
     list_overlay.set_child(Some(&list_scroll));
@@ -132,12 +142,9 @@ pub(super) fn build_center_panel(view_mode: SecretViewMode) -> CenterPanelWidget
     view_switch.append(&view_grid_button);
     view_switch.append(&view_list_button);
 
-    // The primary action closes the row: it stays put when attention counters come and go.
-    let create_secret = super::create_secret::CreateSecret::new();
     status_row.append(&metrics_box);
     status_row.append(&sort_switch);
     status_row.append(&view_switch);
-    status_row.append(&create_secret.toolbar_button);
 
     let list_page = gtk4::Box::builder()
         .orientation(Orientation::Vertical)
@@ -200,6 +207,28 @@ pub(super) fn build_center_panel(view_mode: SecretViewMode) -> CenterPanelWidget
         .build();
     main_stack.set_transition_duration(200);
     let entries_page = gtk4::Box::new(Orientation::Vertical, 6);
+    // Top of the secrets panel: find (search bar, filled in by the shell) and create.
+    let top_row = gtk4::Box::builder()
+        .orientation(Orientation::Horizontal)
+        .spacing(12)
+        .margin_top(12)
+        .margin_start(12)
+        .margin_end(12)
+        .build();
+    top_row.add_css_class("main-secrets-top-row");
+    let search_slot = gtk4::Box::builder()
+        .orientation(Orientation::Horizontal)
+        .hexpand(true)
+        .build();
+    // The bar does not need the whole width: an equal spacer keeps it compact.
+    let top_spacer = gtk4::Box::builder()
+        .orientation(Orientation::Horizontal)
+        .hexpand(true)
+        .build();
+    top_row.append(&search_slot);
+    top_row.append(&top_spacer);
+    top_row.append(&create_secret.toolbar_button);
+    entries_page.append(&top_row);
     // Status and filter chips: hidden unless there is something to report.
     let (chip_row, load_status, retry_load, filter_chips) = super::list_chips::build_row();
     entries_page.append(&chip_row);
@@ -240,6 +269,8 @@ pub(super) fn build_center_panel(view_mode: SecretViewMode) -> CenterPanelWidget
         empty_title,
         empty_copy: empty_description,
         create_secret,
+        search_slot,
+        search_everywhere_button,
     }
 }
 

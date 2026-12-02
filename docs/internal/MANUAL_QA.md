@@ -142,7 +142,7 @@ sans altérer de données réelles.
    fermeture de fenêtre. Continuer (choix par défaut, fermeture du dialogue
    comprise) conserve saisie, page, coffre et filtres ; Abandonner effectue
    uniquement la navigation demandée.
-4. **Nouveau secret** (bout de la rangée des compteurs), **Créer un secret**
+4. **Nouveau secret** (haut droit du panneau des secrets), **Créer un secret**
    (coffre vide) et `Ctrl+N` depuis la liste, la recherche, une autre page et
    l'éditeur modifié (confirmation). Sur un coffre partagé sans rôle
    administrateur : bouton grisé avec infobulle, `Ctrl+N` inactif, message du
@@ -174,8 +174,12 @@ sans altérer de données réelles.
 1. Recherche par titre, login, email, URL, notes, catégorie, tags, type ;
    syntaxe `email:`, `tag:`, `type:` ; `champ: valeur` équivaut à
    `champ:valeur`.
-2. Bouton MultiCoffre : recherche dans tous les coffres, ou seulement le coffre
-   actif.
+2. Portée **Ce coffre | Tous les coffres** : recherche dans tous les coffres,
+   ou seulement le coffre actif ; le texte du champ suit la portée. Sans
+   résultat dans le coffre, **Chercher dans tous les coffres** bascule la
+   portée. `Échap` vide la recherche et rend le focus à la liste ; `Ctrl+F`
+   depuis Profil ou Corbeille revient à la liste (confirmation si l'éditeur a
+   des modifications).
 3. Marqueur « Accès données de santé » : `#sante` retrouve le secret, badge «
    Santé » affiché.
 4. Sélectionner une carte puis cliquer dans la recherche : gauche/droite déplace

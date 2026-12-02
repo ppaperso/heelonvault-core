@@ -76,9 +76,15 @@ pub(in crate::ui::windows::main_window) fn native_keyboard_scenario()
             open_url: Some(buttons[2].clone()),
         },
     )])));
+    let reveals = Rc::new(Cell::new(0_u32));
+    let reveal_search: Rc<dyn Fn()> = {
+        let reveals = Rc::clone(&reveals);
+        Rc::new(move || reveals.set(reveals.get() + 1))
+    };
     events::setup_key_controller(
         &window,
         &search,
+        reveal_search,
         &flow,
         actions,
         Rc::new(RefCell::new(None)),
@@ -136,6 +142,12 @@ pub(in crate::ui::windows::main_window) fn native_keyboard_scenario()
             "regression requires the internal GtkText focus"
         );
     }
+    // Search bar not on screen (another page): Ctrl+F asks to go back to the secrets page.
+    search.set_visible(false);
+    assert!(press(Key::f, ModifierType::CONTROL_MASK));
+    assert_eq!(reveals.get(), 1);
+    search.set_visible(true);
+    while glib::MainContext::default().iteration(false) {}
 
     assert!(card.grab_focus());
     for key in [Key::c, Key::l, Key::u] {
@@ -193,10 +205,28 @@ pub(in crate::ui::windows::main_window) fn native_keyboard_scenario()
     search.emit_activate();
     let focus = gtk4::prelude::GtkWindowExt::focus(&window).ok_or("missing search focus")?;
     assert!(focus.is_ancestor(&search));
+    // Escape clears the search and gives the keyboard back to the list.
+    search.emit_by_name::<()>("stop-search", &[]);
+    assert!(search.text().is_empty());
+    assert_eq!(filter.search_text.borrow().as_str(), "");
+    let focus = gtk4::prelude::GtkWindowExt::focus(&window).ok_or("missing list focus")?;
+    assert!(focus == flow.clone().upcast::<gtk4::Widget>() || focus.is_ancestor(&flow));
     window.close();
 
-    let shell =
-        super::super::shell::build_content_shell(&gtk4::Frame::new(None), &gtk4::Frame::new(None));
+    let slot = gtk4::Box::new(gtk4::Orientation::Horizontal, 0);
+    let shell = super::super::shell::build_content_shell(
+        &gtk4::Frame::new(None),
+        &gtk4::Frame::new(None),
+        &slot,
+    );
+    assert!(
+        slot.first_child().is_some(),
+        "search bar handed to the panel"
+    );
+    assert!(
+        !shell.multivault_toggle.is_active(),
+        "searches this vault first"
+    );
     for language in ["en", "fr"] {
         assert!(heelonvault_core::i18n::set_language(language));
         (shell.refresh_i18n)();
@@ -204,6 +234,17 @@ pub(in crate::ui::windows::main_window) fn native_keyboard_scenario()
             shell.search_entry.tooltip_text().as_deref(),
             Some(heelonvault_core::tr!("main-search-keyboard-tooltip").as_str())
         );
+        // The placeholder states the scope.
+        assert_eq!(
+            shell.search_entry.placeholder_text().as_deref(),
+            Some(heelonvault_core::tr!("main-search-placeholder").as_str())
+        );
+        shell.multivault_toggle.set_active(true);
+        assert_eq!(
+            shell.search_entry.placeholder_text().as_deref(),
+            Some(heelonvault_core::tr!("main-search-placeholder-all").as_str())
+        );
+        shell.multivault_toggle.set_active(false);
     }
     Ok(())
 }

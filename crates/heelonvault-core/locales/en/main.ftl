@@ -367,7 +367,8 @@ main-category-ssh-keys = SSH keys
 main-category-documents = Secure documents
 main-account-title = Account
 main-profile-security = Profile & Security
-main-search-placeholder = Search a secret
+main-search-placeholder = Search this vault
+main-search-placeholder-all = Search all vaults
 main-search-keyboard-tooltip = Ctrl+F (Cmd+F on macOS): select the search text. Enter: go to the first result. Arrow keys move the cursor within the text.
 main-status-total-tooltip = Total number of secrets in this vault
 main-status-noncompliant-tooltip = Non-compliant secrets: weak or duplicated
@@ -787,8 +788,11 @@ license-status-professional = Professional Edition
 license-status-invalid = Invalid License
 
 ## Search help
-main-search-multivault-label = MultiVault
-main-search-multivault-tooltip = Search across all vaults
+main-search-scope-vault = This vault
+main-search-scope-vault-tooltip = Search the selected vault
+main-search-scope-all = All vaults
+main-search-scope-all-tooltip = Search every vault you can access
+main-search-everywhere = Search all vaults
 main-search-help-tooltip = Search help
 main-search-help-title = Search help
 main-search-help-no-prefix-title = Without field prefix

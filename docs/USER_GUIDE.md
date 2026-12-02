@@ -69,8 +69,8 @@ cartes](images/user-guide/fr/dashboard-grid.png)
 
 ### Ajouter une entrée
 
-1. Choisissez le coffre de destination, puis **Nouveau secret**, au bout de la
-   rangée des compteurs au-dessus des secrets (ou `Ctrl+N`). Un coffre vide
+1. Choisissez le coffre de destination, puis **Nouveau secret**, en haut à
+   droite du panneau des secrets (ou `Ctrl+N`). Un coffre vide
    propose directement **Créer un secret**. Sur un coffre partagé, seul un
    administrateur du coffre peut ajouter un secret : le bouton reste grisé pour
    les autres membres.
@@ -195,9 +195,12 @@ sauvegarde antérieure constitue un autre recours.
 
 ## Rechercher et organiser
 
-La recherche porte par défaut sur le **coffre actif**. Activez **MultiCoffre**
-pour chercher dans les coffres auxquels vous avez accès. Une recherche ne donne
-aucun droit supplémentaire.
+La barre de recherche se trouve en tête du panneau des secrets. Elle porte par
+défaut sur le **coffre actif** (**Ce coffre**) ; choisissez **Tous les coffres**
+pour chercher dans les coffres auxquels vous avez accès. Le texte du champ
+rappelle la portée. Quand rien ne correspond dans le coffre, **Chercher dans
+tous les coffres** élargit la recherche en un clic. `Échap` vide la recherche.
+Une recherche ne donne aucun droit supplémentaire.
 
 La liste indique si le chargement est complet, partiel ou indisponible. En cas
 de résultats partiels, le bandeau compte les coffres inaccessibles et les
@@ -564,7 +567,7 @@ contrôles d'URL ou de mises à jour.
 | Connexion refusée | Vérifiez l'identifiant, la disposition du clavier et le mot de passe ; respectez un éventuel délai après échecs. Pour TOTP, vérifiez l'heure du téléphone et utilisez un code récent. |
 | PIN refusé ou absent après redémarrage | Il est limité à la session en mémoire. Utilisez le mot de passe maître ; après trois erreurs ou expiration, configurez-le à nouveau une fois connecté. |
 | Verrouillage trop rapide | Ajustez le délai dans le profil plutôt que de désactiver la protection. |
-| Secret introuvable | Vérifiez coffre actif, MultiCoffre, recherche, filtres et corbeille. Un retrait de partage peut aussi supprimer votre accès. |
+| Secret introuvable | Vérifiez coffre actif, portée de la recherche (Ce coffre ou Tous les coffres), recherche, filtres et corbeille. Un retrait de partage peut aussi supprimer votre accès. |
 | Import partiellement réussi | Consultez le bilan, le format des sept colonnes et les droits du coffre cible. Ne réimportez que les lignes non créées. |
 | Erreur de déchiffrement à l'import | Vérifiez le coffre choisi et votre accès à ses clés ; ce message n'indique pas nécessairement un CSV invalide. Ne réinitialisez pas la base pour le contourner. |
 | Phrase refusée à la restauration | Utilisez la phrase associée à ce fichier, dans le bon ordre. Vérifiez aussi format, intégrité et limite mono-compte. La phrase seule ne suffit pas. |

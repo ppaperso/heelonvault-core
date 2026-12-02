@@ -1386,7 +1386,11 @@ pub(super) mod tests {
             toast.set_child(gtk4::Widget::NONE);
             shell.remove(&sidebar.frame);
             shell.remove(&panel.frame);
-            let content = super::super::shell::build_content_shell(&sidebar.frame, &panel.frame);
+            let content = super::super::shell::build_content_shell(
+                &sidebar.frame,
+                &panel.frame,
+                &panel.search_slot,
+            );
             let (header, _, _, _, _, _, _, _) = super::super::window::views::build_header_bar(
                 &crate::ui::license_badge::LicenseDisplay::community(),
             );
@@ -1397,6 +1401,13 @@ pub(super) mod tests {
             window.set_title(Some("HeelonVault"));
             window.set_decorated(false);
             window.set_default_size(1500, 1100);
+            // As in the real window: "New secret" is enabled in an own vault.
+            let actions = gtk4::gio::SimpleActionGroup::new();
+            actions.add_action(&panel.create_secret.action);
+            window.insert_action_group("win", Some(&actions));
+            panel
+                .create_secret
+                .set_access(super::super::create_secret::CreateAccess::Allowed);
             if let Some(split) = content.container.last_child().and_downcast::<gtk4::Paned>() {
                 split.set_position(350);
                 split.set_shrink_start_child(false);

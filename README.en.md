@@ -55,7 +55,7 @@ Verification, step-by-step install and first launch:
 | **Authentication** | Argon2id key derivation (GPU-resistant) + TOTP two-factor authentication (RFC 6238) |
 | **First launch** | Guided wizard creating the administrator account, followed by an explicit sign-in |
 | **Recovery key** | 24-word phrase generated at setup; sets a new master password without losing any vault; re-exportable from the profile |
-| **Vaults** | Several vaults per account; search the active vault or all of them (MultiVault) |
+| **Vaults** | Several vaults per account; search the active vault or all of them |
 | **Display** | Cards or compact list, usage-based ordering, badges (strength, duplicate, incomplete, health, shared) |
 | **Clipboard** | Password decrypted only at copy time, automatic clearing (20 s, 60 s for the recovery phrase), exposure indicator in the header bar |
 | **Search** | Title, login, email, URL, notes, category, tags, type; `field:value` syntax, Unicode normalization, `#sante` shortcut |
