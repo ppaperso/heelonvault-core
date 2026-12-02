@@ -160,7 +160,7 @@ where
         views::build_profile_button(&connected_identity_label);
     let (header_pin_btn, header_pin_label) = views::build_pin_status_badge();
     let (panic_button, panic_label) = views::build_panic_button();
-    let (user_identity_box, admin_badge, add_button) =
+    let (user_identity_box, admin_badge) =
         views::build_user_identity_box(&profile_button, is_admin);
 
     let view_mode = crate::ui::view_preferences::load_secret_view_mode();
@@ -215,6 +215,7 @@ where
         editor_launcher: Rc::clone(&editor_launcher),
         load_status: center_panel.load_status.clone(),
         retry_load: center_panel.retry_load.clone(),
+        create_secret: center_panel.create_secret.clone(),
     });
     let secret_reload = Rc::clone(&secret_list.reload);
 
@@ -396,8 +397,15 @@ where
 
     events::setup_panic_button_handler(&panic_button, window.clone());
 
-    events::setup_add_button_handler(
-        &add_button,
+    // "New secret": both buttons, the empty state and Ctrl+N share one window action.
+    let create_secret_action = center_panel.create_secret.action.clone();
+    window.add_action(&create_secret_action);
+    application.set_accels_for_action(
+        &format!("win.{}", super::super::create_secret::ACTION),
+        &[super::super::create_secret::ACCEL],
+    );
+    events::setup_create_secret_action(
+        &create_secret_action,
         window.clone(),
         Rc::clone(&active_vault_id),
         runtime_handle.clone(),
@@ -669,7 +677,6 @@ where
             shell_refresh: shell_refresh_i18n,
             profile_button: profile_button.clone(),
             profile_title,
-            add_button: add_button.clone(),
             panic_button: panic_button.clone(),
             panic_label,
             help_button: help_button.clone(),
@@ -714,7 +721,6 @@ where
         user_identity_box.append(&admin_badge);
     }
 
-    header_bar.pack_start(&add_button);
     header_bar.pack_end(&user_identity_box);
     header_bar.pack_end(&panic_button);
     header_bar.pack_end(&help_button);

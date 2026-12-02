@@ -69,7 +69,11 @@ cartes](images/user-guide/fr/dashboard-grid.png)
 
 ### Ajouter une entrée
 
-1. Choisissez le coffre de destination, puis l'action d'ajout.
+1. Choisissez le coffre de destination, puis **Nouveau secret**, au bout de la
+   rangée des compteurs au-dessus des secrets (ou `Ctrl+N`). Un coffre vide
+   propose directement **Créer un secret**. Sur un coffre partagé, seul un
+   administrateur du coffre peut ajouter un secret : le bouton reste grisé pour
+   les autres membres.
 2. Sélectionnez le type et renseignez le titre ainsi que la valeur requise.
 3. Complétez les champs utiles : identifiant, URL, notes, catégorie, tags ou
    validité, selon le formulaire.
@@ -241,11 +245,12 @@ retirez d'abord les filtres et vérifiez le périmètre.
 
 ![Recherche sur des entrées de démonstration](images/user-guide/fr/search.png)
 
-**Raccourcis :** `Ctrl+F` place le curseur dans la recherche. Quand la liste des
-secrets a le focus, les flèches déplacent la sélection ; `Ctrl+C` copie le mot
-de passe, `Ctrl+L` l'identifiant et `Ctrl+U` ouvre l'URL lorsque l'action
-existe. La touche Commande peut remplacer Ctrl selon la plateforme. Ces actions
-ne doivent pas détourner la saisie dans un formulaire.
+**Raccourcis :** `Ctrl+N` crée un secret et `Ctrl+F` place le curseur dans la
+recherche. Quand la liste des secrets a le focus, les flèches déplacent la
+sélection ; `Ctrl+C` copie le mot de passe, `Ctrl+L` l'identifiant et `Ctrl+U`
+ouvre l'URL lorsque l'action existe. La touche Commande peut remplacer Ctrl
+selon la plateforme. Ces actions ne doivent pas détourner la saisie dans un
+formulaire.
 
 ## Examiner le centre de sécurité
 

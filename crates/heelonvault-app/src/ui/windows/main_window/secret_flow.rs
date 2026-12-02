@@ -293,6 +293,8 @@ pub(super) struct SecretFlowContext<TSecret, TVault> {
     pub(super) load_state: Cell<ListLoadState>,
     pub(super) load_status: gtk4::Label,
     pub(super) retry_load: gtk4::Button,
+    /// "New secret" buttons, enabled and offered according to the loaded vault.
+    pub(super) create_secret: super::create_secret::CreateSecret,
 }
 
 /// Result of one list load, kept to rebuild the widgets without touching the database.
@@ -371,9 +373,8 @@ pub(super) fn refresh_load_i18n<TSecret, TVault>(ctx: &SecretFlowContext<TSecret
             ))
         }
         ListLoadState::Ready { .. } => {
-            if ctx
-                .last_loaded
-                .borrow()
+            let last_loaded = ctx.last_loaded.borrow();
+            if last_loaded
                 .as_ref()
                 .is_some_and(|loaded| loaded.no_selection)
             {
@@ -381,19 +382,68 @@ pub(super) fn refresh_load_i18n<TSecret, TVault>(ctx: &SecretFlowContext<TSecret
                     "main-no-vault-selected-title",
                     "main-no-vault-selected-description",
                 ))
+            } else if last_loaded
+                .as_ref()
+                .is_some_and(|loaded| loaded.vault_state.is_none() && !loaded.is_global)
+            {
+                Some((
+                    "main-vault-unavailable-title",
+                    "main-vault-unavailable-description",
+                ))
             } else {
                 Some(("main-empty-title", "main-empty-description"))
             }
         }
         ListLoadState::Idle => None,
     };
+    sync_create_access(ctx, state);
+    let empty_vault = keys.is_some_and(|(title, _)| title == "main-empty-title");
     if let Some((title, body)) = keys {
+        // An empty shared vault the user cannot write to explains why there is no button.
+        let body = if empty_vault
+            && ctx.create_secret.access() == super::create_secret::CreateAccess::ReadOnly
+        {
+            "main-new-secret-read-only"
+        } else {
+            body
+        };
         ctx.empty_title.set_text(&heelonvault_core::i18n::tr(title));
         ctx.empty_copy.set_text(&heelonvault_core::i18n::tr(body));
     }
+    ctx.create_secret.set_empty_vault(empty_vault);
     if ctx.filter_runtime.load_ready.get() {
         search_filter::apply_filters(&ctx.secret_flow, &ctx.filter_runtime);
     }
+}
+
+/// Follow the session and the loaded vault; loading and failures keep the last known access
+/// (the click handler re-checks it anyway).
+fn sync_create_access<TSecret, TVault>(
+    ctx: &SecretFlowContext<TSecret, TVault>,
+    state: ListLoadState,
+) {
+    use super::create_secret::CreateAccess;
+    let access = match state {
+        ListLoadState::Locked => CreateAccess::Locked,
+        ListLoadState::Ready { .. } => ctx
+            .last_loaded
+            .borrow()
+            .as_ref()
+            .and_then(|loaded| loaded.vault_state)
+            .map_or(CreateAccess::Allowed, |(_, is_shared, _, can_admin)| {
+                CreateAccess::of_vault(is_shared, can_admin)
+            }),
+        ListLoadState::Loading | ListLoadState::Failed | ListLoadState::Idle => {
+            if ctx.create_secret.access() == CreateAccess::Locked
+                && !ctx.session_master_key.borrow().is_empty()
+            {
+                CreateAccess::Allowed
+            } else {
+                ctx.create_secret.access()
+            }
+        }
+    };
+    ctx.create_secret.set_access(access);
 }
 
 fn show_load_failure<TSecret, TVault>(ctx: &SecretFlowContext<TSecret, TVault>) {
@@ -833,8 +883,6 @@ fn render_secret_rows<TSecret, TVault>(
     let active_vault_for_receiver = Rc::clone(&ctx.active_vault_id);
     let secret_flow = ctx.secret_flow.clone();
     let stack = ctx.stack.clone();
-    let empty_title = ctx.empty_title.clone();
-    let empty_copy = ctx.empty_copy.clone();
     let filter_runtime = ctx.filter_runtime.clone();
     let secret_service = Arc::clone(&ctx.secret_service);
     let runtime_handle = ctx.runtime_handle.clone();
@@ -856,9 +904,8 @@ fn render_secret_rows<TSecret, TVault>(
     }
 
     if no_selection {
+        // Texts and "New secret" offer come from `refresh_load_i18n` (Ready state).
         search_filter::apply_filters(&ctx.secret_flow, &ctx.filter_runtime);
-        empty_title.set_text(heelonvault_core::tr!("main-no-vault-selected-title").as_str());
-        empty_copy.set_text(heelonvault_core::tr!("main-no-vault-selected-description").as_str());
         stack.set_visible_child_name("empty");
         return;
     }
@@ -867,8 +914,6 @@ fn render_secret_rows<TSecret, TVault>(
     // — only treat a None vault_state as an error in single-vault mode.
     if vault_state.is_none() && !is_global {
         *active_vault_for_receiver.borrow_mut() = None;
-        empty_title.set_text(heelonvault_core::tr!("main-vault-unavailable-title").as_str());
-        empty_copy.set_text(heelonvault_core::tr!("main-vault-unavailable-description").as_str());
         stack.set_visible_child_name("empty");
         return;
     }

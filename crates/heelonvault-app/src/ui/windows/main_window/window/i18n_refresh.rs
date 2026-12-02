@@ -18,7 +18,6 @@ pub struct I18nTargets {
     pub shell_refresh: Rc<dyn Fn()>,
     pub profile_button: gtk4::MenuButton,
     pub profile_title: gtk4::Label,
-    pub add_button: gtk4::Button,
     pub panic_button: gtk4::Button,
     pub panic_label: gtk4::Label,
     pub help_button: gtk4::Button,
@@ -45,9 +44,6 @@ pub fn build_refresh(
         targets
             .profile_title
             .set_text(heelonvault_core::tr!("main-last-logins-title").as_str());
-        targets
-            .add_button
-            .set_tooltip_text(Some(heelonvault_core::tr!("main-add-tooltip").as_str()));
         targets
             .panic_button
             .set_tooltip_text(Some(heelonvault_core::tr!("main-panic-tooltip").as_str()));
@@ -90,6 +86,7 @@ pub fn build_refresh(
         center.view_list_button.set_tooltip_text(Some(
             heelonvault_core::tr!("main-view-list-tooltip").as_str(),
         ));
+        center.create_secret.refresh_i18n();
         center
             .filtered_status_page
             .set_title(heelonvault_core::tr!("main-filtered-empty-title").as_str());

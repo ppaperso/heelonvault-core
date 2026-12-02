@@ -223,11 +223,6 @@ label.header-beta-badge {
     margin-left: 2px;
 }
 
-button.main-add-button {
-    padding-left: 20px;
-    padding-right: 20px;
-}
-
 entry.main-search-entry,
 searchentry.main-search-entry {
     border-radius: 12px;

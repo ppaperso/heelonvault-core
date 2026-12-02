@@ -64,7 +64,10 @@ view.
 
 ### Add an entry
 
-1. Choose the destination vault, then the add action.
+1. Choose the destination vault, then **New secret**, at the end of the
+   counters row above the secrets (or `Ctrl+N`). An empty vault offers **Create
+   a secret** directly. On a shared vault, only a vault administrator can add a
+   secret: the button stays greyed out for other members.
 2. Select the type and enter a title and the required value.
 3. Complete useful fields: login, URL, notes, category, tags or validity, as
    offered by the form.
@@ -223,10 +226,11 @@ results are empty, first remove filters and check the scope.
 
 ![Searching demonstration entries](images/user-guide/en/search.png)
 
-**Shortcuts:** `Ctrl+F` focuses search. While the secret list has focus, arrow
-keys move the selection; `Ctrl+C` copies the password, `Ctrl+L` the login and
-`Ctrl+U` opens the URL when the action is available. Command can replace Ctrl
-depending on the platform. These actions should not intercept typing in a form.
+**Shortcuts:** `Ctrl+N` creates a secret and `Ctrl+F` focuses search. While the
+secret list has focus, arrow keys move the selection; `Ctrl+C` copies the
+password, `Ctrl+L` the login and `Ctrl+U` opens the URL when the action is
+available. Command can replace Ctrl depending on the platform. These actions
+should not intercept typing in a form.
 
 ## Review the security center
 

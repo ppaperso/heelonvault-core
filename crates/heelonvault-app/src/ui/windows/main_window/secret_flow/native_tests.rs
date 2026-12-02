@@ -257,6 +257,7 @@ where
         load_state: Cell::new(ListLoadState::Idle),
         load_status: panel.load_status,
         retry_load: panel.retry_load,
+        create_secret: panel.create_secret,
     });
     let load = |global| refresh_secret_flow(&ctx, Zeroizing::new(vec![1; 32]), global);
     let settled = || Rc::strong_count(&ctx) == 1;
@@ -445,6 +446,9 @@ where
     );
     assert_eq!(ctx.filter_runtime.total_count_label.text(), "0");
     assert!(!ctx.retry_load.is_visible());
+    // An empty list offers "Create a secret" right in the empty state.
+    assert!(ctx.create_secret.action.is_enabled());
+    assert!(ctx.create_secret.empty_button.get_visible());
     *ctx.active_vault_id.borrow_mut() = None;
     let (release, _) = controlled.gate()?;
     load(false);
@@ -457,6 +461,17 @@ where
         ctx.load_status.text().as_str(),
         heelonvault_core::tr!("main-no-vault-selected-title")
     );
+    // Not an empty vault: no large button, and the texts survive a retranslation.
+    assert!(!ctx.create_secret.empty_button.get_visible());
+    refresh_load_i18n(&ctx);
+    assert_eq!(
+        ctx.empty_title.text().as_str(),
+        heelonvault_core::tr!("main-no-vault-selected-title")
+    );
+    // Locking disables "New secret" (buttons and Ctrl+N) until the next load.
+    invalidate_secret_flow(&ctx);
+    assert!(!ctx.create_secret.action.is_enabled());
+    assert!(!ctx.create_secret.empty_button.get_visible());
     *ctx.active_vault_id.borrow_mut() = Some(first.id);
     let (release, _) = controlled.gate()?;
     load(false);

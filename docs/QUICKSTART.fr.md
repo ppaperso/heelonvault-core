@@ -108,9 +108,9 @@ menu en haut à gauche de l'assistant et de l'écran de connexion.
 
 ## 5. Premiers pas
 
-- **Créer un secret** : bouton **Ajouter** en haut à droite, puis choisissez le
-  type (mot de passe, clé API, clé SSH, document sécurisé…). Le bouton **+** de
-  la barre latérale, lui, crée un nouveau coffre.
+- **Créer un secret** : bouton **Nouveau secret** au-dessus des secrets (ou
+  `Ctrl+N`), puis choisissez le type (mot de passe, clé API, clé SSH, document
+  sécurisé…). Le bouton **+** de la barre latérale, lui, crée un nouveau coffre.
 - **Générer un mot de passe ou une phrase de passe** : dans l'éditeur,
   choisissez **Mot de passe** ou **Phrase de passe** puis **Générer** ; réglez
   la longueur ou le nombre de mots et cliquez **Utiliser**. Le générateur ne

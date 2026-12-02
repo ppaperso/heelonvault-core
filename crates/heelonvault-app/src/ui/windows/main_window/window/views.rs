@@ -172,19 +172,12 @@ pub fn build_profile_button(
 pub fn build_user_identity_box(
     profile_button: &gtk4::MenuButton,
     is_admin: bool,
-) -> (gtk4::Box, gtk4::Label, gtk4::Button) {
+) -> (gtk4::Box, gtk4::Label) {
     let user_identity_box = gtk4::Box::builder()
         .orientation(gtk4::Orientation::Horizontal)
         .spacing(6)
         .build();
     user_identity_box.append(profile_button);
-
-    // Add button (the trash is a sidebar page, like the other views)
-    let add_button = gtk4::Button::builder().icon_name("hv-add-symbolic").build();
-    add_button.add_css_class("flat");
-    add_button.add_css_class("accent");
-    add_button.add_css_class("main-add-button");
-    add_button.set_tooltip_text(Some(heelonvault_core::tr!("main-add-tooltip").as_str()));
 
     // Admin badge
     let admin_badge = gtk4::Label::new(Some(heelonvault_core::tr!("main-admin-badge").as_str()));
@@ -198,7 +191,7 @@ pub fn build_user_identity_box(
         user_identity_box.append(&admin_badge);
     }
 
-    (user_identity_box, admin_badge, add_button)
+    (user_identity_box, admin_badge)
 }
 
 /// Build the PIN status badge button

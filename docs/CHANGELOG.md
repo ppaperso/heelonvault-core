@@ -303,6 +303,15 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 
 ### Corrections d'interface
 
+- Création d'un secret : la petite icône **+** de la barre d'en-tête, à
+  l'écart des secrets, laisse place à un bouton **Nouveau secret** bien visible
+  au bout de la rangée des compteurs, au-dessus des secrets. Un coffre vide
+  propose directement **Créer un secret**, et le raccourci `Ctrl+N` ouvre
+  l'éditeur depuis n'importe quelle page (les modifications en cours sont
+  protégées comme pour toute navigation). Sur un coffre partagé où vous n'êtes
+  pas administrateur, le bouton est grisé et son infobulle explique pourquoi,
+  au lieu d'un refus après le clic. Le titre d'un coffre devenu inaccessible
+  ne redevient plus « Aucun secret » après un changement de langue.
 - Corbeille : elle n'est plus une icône de la barre d'en-tête ouvrant une
   fenêtre séparée, mais une entrée **Corbeille** de la barre latérale, sous les
   catégories, qui s'ouvre dans le panneau principal comme Sauvegardes, Profil,

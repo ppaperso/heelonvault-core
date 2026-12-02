@@ -46,6 +46,7 @@ mod backups_page;
 mod center;
 #[cfg(feature = "premium")]
 mod certification;
+mod create_secret;
 mod header;
 mod impl_new;
 mod impl_post;
@@ -141,6 +142,7 @@ struct CenterPanelWidgets {
     view_list_button: gtk4::Button,
     empty_title: gtk4::Label,
     empty_copy: gtk4::Label,
+    create_secret: create_secret::CreateSecret,
 }
 
 struct ProfileViewWidgets {
