@@ -132,9 +132,12 @@ pub(super) fn build_center_panel(view_mode: SecretViewMode) -> CenterPanelWidget
     view_switch.append(&view_grid_button);
     view_switch.append(&view_list_button);
 
+    // The primary action closes the row: it stays put when attention counters come and go.
+    let create_secret = super::create_secret::CreateSecret::new();
     status_row.append(&metrics_box);
     status_row.append(&sort_switch);
     status_row.append(&view_switch);
+    status_row.append(&create_secret.toolbar_button);
 
     let list_page = gtk4::Box::builder()
         .orientation(Orientation::Vertical)
@@ -176,6 +179,7 @@ pub(super) fn build_center_panel(view_mode: SecretViewMode) -> CenterPanelWidget
     empty_state.append(&empty_icon);
     empty_state.append(&empty_title);
     empty_state.append(&empty_description);
+    empty_state.append(&create_secret.empty_button);
 
     entries_stack.add_titled(
         &list_page,
@@ -235,6 +239,7 @@ pub(super) fn build_center_panel(view_mode: SecretViewMode) -> CenterPanelWidget
         view_list_button,
         empty_title,
         empty_copy: empty_description,
+        create_secret,
     }
 }
 

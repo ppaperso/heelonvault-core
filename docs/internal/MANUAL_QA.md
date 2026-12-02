@@ -142,11 +142,16 @@ sans altérer de données réelles.
    fermeture de fenêtre. Continuer (choix par défaut, fermeture du dialogue
    comprise) conserve saisie, page, coffre et filtres ; Abandonner effectue
    uniquement la navigation demandée.
-4. Ctrl+S depuis un champ ou les notes respecte les champs invalides et le
+4. **Nouveau secret** (bout de la rangée des compteurs), **Créer un secret**
+   (coffre vide) et `Ctrl+N` depuis la liste, la recherche, une autre page et
+   l'éditeur modifié (confirmation). Sur un coffre partagé sans rôle
+   administrateur : bouton grisé avec infobulle, `Ctrl+N` inactif, message du
+   coffre vide adapté. Verrouillage : `Ctrl+N` inactif. Contrôler FR et EN.
+5. Ctrl+S depuis un champ ou les notes respecte les champs invalides et le
    blocage pendant une sauvegarde. Succès : sortie sans confirmation ; erreur :
    brouillon conservé et nouvel essai possible. Aucun dialogue dupliqué en cas
    de clics répétés.
-5. Verrouiller automatiquement ou par PIN pendant une saisie, une confirmation
+6. Verrouiller automatiquement ou par PIN pendant une saisie, une confirmation
    ou un chargement : abandon immédiat, aucune restauration au déverrouillage.
    Terminer une sauvegarde après verrouillage ne doit ni afficher de toast ni
    naviguer la nouvelle session.

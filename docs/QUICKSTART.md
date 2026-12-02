@@ -101,9 +101,9 @@ menu at the top left of the wizard and of the sign-in screen.
 
 ## 5. First steps
 
-- **Create a secret**: **Add** button in the top-right corner, then pick the
-  type (password, API key, SSH key, secure document…). The **+** button in the
-  sidebar creates a new vault instead.
+- **Create a secret**: **New secret** button above the secrets (or `Ctrl+N`),
+  then pick the type (password, API key, SSH key, secure document…). The **+**
+  button in the sidebar creates a new vault instead.
 - **Generate a password or a passphrase**: in the editor, choose **Password** or
   **Passphrase**, then **Generate**; adjust the length or number of words and
   click **Use**. The generator never goes below 80 bits of entropy (CNIL

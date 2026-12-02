@@ -273,6 +273,15 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Interface fixes
 
+- Creating a secret: the small **+** icon in the header bar, away from the
+  secrets, gives way to a clearly visible **New secret** button at the end of
+  the counters row, above the secrets. An empty vault offers **Create a
+  secret** directly, and the `Ctrl+N` shortcut opens the editor from any page
+  (unsaved changes are protected as for any navigation). On a shared vault
+  where you are not an administrator, the button is greyed out and its tooltip
+  explains why, instead of a refusal after the click. The title of a vault that
+  became inaccessible no longer reverts to "No secrets yet" after a language
+  change.
 - Trash: no longer a header bar icon opening a separate window, but a
   **Trash** sidebar entry, under the categories, that opens in the main panel
   like Backups, Profile, Users or Teams (shared **Back** button). A counter

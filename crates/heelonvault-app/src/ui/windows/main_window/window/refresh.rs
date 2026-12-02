@@ -36,6 +36,7 @@ pub struct SecretRefreshDeps<TSecret, TVault> {
     pub editor_launcher: Rc<RefCell<Option<Rc<dyn Fn(DialogMode)>>>>,
     pub load_status: gtk4::Label,
     pub retry_load: gtk4::Button,
+    pub create_secret: crate::ui::windows::main_window::create_secret::CreateSecret,
 }
 
 /// Callbacks driving the secret list.
@@ -81,6 +82,7 @@ where
         load_state: Cell::new(super::super::list_load::ListLoadState::Idle),
         load_status: deps.load_status,
         retry_load: deps.retry_load,
+        create_secret: deps.create_secret,
     });
 
     let ctx_for_reload = Rc::clone(&ctx);

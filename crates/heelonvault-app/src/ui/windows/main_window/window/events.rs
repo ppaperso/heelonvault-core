@@ -208,14 +208,13 @@ pub fn setup_panic_button_handler(panic_button: &gtk4::Button, window: adw::Appl
     });
 }
 
-/// Setup the add button clicked handler
-///
-/// Opens the editor dialog for creating a new secret.
+/// Wire the "New secret" window action (`win.new-secret`, `Ctrl+N`, both "New secret"
+/// buttons): opens the secret editor in the active vault after re-checking that the user may
+/// add to it.
 ///
 /// Note: This uses a generic type parameter for VaultService to avoid dyn compatibility issues.
-#[allow(clippy::too_many_arguments)]
-pub fn setup_add_button_handler<TVault>(
-    add_button: &gtk4::Button,
+pub fn setup_create_secret_action<TVault>(
+    action: &gtk4::gio::SimpleAction,
     window: adw::ApplicationWindow,
     active_vault_id: Rc<RefCell<Option<Uuid>>>,
     runtime_handle: Handle,
@@ -231,7 +230,7 @@ pub fn setup_add_button_handler<TVault>(
     let vault_service_for_add = Arc::clone(&vault_service);
     let window_for_add = window.clone();
 
-    add_button.connect_clicked(move |_| {
+    action.connect_activate(move |_, _| {
         let maybe_vault_id = *active_vault_for_add.borrow();
         let Some(vault_id) = maybe_vault_id else {
             open_editor_for_add(crate::ui::dialogs::add_edit_dialog::DialogMode::Create);
