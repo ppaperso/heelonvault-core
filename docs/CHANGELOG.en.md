@@ -23,6 +23,11 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Security and dependencies
 
+- RUSTSEC-2026-0620 remediation (`curve25519-dalek`, incorrect scalar
+  multiplication in the AVX-512 backend): `curve25519-dalek` 5.0.0 → 5.1.0,
+  pulled by `ed25519-dalek` for license signature checks. HeelonVault builds
+  never enabled that backend (stable toolchain, no `avx512` cfg or
+  `target-cpu=native`); the update closes the advisory.
 - Pinned the development and release toolchain to Rust 1.100.0 in both
   repositories (#93), with no code change; the minimum supported Rust version
   remains 1.98 and CI still checks compilation under 1.98.0 separately. The

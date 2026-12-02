@@ -2,9 +2,9 @@
   "bomFormat": "CycloneDX",
   "specVersion": "1.4",
   "version": 1,
-  "serialNumber": "urn:uuid:e2cb9ede-33c1-48fe-8649-c91071fccca2",
+  "serialNumber": "urn:uuid:9f37a678-0fb8-4ba4-b47c-d592e0ecbba3",
   "metadata": {
-    "timestamp": "2026-11-23T08:17:05.276235752Z",
+    "timestamp": "2026-12-02T08:20:46.104485173Z",
     "tools": [
       {
         "vendor": "CycloneDX",
@@ -2199,16 +2199,16 @@
     },
     {
       "type": "library",
-      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#curve25519-dalek@5.0.0",
+      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#curve25519-dalek@5.1.0",
       "author": "Isis Lovecruft <isis@patternsinthevoid.net>, Henry de Valence <hdevalence@hdevalence.ca>",
       "name": "curve25519-dalek",
-      "version": "5.0.0",
+      "version": "5.1.0",
       "description": "A pure-Rust implementation of group operations on ristretto255 and Curve25519",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "b5eed333089e2e1c1ac8c6c0398e5e2497b4c9926ca6d0365ed1e099afa5bc23"
+          "content": "94c1aa5a9b7626ed65ac0cf5ea9d4f1547af89017fbac20bd4de40022fff516f"
         }
       ],
       "licenses": [
@@ -2216,7 +2216,7 @@
           "expression": "BSD-3-Clause"
         }
       ],
-      "purl": "pkg:cargo/curve25519-dalek@5.0.0",
+      "purl": "pkg:cargo/curve25519-dalek@5.1.0",
       "externalReferences": [
         {
           "type": "documentation",
@@ -12957,7 +12957,7 @@
       ]
     },
     {
-      "ref": "registry+https://github.com/rust-lang/crates.io-index#curve25519-dalek@5.0.0",
+      "ref": "registry+https://github.com/rust-lang/crates.io-index#curve25519-dalek@5.1.0",
       "dependsOn": [
         "registry+https://github.com/rust-lang/crates.io-index#cfg-if@1.0.5",
         "registry+https://github.com/rust-lang/crates.io-index#cpufeatures@0.3.1",
@@ -13071,7 +13071,7 @@
     {
       "ref": "registry+https://github.com/rust-lang/crates.io-index#ed25519-dalek@3.0.0",
       "dependsOn": [
-        "registry+https://github.com/rust-lang/crates.io-index#curve25519-dalek@5.0.0",
+        "registry+https://github.com/rust-lang/crates.io-index#curve25519-dalek@5.1.0",
         "registry+https://github.com/rust-lang/crates.io-index#ed25519@3.0.0",
         "registry+https://github.com/rust-lang/crates.io-index#sha2@0.11.1",
         "registry+https://github.com/rust-lang/crates.io-index#subtle@2.6.1",
