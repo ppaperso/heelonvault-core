@@ -59,5 +59,6 @@
     <file>style/17-security-center.css</file>
     <file>style/18-updates.css</file>
     <file>style/19-backups.css</file>
+    <file>style/20-trash.css</file>
   </gresource>
 </gresources>

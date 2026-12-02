@@ -115,7 +115,7 @@ where
                     move |saved_title: String| {
                         refresh_after_save();
                         let message = messages::toast_secret_saved(saved_title.as_str());
-                        toast_overlay.add_toast(adw::Toast::new(message.as_str()));
+                        toast_overlay.add_toast(crate::ui::toast::plain(message.as_str()));
                     }
                 },
                 {
@@ -124,7 +124,12 @@ where
                     move |deleted_title: String| {
                         refresh_after_delete();
                         let message = messages::toast_secret_deleted(deleted_title.as_str());
-                        toast_overlay.add_toast(adw::Toast::new(message.as_str()));
+                        // The deleted secret is one click away from being restored.
+                        toast_overlay.add_toast(crate::ui::toast::with_action(
+                            message.as_str(),
+                            heelonvault_core::tr!("toast-trash-open").as_str(),
+                            format!("win.{}", super::super::trash_page::SHOW_ACTION).as_str(),
+                        ));
                     }
                 },
             );

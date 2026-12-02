@@ -303,6 +303,31 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 
 ### Corrections d'interface
 
+- Corbeille : elle n'est plus une icône de la barre d'en-tête ouvrant une
+  fenêtre séparée, mais une entrée **Corbeille** de la barre latérale, sous les
+  catégories, qui s'ouvre dans le panneau principal comme Sauvegardes, Profil,
+  Utilisateurs ou Équipes (bouton **Retour** commun). Un compteur indique le
+  nombre de secrets en attente. Chaque ligne affiche l'icône et le type du
+  secret, l'identifiant, le coffre où il sera restauré et la date de
+  suppression à l'heure locale (et non plus en UTC brut). **Restaurer** et
+  **Supprimer définitivement** confirment par une notification ; la
+  suppression définitive et **Vider la corbeille** demandent une confirmation
+  dont le bouton par défaut est **Annuler**. Après la suppression d'un secret,
+  la notification propose **Voir la corbeille**. Chaque action revérifie
+  l'accès au coffre.
+- Notifications : le texte de toutes les notifications était illisible (encre
+  sur fond encre) et un bouton d'action, comme **Voir la corbeille**, s'affichait
+  blanc sur blanc : des règles génériques du thème (titres, boutons texte)
+  l'emportaient sur celles des notifications. Toutes les notifications suivent
+  désormais la même charte (fond encre, texte blanc, bouton pastille blanc
+  translucide), y compris au survol, à l'appui et à l'état désactivé. Leur texte
+  est affiché tel quel : un nom contenant `&` ou `<` (par exemple « R&D »)
+  donnait une notification vide.
+- Corbeille : **Vider la corbeille** ne vidait que le premier coffre alors que
+  la liste montrait les secrets supprimés de tous vos coffres ; les secrets des
+  autres coffres restaient en place malgré la confirmation. Tous les coffres
+  affichés sont désormais vidés.
+
 - Tableau de bord : la vue **liste** devient la vue par défaut (un choix déjà
   enregistré, grille ou liste, est conservé). Le nombre de copies de chaque
   secret, masqué jusqu'ici en vue liste, y est affiché en premier badge, aligné

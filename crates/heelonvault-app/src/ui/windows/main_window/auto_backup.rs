@@ -37,7 +37,7 @@ impl MainWindow {
                 None => None,
             };
             if let Some(message) = message {
-                overlay.add_toast(adw::Toast::new(&message));
+                overlay.add_toast(crate::ui::toast::plain(&message));
             }
         });
     }

@@ -135,6 +135,8 @@ where
     let refresh_after_mutation: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
     let i18n_refresh_holder: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
     let security_invalidate: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
+    // Set once the trash page exists: every refresh also updates its sidebar counter.
+    let trash_reload: Rc<RefCell<Option<Rc<dyn Fn()>>>> = Rc::new(RefCell::new(None));
 
     let user_repo = Arc::new(SqlxUserRepository::new(database_pool.clone()));
     let crypto_service = Arc::new(CryptoServiceImpl::default());
@@ -158,7 +160,7 @@ where
         views::build_profile_button(&connected_identity_label);
     let (header_pin_btn, header_pin_label) = views::build_pin_status_badge();
     let (panic_button, panic_label) = views::build_panic_button();
-    let (user_identity_box, admin_badge, add_button, trash_button) =
+    let (user_identity_box, admin_badge, add_button) =
         views::build_user_identity_box(&profile_button, is_admin);
 
     let view_mode = crate::ui::view_preferences::load_secret_view_mode();
@@ -250,11 +252,15 @@ where
     });
     let refresh_entries: Rc<dyn Fn()> = {
         let invalidate = Rc::clone(&security_invalidate);
+        let trash_reload = Rc::clone(&trash_reload);
         let prepare = Rc::clone(&secret_list.prepare);
         Rc::new(move || {
             prepare();
             refresh_entries();
             if let Some(callback) = invalidate.borrow().as_ref() {
+                callback();
+            }
+            if let Some(callback) = trash_reload.borrow().as_ref() {
                 callback();
             }
         })
@@ -310,6 +316,23 @@ where
             visible: is_admin,
         },
     );
+    let trash = crate::ui::windows::main_window::trash_page::build(
+        crate::ui::windows::main_window::trash_page::TrashDeps {
+            window: window.clone(),
+            toast: toast_overlay.clone(),
+            stack: center_panel.main_stack.clone(),
+            nav_button: sidebar_panel.trash_button.clone(),
+            nav_count: sidebar_panel.trash_count.clone(),
+            runtime: runtime_handle.clone(),
+            secrets: Arc::clone(&secret_service),
+            vaults: Arc::clone(&vault_service),
+            user_id: admin_user_id,
+            key: Rc::clone(&session_master_key),
+            editor_navigation: editor_navigation.clone(),
+            on_changed: Rc::clone(&refresh_entries),
+        },
+    );
+    *trash_reload.borrow_mut() = Some(Rc::clone(&trash.reload));
     let clear_security: Rc<dyn Fn()> = {
         let editor_host = editor_host.clone();
         let editor_navigation = editor_navigation.clone();
@@ -318,8 +341,10 @@ where
         let vault_refresh_in_progress = Rc::clone(&vault_list_refresh_in_progress);
         let vault_refresh_pending = Rc::clone(&vault_list_refresh_pending);
         let default_vault_creation = Rc::clone(&default_vault_creation);
+        let clear_trash = Rc::clone(&trash.clear);
         Rc::new(move || {
             vault_load_generation.invalidate();
+            clear_trash();
             vault_refresh_in_progress.set(false);
             vault_refresh_pending.set(false);
             default_vault_creation.set(false);
@@ -379,18 +404,6 @@ where
         Arc::clone(&vault_service),
         Rc::clone(&open_editor),
         admin_user_id,
-    );
-
-    events::setup_trash_button_handler(
-        &trash_button,
-        application,
-        window.clone(),
-        runtime_handle.clone(),
-        Arc::clone(&secret_service),
-        Arc::clone(&vault_service),
-        admin_user_id,
-        Rc::clone(&session_master_key),
-        Rc::clone(&refresh_entries),
     );
 
     events::setup_key_controller(
@@ -657,7 +670,6 @@ where
             profile_button: profile_button.clone(),
             profile_title,
             add_button: add_button.clone(),
-            trash_button: trash_button.clone(),
             panic_button: panic_button.clone(),
             panic_label,
             help_button: help_button.clone(),
@@ -669,6 +681,7 @@ where
                 .chain(certification_refresh)
                 .chain(std::iter::once(security.refresh_i18n))
                 .chain(std::iter::once(backups.refresh_i18n))
+                .chain(std::iter::once(trash.refresh_i18n))
                 .chain(std::iter::once(secret_list.refresh_i18n))
                 .chain(std::iter::once({
                     let navigation = editor_navigation.clone();
@@ -702,7 +715,6 @@ where
     }
 
     header_bar.pack_start(&add_button);
-    header_bar.pack_start(&trash_button);
     header_bar.pack_end(&user_identity_box);
     header_bar.pack_end(&panic_button);
     header_bar.pack_end(&help_button);

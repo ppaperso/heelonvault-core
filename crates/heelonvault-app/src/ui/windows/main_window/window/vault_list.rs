@@ -284,7 +284,7 @@ where
             let Ok(result) = result else {
                 tracing::error!("vault list worker ended without reporting a result");
                 selection_sync.set(false);
-                toast_overlay.add_toast(adw::Toast::new(&heelonvault_core::tr!(
+                toast_overlay.add_toast(crate::ui::toast::plain(&heelonvault_core::tr!(
                     "main-vaults-load-failed"
                 )));
                 refresh_secrets();
@@ -295,7 +295,7 @@ where
                 Err(error) => {
                     tracing::warn!(%error, "vault sidebar loading failed");
                     selection_sync.set(false);
-                    toast_overlay.add_toast(adw::Toast::new(&heelonvault_core::tr!(
+                    toast_overlay.add_toast(crate::ui::toast::plain(&heelonvault_core::tr!(
                         "main-vaults-load-failed"
                     )));
                     refresh_secrets();

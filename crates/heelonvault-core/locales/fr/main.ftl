@@ -351,7 +351,7 @@ main-admin-badge = Admin
 main-admin-badge-tooltip = Compte administrateur: attention aux opérations sensibles.
 main-last-logins-title = Dernières connexions
 main-add-tooltip = Ajouter
-main-trash-tooltip = Corbeille
+main-trash-nav = Corbeille
 main-audit-title = Audit de sécurité
 main-audit-all = Tous
 main-audit-weak = Mots de passe faibles
@@ -411,27 +411,42 @@ month-10 = octobre
 month-11 = novembre
 month-12 = décembre
 
-trash-window-title = Corbeille
 trash-title = Corbeille
+trash-subtitle = Les secrets supprimés de vos coffres restent ici jusqu'à ce que vous les restauriez ou les supprimiez définitivement.
 trash-empty-button = Vider la corbeille
-trash-empty-title = Corbeille vide
-trash-empty-description = Les secrets supprimes apparaitront ici jusqu'à suppression définitive.
-trash-loading-title = Chargement de la corbeille...
-trash-loading-copy = Veuillez patienter.
+trash-count = { $count ->
+    [one] 1 secret dans la corbeille
+   *[other] { $count } secrets dans la corbeille
+}
+trash-loading = Chargement de la corbeille…
+trash-empty-title = La corbeille est vide
+trash-empty-description = Les secrets que vous supprimez arrivent ici. Vous pourrez les restaurer tant qu'ils n'ont pas été supprimés définitivement.
 trash-unavailable-title = Corbeille indisponible
-trash-unavailable-copy = Impossible de charger la corbeille pour le moment. Réessayez dans un instant.
-trash-list-title = Liste
-trash-list-empty = Vide
-trash-confirm-empty = Cette action supprimera définitivement tous les secrets de la corbeille.
-trash-confirm-delete = Cette action est irréversible.
-trash-dialog-title = Confirmation
-trash-dialog-cancel = Annuler
-trash-dialog-confirm = Confirmer
-trash-secret-fallback-title = Secret
-trash-deleted-at = Supprimé le { $date } à { $time }
-trash-deleted-at-raw = Supprime le { $raw }
+trash-unavailable-copy = Impossible de charger la corbeille pour le moment.
+trash-retry = Réessayer
+trash-secret-fallback-title = Secret sans titre
+trash-deleted-at = Supprimé le { $date }
 trash-restore-button = Restaurer
-trash-delete-button = Supprimer définitivement
+trash-restore-tooltip = Remettre ce secret dans son coffre
+trash-delete-tooltip = Supprimer définitivement
+trash-delete-heading = Supprimer « { $name } » définitivement ?
+trash-delete-body = Ce secret sera effacé de façon irréversible et ne pourra plus être restauré.
+trash-delete-confirm = Supprimer définitivement
+trash-empty-heading = Vider la corbeille ?
+trash-empty-body = { $count ->
+    [one] Le secret de la corbeille sera effacé de façon irréversible.
+   *[other] Les { $count } secrets de la corbeille seront effacés de façon irréversible.
+}
+trash-empty-confirm = Vider la corbeille
+trash-dialog-cancel = Annuler
+trash-toast-restored = "{ $name }" a été restauré.
+trash-toast-deleted = "{ $name }" a été supprimé définitivement.
+trash-toast-emptied = { $count ->
+    [one] La corbeille a été vidée (1 secret supprimé).
+   *[other] La corbeille a été vidée ({ $count } secrets supprimés).
+}
+trash-toast-failed = L'opération n'a pas abouti. Réessayez.
+toast-trash-open = Voir la corbeille
 
 profile-view-title = Profil & Sécurité
 profile-section-info = Compte

@@ -160,6 +160,36 @@ pub(super) fn build_sidebar_panel() -> SidebarWidgets {
 
     sidebar_box.append(&category_list);
 
+    // Trash page, right under the categories it collects from; the counter only shows when
+    // something waits there.
+    let trash_button = gtk4::Button::new();
+    trash_button.add_css_class("flat");
+    trash_button.add_css_class("sidebar-profile-entry");
+    trash_button.set_halign(Align::Fill);
+    let trash_inner = gtk4::Box::builder()
+        .orientation(Orientation::Horizontal)
+        .spacing(10)
+        .margin_top(8)
+        .margin_bottom(8)
+        .margin_start(10)
+        .margin_end(10)
+        .build();
+    let trash_icon = gtk4::Image::from_icon_name("hv-trash-symbolic");
+    trash_icon.set_pixel_size(18);
+    trash_icon.add_css_class("main-sidebar-icon");
+    let trash_label = gtk4::Label::new(Some(heelonvault_core::tr!("main-trash-nav").as_str()));
+    trash_label.add_css_class("main-sidebar-label");
+    trash_label.set_halign(Align::Start);
+    trash_label.set_hexpand(true);
+    let trash_count = gtk4::Label::new(Some("0"));
+    trash_count.add_css_class("audit-count-badge");
+    hide_when_zero(&trash_count, &trash_count);
+    trash_inner.append(&trash_icon);
+    trash_inner.append(&trash_label);
+    trash_inner.append(&trash_count);
+    trash_button.set_child(Some(&trash_inner));
+    sidebar_box.append(&trash_button);
+
     let account_title =
         gtk4::Label::new(Some(heelonvault_core::tr!("main-account-title").as_str()));
     account_title.add_css_class("main-section-title");
@@ -304,6 +334,9 @@ pub(super) fn build_sidebar_panel() -> SidebarWidgets {
         backups_label,
         backups_button,
         backups_pill,
+        trash_label,
+        trash_button,
+        trash_count,
         teams_label,
         teams_button,
         administration_label,
@@ -366,6 +399,9 @@ pub(super) fn refresh_i18n(sidebar: &SidebarWidgets) {
     sidebar
         .backups_label
         .set_text(heelonvault_core::tr!("main-backups-nav").as_str());
+    sidebar
+        .trash_label
+        .set_text(heelonvault_core::tr!("main-trash-nav").as_str());
     sidebar
         .my_vaults_title
         .set_text(heelonvault_core::tr!("main-my-vaults-title").as_str());

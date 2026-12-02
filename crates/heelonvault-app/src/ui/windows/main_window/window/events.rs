@@ -287,59 +287,6 @@ pub fn setup_add_button_handler<TVault>(
     });
 }
 
-/// Setup the trash button clicked handler
-///
-/// Opens the trash dialog for managing deleted secrets.
-///
-/// Note: This uses generic type parameters to avoid dyn compatibility issues.
-#[allow(clippy::too_many_arguments)]
-pub fn setup_trash_button_handler<TSecret, TVault>(
-    trash_button: &gtk4::Button,
-    application: &adw::Application,
-    window: adw::ApplicationWindow,
-    runtime_handle: Handle,
-    secret_service: Arc<TSecret>,
-    vault_service: Arc<TVault>,
-    admin_user_id: Uuid,
-    session_master_key: Rc<RefCell<Vec<u8>>>,
-    refresh_after_trash: Rc<dyn Fn()>,
-) where
-    TSecret: heelonvault_core::services::secret_service::SecretService + Send + Sync + 'static,
-    TVault: heelonvault_core::services::vault_service::VaultService + Send + Sync + 'static,
-{
-    let app_for_trash = application.clone();
-    let window_for_trash = window.clone();
-    let runtime_for_trash = runtime_handle.clone();
-    let secret_for_trash = Arc::clone(&secret_service);
-    let vault_for_trash = Arc::clone(&vault_service);
-    let admin_user_for_trash = admin_user_id;
-    let session_master_for_trash = Rc::clone(&session_master_key);
-    let refresh_for_trash = Rc::clone(&refresh_after_trash);
-
-    trash_button.connect_clicked(move |_| {
-        let Some(master_key) =
-            super::super::MainWindow::snapshot_session_master_key(&session_master_for_trash)
-        else {
-            info!("trash access blocked: session is locked");
-            return;
-        };
-        let refresh_after_trash = Rc::clone(&refresh_for_trash);
-        let dialog = crate::ui::dialogs::trash_dialog::TrashDialog::new(
-            &app_for_trash,
-            &window_for_trash,
-            runtime_for_trash.clone(),
-            Arc::clone(&secret_for_trash),
-            Arc::clone(&vault_for_trash),
-            admin_user_for_trash,
-            master_key,
-            move || {
-                refresh_after_trash();
-            },
-        );
-        dialog.present();
-    });
-}
-
 /// Setup the sort button handlers
 ///
 /// Connects click handlers to the sort buttons (copy count, title, risk).
@@ -891,7 +838,7 @@ pub fn setup_certification_handlers(
         let report_window = window_for_report.clone();
         let report_toast_overlay = toast_overlay_for_report.clone();
         move |days| {
-            report_toast_overlay.add_toast(adw::Toast::new(
+            report_toast_overlay.add_toast(crate::ui::toast::plain(
                 tr("certification-report-generating").as_str(),
             ));
 
@@ -909,7 +856,7 @@ pub fn setup_certification_handlers(
             glib::MainContext::default().spawn_local(async move {
                 match receiver.await {
                     Ok(Ok(report)) => {
-                        toast_overlay_for_result.add_toast(adw::Toast::new(
+                        toast_overlay_for_result.add_toast(crate::ui::toast::plain(
                             tr_args(
                                 "certification-report-generated-toast",
                                 &[("hash", I18nArg::Str(report.hash_prefix()))],
@@ -927,12 +874,12 @@ pub fn setup_certification_handlers(
                         );
                     }
                     Ok(Err(ReportError::LicenseRequired)) => {
-                        toast_overlay_for_result.add_toast(adw::Toast::new(
+                        toast_overlay_for_result.add_toast(crate::ui::toast::plain(
                             tr("certification-report-license-required").as_str(),
                         ));
                     }
                     Ok(Err(ReportError::SigningKeyMissing)) => {
-                        toast_overlay_for_result.add_toast(adw::Toast::new(
+                        toast_overlay_for_result.add_toast(crate::ui::toast::plain(
                             tr("certification-report-key-missing").as_str(),
                         ));
                     }

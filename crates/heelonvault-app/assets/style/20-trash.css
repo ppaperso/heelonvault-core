@@ -1,0 +1,24 @@
+/* Trash page (3.0 look): sidebar entry state, rows and their actions. The page itself reuses
+   the shared page header, preferences group and status page. */
+
+button.sidebar-profile-entry.trash-navigation-active {
+    background: @hv_brand_100;
+}
+
+.trash-row .trash-row-icon {
+    color: @hv_text_muted;
+}
+
+.trash-row .trash-restore-button {
+    color: @hv_brand_700;
+    font-weight: 600;
+}
+
+.trash-row .trash-delete-button {
+    color: @hv_text_muted;
+}
+
+.trash-row .trash-delete-button:hover {
+    background: @hv_danger_bg;
+    color: @hv_danger_strong;
+}

@@ -179,10 +179,15 @@ service, puis mettez l'entrée à jour.
 
 ### Supprimer ou retrouver une entrée supprimée
 
-Une suppression place le secret dans la **corbeille**. Ouvrez-la pour restaurer
-l'entrée ou la supprimer définitivement. **Vider la corbeille** est irréversible
-dans la base courante ; une éventuelle sauvegarde antérieure constitue un autre
-recours.
+Une suppression place le secret dans la **corbeille** ; la notification qui
+suit propose **Voir la corbeille**. L'entrée **Corbeille** de la barre latérale,
+sous les catégories, affiche le nombre de secrets en attente et ouvre la liste
+dans le panneau principal : type, identifiant, coffre d'origine et date de
+suppression de chaque secret. **Restaurer** le remet dans son coffre ;
+**Supprimer définitivement** (icône de corbeille) l'efface après confirmation.
+**Vider la corbeille** efface les secrets supprimés de tous vos coffres. Ces
+deux actions sont irréversibles dans la base courante ; une éventuelle
+sauvegarde antérieure constitue un autre recours.
 
 ## Rechercher et organiser
 

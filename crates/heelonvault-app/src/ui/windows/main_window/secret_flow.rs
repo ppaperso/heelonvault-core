@@ -731,7 +731,7 @@ where
         let Some(master_key) =
             super::MainWindow::snapshot_session_master_key(&self.session_master_key)
         else {
-            self.toast_overlay.add_toast(adw::Toast::new(
+            self.toast_overlay.add_toast(crate::ui::toast::plain(
                 heelonvault_core::tr!("main-copy-session-locked").as_str(),
             ));
             on_done(false);
@@ -784,7 +784,7 @@ where
             } else {
                 heelonvault_core::tr!("main-copy-failed")
             };
-            toast_overlay.add_toast(adw::Toast::new(message.as_str()));
+            toast_overlay.add_toast(crate::ui::toast::plain(message.as_str()));
             on_done(copied);
         });
     }
@@ -1040,7 +1040,7 @@ fn render_secret_rows<TSecret, TVault>(
                     sensitive_clipboard::SensitiveKind::Login,
                     sensitive_clipboard::SECRET_CLEAR_DELAY,
                 );
-                toast_overlay_for_login.add_toast(adw::Toast::new(
+                toast_overlay_for_login.add_toast(crate::ui::toast::plain(
                     messages::toast_login_copied(sensitive_clipboard::SECRET_CLEAR_DELAY).as_str(),
                 ));
 
@@ -1108,7 +1108,7 @@ fn render_secret_rows<TSecret, TVault>(
                 } else {
                     messages::toast_url_opened()
                 };
-                toast_overlay_for_url.add_toast(adw::Toast::new(toast_message.as_str()));
+                toast_overlay_for_url.add_toast(crate::ui::toast::plain(toast_message.as_str()));
 
                 let new_value = usage_for_url.get().saturating_add(1);
                 usage_for_url.set(new_value);

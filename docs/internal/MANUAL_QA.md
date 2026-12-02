@@ -196,7 +196,9 @@ sans altérer de données réelles.
    anormalement longs.
 3. Export `.hvb` puis restauration ; sous Linux, permissions `600` sur le
    fichier exporté.
-4. Suppression, restauration depuis la corbeille, purge définitive.
+4. Suppression (notification **Voir la corbeille**), page **Corbeille** de la
+   barre latérale (compteur, retour), restauration, purge définitive, puis
+   **Vider la corbeille** avec des secrets supprimés dans deux coffres.
 
 ## 7. Licence Professionnelle
 

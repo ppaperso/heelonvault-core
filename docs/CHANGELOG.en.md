@@ -273,6 +273,26 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Interface fixes
 
+- Trash: no longer a header bar icon opening a separate window, but a
+  **Trash** sidebar entry, under the categories, that opens in the main panel
+  like Backups, Profile, Users or Teams (shared **Back** button). A counter
+  shows how many secrets are waiting. Each row shows the secret's icon and
+  type, login, the vault it returns to and the deletion date in local time
+  (instead of raw UTC). **Restore** and **Delete permanently** confirm with a
+  notification; permanent deletion and **Empty trash** ask for a confirmation
+  whose default button is **Cancel**. After deleting a secret, the notification
+  offers **Show trash**. Every action re-checks access to the vault.
+- Notifications: the text of every notification was unreadable (ink on ink)
+  and an action button such as **Show trash** was white on white: generic theme
+  rules (headings, text buttons) overrode the notification ones. Every
+  notification now follows the same style (ink background, white text,
+  translucent white pill button), including on hover, press and when disabled.
+  Their text is shown as is: a name containing `&` or `<` (such as "R&D") used
+  to produce an empty notification.
+- Trash: **Empty trash** only emptied the first vault while the list showed
+  deleted secrets from all your vaults; secrets from the other vaults stayed
+  despite the confirmation. Every listed vault is now emptied.
+
 - Dashboard: the **list** view becomes the default (an already saved choice,
   grid or list, is kept). The copy count of each secret, hidden so far in list
   view, is shown there as the first badge, aligned across rows; the badge (copy
