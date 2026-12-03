@@ -208,6 +208,26 @@ real SQLite DB via `crates/heelonvault-core/tests/common/mod.rs`.
 - macOS is paused: do not re-enable `.github/workflows/macos-dmg-rc.yml`; no
   DMGs in new releases.
 
+### Windows 11 package validation (local VMs, blocking before a release)
+
+Every release (and any change to packaging, GTK resources or runtime paths)
+needs the MSI **built and tested locally** on the maintainer's two Windows 11
+VMs (libvirt on the Fedora laptop, SSH servers running, kept up to date):
+
+- **Build VM** `heelo@192.168.122.47`: MSYS2 UCRT64, Rust, WiX 3.14; core and
+  premium checked out as siblings in `C:\Users\heelo\Documents\dev\`. Build
+  with `scripts\build-msi.ps1` (or use the `windows-msi-rc.yml` artifact).
+- **Clean test VM** `ppa_t@192.168.122.172`: **no MSYS2, never install it**
+  (a DLL missing from the package would silently load from MSYS2). Copy the MSI
+  there with `scp`, install it, run the Windows part of
+  `docs/internal/MANUAL_QA.md`, then uninstall.
+- The SSH default shell is `cmd.exe`: wrap commands as
+  `ssh <vm> "pwsh -NoProfile -Command ..."` and use PowerShell 7 (`pwsh`),
+  never Windows PowerShell 5.1.
+- Report the MSI source (commit or run id), its SHA-256 and the QA result.
+  Do not tag a release until the maintainer has validated the package on the
+  clean VM. Details: `docs/internal/RUNBOOK_WINDOWS_PACKAGING.md`.
+
 ## Architecture map
 
 - **`crates/heelonvault-core`** — publishable library crate: `models/` (domain

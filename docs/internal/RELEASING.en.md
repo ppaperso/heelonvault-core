@@ -117,6 +117,14 @@ trigger and documentation.
    cargo publish --dry-run -p heelonvault-core --locked
    ```
 
+   **Local Windows 11 QA (blocking).** Build the MSI of the prepared version
+   on the build VM (`heelo@192.168.122.47`, MSYS2 UCRT64) or through
+   `windows-msi-rc.yml` without publishing, install it on the clean test VM
+   (`ppa_t@192.168.122.172`, no MSYS2), run the Windows part of
+   [MANUAL_QA.md](MANUAL_QA.md), then uninstall. Do not tag until the
+   maintainer has validated the package. See
+   [RUNBOOK_WINDOWS_PACKAGING.md](RUNBOOK_WINDOWS_PACKAGING.md), section 4.
+
 6. **Merge premium first.** Core's CI checks out premium's `main` branch: as
    long as it requires the previous core version, the core PR does not compile.
    Merge the premium PR, re-run the core PR's CI, then merge it.

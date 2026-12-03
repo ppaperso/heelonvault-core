@@ -129,6 +129,14 @@ job, son déclencheur et la documentation.
    cargo publish --dry-run -p heelonvault-core --locked
    ```
 
+   **Recette Windows 11 locale (bloquante).** Construire le MSI de la version
+   préparée sur la VM de build (`heelo@192.168.122.47`, MSYS2 UCRT64) ou via
+   `windows-msi-rc.yml` sans publication, l'installer sur la VM de test vierge
+   (`ppa_t@192.168.122.172`, sans MSYS2), dérouler la partie Windows de
+   [MANUAL_QA.md](MANUAL_QA.md), puis désinstaller. Ne pas taguer tant que le
+   mainteneur n'a pas validé le paquet. Voir
+   [RUNBOOK_WINDOWS_PACKAGING.md](RUNBOOK_WINDOWS_PACKAGING.md), § 4.
+
 6. **Merger premium en premier.** La CI de core récupère la branche `main` de
    premium : tant que celle-ci exige l'ancienne version de core, la PR core ne
    compile pas. Merger la PR premium, relancer la CI de la PR core, puis la
