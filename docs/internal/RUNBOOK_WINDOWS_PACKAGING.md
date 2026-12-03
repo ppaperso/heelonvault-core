@@ -96,6 +96,28 @@ gh run download <run-id> -n heelonvault-windows-msi -D .
 
 ## 4. Installer / désinstaller pour tester
 
+Validation locale obligatoire avant chaque release, sur deux VM Windows 11
+(libvirt, portable Fedora du mainteneur, serveur SSH actif) :
+
+<!-- markdownlint-disable MD013 -->
+
+| VM | Accès | Rôle |
+| --- | --- | --- |
+| Build | `ssh heelo@192.168.122.47` | MSYS2 UCRT64, Rust, WiX 3.14 ; dépôts frères dans `C:\Users\heelo\Documents\dev\` ; `build-msi.ps1` |
+| Test vierge | `ssh ppa_t@192.168.122.172` | **sans MSYS2** ; installation du MSI et recette |
+
+<!-- markdownlint-enable MD013 -->
+
+Le shell SSH par défaut est `cmd.exe` : passer par PowerShell 7
+(`pwsh -NoProfile -Command "…"`), jamais par Windows PowerShell 5.1. Pour un
+script, le copier avec `scp` puis lancer `pwsh -ExecutionPolicy Bypass -File …`.
+
+```bash
+# Depuis Fedora : MSI construit (VM de build ou artefact CI) → VM de test
+scp heelonvault.msi ppa_t@192.168.122.172:Downloads/
+sha256sum heelonvault.msi
+```
+
 ```powershell
 # Le ProductCode change à chaque build :
 # toujours le relire, jamais le coder en dur.
