@@ -89,16 +89,16 @@ Windows et les contrôles Rust/sécurité ne changent pas.
 4. Badges en anglais : un mot de passe faible n'est jamais affiché en vert «
    robuste ».
 
-### Chargements et résultats MultiCoffre
+### Chargements et résultats sur plusieurs coffres
 
 Utiliser uniquement une base de démonstration ; les tests natifs injectent les
 lenteurs, erreurs d'accès, d'ouverture, de lecture et les entrées illisibles
 sans altérer de données réelles.
 
-1. Passer rapidement du coffre A au coffre B et activer/désactiver MultiCoffre :
-   seuls les derniers résultats s'affichent, même si une ancienne requête
-   termine en erreur. Pendant le chargement, aucune ancienne entrée/action de
-   copie et compteurs `-`.
+1. Passer rapidement du coffre A au coffre B et basculer la portée (**Ce
+   coffre** ou **Tous les coffres**) : seuls les derniers résultats s'affichent,
+   même si une ancienne requête termine en erreur. Pendant le chargement, aucune
+   ancienne entrée/action de copie et compteurs `-`.
 2. Coffre inaccessible ou entrée illisible : bandeau partiel avec nombres
    d'échecs, entrées lisibles conservées, bouton de nouvelle tentative ; jamais
    de bilan « tout sain ».
@@ -211,11 +211,15 @@ sans altérer de données réelles.
 
 ## 7. Licence Professionnelle
 
-1. Sans licence : badge « Licence free », boutons Administration et Équipes
-   masqués, menu « Certifier & Exporter » désactivé.
-2. Avec `license.hvl` valide : sceau « Certifié par Heelonys » au nom du client
-   (connexion et barre d'en-tête), gestion des utilisateurs et des équipes,
-   rapports d'audit signés 24 h / 7 j / 30 j.
+1. Sans licence : badge « Licence free » sur l'écran de connexion, pastille
+   **Free** non cliquable dans l'en-tête (infobulle « Édition Open Source »),
+   boutons Administration et Équipes masqués, menu « Certifier & Exporter »
+   désactivé.
+2. Avec `license.hvl` valide : pastille « Certifié par Heelonys » sur l'écran de
+   connexion (nom du client en infobulle) ; pastille **Premium** dans l'en-tête
+   (infobulle : état, titulaire, référence masquée `HV-…-XXXX`, date de
+   validité ; un clic ouvre le diagnostic de licence) ; gestion des
+   utilisateurs et des équipes, rapports d'audit signés 24 h / 7 j / 30 j.
 3. Partage d'un coffre à une équipe : sélecteur de coffre explicite avant
    confirmation ; un membre ouvre le coffre selon son rôle (READ / WRITE /
    ADMIN) ; icône de partage sur les coffres partagés.
@@ -225,7 +229,8 @@ sans altérer de données réelles.
 1. Bouton « ? » de la barre d'en-tête :
    ouvre <https://doc.heelonvault.heelonys.fr>.
 2. Changer de langue (écran de connexion, puis `Profil & Sécurité`) :
-   l'interface se retraduit sans redémarrage, y compris le badge de licence, le
+   l'interface se retraduit sans redémarrage, y compris les pastilles et
+   infobulles de licence, le
    menu « Certifier & Exporter » et les boutons Pro Santé Connect. Aucun texte
    ne doit rester dans l'autre langue.
 
@@ -269,7 +274,26 @@ sans altérer de données réelles.
     erreur ou un coffre indisponible n'affiche jamais un badge vert `0`. Au
     verrouillage, toute analyse programmée ou en cours est annulée.
 
-## 10. Finition visuelle 2.1
+## 10. Finition visuelle
+
+### Aspect 3.0
+
+1. Écran de connexion : bandeau de marque, champs et bouton cadenas pleine
+   largeur visibles sans défilement à la taille par défaut (440 × 650) ; pied
+   avec licence et version ; menu de langue fonctionnel.
+2. Fenêtre principale : en-tête blanc et plat, barre latérale sans cadres
+   imbriqués, compteurs nuls masqués, cartes de taille identique (login et
+   domaine alignés même vides), sans liseré coloré.
+3. **Nouveau secret** en haut à droite du panneau, `Ctrl+N` depuis n'importe
+   quelle page ; coffre vide : bouton **Créer un secret** ; coffre partagé sans
+   droit d'administration : bouton grisé.
+4. Un seul bouton **Retour** identique sur chaque page (éditeur, profil, centre
+   de sécurité, sauvegardes, corbeille, utilisateurs, équipes) et à l'étape
+   TOTP.
+5. Notifications lisibles (texte sombre sur fond clair) et bouton d'action
+   distinct, par exemple **Voir la corbeille**.
+
+### Icônes, couleurs et focus
 
 1. Sur chaque plateforme (Linux GNOME récent, Fedora, Windows, macOS) : toutes
    les icônes de la barre latérale, des cartes de secrets et du Centre de
