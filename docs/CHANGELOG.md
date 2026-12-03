@@ -7,7 +7,7 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 
 ---
 
-## [3.0.0] — non publiée
+## [3.0.0] — 2026-12-03
 
 > Mise à jour depuis 2.1.1 : **aucune migration de la base**, vos coffres,
 > réglages et sauvegardes `.hvb` sont repris tels quels. Les changements

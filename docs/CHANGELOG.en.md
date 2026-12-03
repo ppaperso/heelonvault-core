@@ -7,7 +7,7 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ---
 
-## [3.0.0] — unreleased
+## [3.0.0] — 2026-12-03
 
 > Updating from 2.1.1: **no database migration**; your vaults, settings and
 > `.hvb` backups carry over unchanged. The breaking changes below only concern
