@@ -3,6 +3,7 @@ pub mod dialogs;
 #[cfg(test)]
 pub(crate) mod doc_screenshots;
 pub mod entitlements;
+pub mod external_link;
 pub mod license_badge;
 pub mod local_time;
 pub mod messages;

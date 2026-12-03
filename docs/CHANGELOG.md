@@ -320,7 +320,9 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
   Free), les invitations à passer en Pro des fenêtres Utilisateurs et Équipes,
   et **Passer à la licence Pro** du diagnostic de licence ouvrent désormais le
   site HeelonVault, <https://heelonvault.heelonys.fr>. L'ancienne page du site
-  Heelonys n'existe plus et le diagnostic ouvrait l'accueil de ce site.
+  Heelonys n'existe plus et le diagnostic ouvrait l'accueil de ce site. Sous
+  Windows, ces liens n'ouvraient pas du tout le navigateur ; ils passent
+  désormais par le même mécanisme que l'aide et les sites des secrets.
 - Éditeur : l'indication du type **Document** annonçait un import et un
   chiffrement du fichier « dans une étape suivante » ; elle dit désormais que
   seul le chemin est enregistré, sans import ni chiffrement du document.

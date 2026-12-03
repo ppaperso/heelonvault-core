@@ -288,7 +288,9 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
   upgrade prompts in the Users and Teams windows, and **Upgrade to Pro** in the
   license diagnostics now open the HeelonVault website,
   <https://heelonvault.heelonys.fr>. The former page on the Heelonys site no
-  longer exists, and the diagnostics opened that site's home page.
+  longer exists, and the diagnostics opened that site's home page. On Windows
+  these links did not open the browser at all; they now use the same mechanism
+  as the help button and secret websites.
 - Editor: the **Document** type hint promised file import and encryption "in a
   follow-up step"; it now states that only the file path is saved, without
   importing or encrypting the document. Fixed a missing accent in the French
