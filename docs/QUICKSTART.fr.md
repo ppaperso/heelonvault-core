@@ -162,9 +162,12 @@ relancez l'application :
 | macOS | `~/Library/Application Support/heelonvault/license.hvl` |
 | Linux | `/etc/heelonvault/license.hvl` (droits administrateur requis) |
 
-Le badge « Licence free » de l'écran de connexion est remplacé par le sceau «
-Certifié par Heelonys » au nom de votre organisation. Un fichier invalide ou
-expiré est ignoré : l'application reste en édition Community.
+Sur l'écran de connexion, le badge « Licence free » est remplacé par une
+pastille « Certifié par Heelonys » (le nom de votre organisation apparaît dans
+son infobulle). Dans l'en-tête de la fenêtre principale, la pastille **Free**
+devient **Premium** : survolez-la pour voir le titulaire et la date de
+validité, cliquez dessus pour ouvrir le diagnostic de licence. Un fichier
+invalide ou expiré est ignoré : l'application reste en édition Community.
 
 ## 8. Désinstaller
 

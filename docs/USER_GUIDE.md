@@ -44,15 +44,19 @@ de votre application d'authentification.
 
 ## Se repérer dans l'interface
 
+- **En-tête de la fenêtre :** la pastille d'édition (**Free** ou **Premium**,
+  détails de la licence au survol ; un clic sur **Premium** ouvre le diagnostic
+  de licence), l'indicateur du presse-papiers, l'aide, le bouton d'urgence et
+  l'utilisateur connecté.
 - **Barre latérale :** sélectionner un coffre, filtrer par **type** de secret
-  (mots de passe, tokens API, clés SSH, documents), accéder à la corbeille, au
-  centre de sécurité et au profil ; les entrées d'administration dépendent de
-  vos droits.
-- **Zone centrale :** rechercher, filtrer, trier et consulter les secrets du
-  périmètre sélectionné.
-- **Commandes de la fenêtre :** ajouter un secret, changer l'affichage et suivre
-  l'exposition liée au presse-papiers ; tous ces éléments ne figurent pas
-  nécessairement dans les captures de composants.
+  (mots de passe, tokens API, clés SSH, documents) ou par catégorie, ouvrir la
+  **Corbeille**, le centre de sécurité et le profil ; les entrées
+  d'administration dépendent de vos droits.
+- **Panneau des secrets :** en tête, la recherche, sa portée (**Ce coffre** ou
+  **Tous les coffres**) et le bouton **Nouveau secret** ; dessous, les filtres
+  d'état, le tri, le choix cartes ou liste, puis les secrets du périmètre
+  sélectionné. Tous ces éléments ne figurent pas nécessairement dans les
+  captures de composants.
 - **Pages d'édition et de profil :** travailler sans perdre la navigation
   latérale, puis revenir aux entrées.
 

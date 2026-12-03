@@ -340,7 +340,7 @@ add-edit-document-path-label = Document path *
 add-edit-document-path-placeholder = /home/user/Documents/contract.pdf
 add-edit-document-mime-label = MIME type
 add-edit-document-mime-placeholder = application/pdf
-add-edit-document-import-hint = File import and real encryption wiring are planned in a follow-up step.
+add-edit-document-import-hint = Only the file path is saved: the document itself is not imported or encrypted.
 
 common-ok = OK
 common-cancel = Cancel
