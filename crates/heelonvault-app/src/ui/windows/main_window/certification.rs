@@ -236,7 +236,7 @@ pub(super) fn show_certification_diagnostics_dialog(
         upgrade_button.set_halign(Align::Fill);
         upgrade_button.connect_clicked(|_| {
             let _ = gio::AppInfo::launch_default_for_uri(
-                "https://www.heelonys.fr",
+                crate::constants::PRODUCT_URL,
                 None::<&gio::AppLaunchContext>,
             );
         });

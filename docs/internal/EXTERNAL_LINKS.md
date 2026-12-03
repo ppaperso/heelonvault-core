@@ -6,6 +6,7 @@ This file centralizes all external URLs referenced in HeelonVault project.
 
 | Resource | URL | Description |
 | --- | --- | --- |
+| **HeelonVault website** | [https://heelonvault.heelonys.fr](https://heelonvault.heelonys.fr) | Product site, opened by every in-app upgrade link (`PRODUCT_URL` in `crates/heelonvault-app/src/constants.rs`) |
 | **Official Documentation Site** | [https://doc.heelonvault.heelonys.fr](https://doc.heelonvault.heelonys.fr) | Complete documentation (guides, API, tutorials) |
 | **Signed SBOM** | [https://github.com/ppaperso/heelonvault-core/releases/latest](https://github.com/ppaperso/heelonvault-core/releases/latest) | CycloneDX SBOM attached to each GitHub release (`heelonvault-sbom-<version>.cyclonedx.json` + `.sha256`) |
 | **SBOM attestations** | [https://github.com/ppaperso/heelonvault-core/attestations](https://github.com/ppaperso/heelonvault-core/attestations) | Sigstore build-provenance records (`gh attestation verify … --repo ppaperso/heelonvault-core`) |

@@ -281,6 +281,11 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Interface fixes
 
+- Links to the Professional offer: **Learn more** (profile, Free edition), the
+  upgrade prompts in the Users and Teams windows, and **Upgrade to Pro** in the
+  license diagnostics now open the HeelonVault website,
+  <https://heelonvault.heelonys.fr>. The former page on the Heelonys site no
+  longer exists, and the diagnostics opened that site's home page.
 - Editor: the **Document** type hint promised file import and encryption "in a
   follow-up step"; it now states that only the file path is saved, without
   importing or encrypting the document. Fixed a missing accent in the French

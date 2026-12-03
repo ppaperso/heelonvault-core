@@ -313,6 +313,11 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 
 ### Corrections d'interface
 
+- Liens vers l'offre Professionnelle : **En savoir plus** (profil, édition
+  Free), les invitations à passer en Pro des fenêtres Utilisateurs et Équipes,
+  et **Passer à la licence Pro** du diagnostic de licence ouvrent désormais le
+  site HeelonVault, <https://heelonvault.heelonys.fr>. L'ancienne page du site
+  Heelonys n'existe plus et le diagnostic ouvrait l'accueil de ce site.
 - Éditeur : l'indication du type **Document** annonçait un import et un
   chiffrement du fichier « dans une étape suivante » ; elle dit désormais que
   seul le chemin est enregistré, sans import ni chiffrement du document.
