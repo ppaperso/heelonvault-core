@@ -62,12 +62,15 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
   d'été de chaque instant ; repli explicite en UTC si le fuseau est
   indisponible. Horodatage des journaux et rotation quotidienne inchangés.
 - `cargo-deny` : `[graph] targets` limite l'analyse aux cibles livrées (Linux
-  x86_64, Windows x86_64 GNU, macOS aarch64 conservé). Le seul chemin restant
-  vers `chrono`, `zxcvbn` 3.1.1 sur `wasm32` uniquement, n'est compilé dans
-  aucun binaire livré. `cargo-audit` ne filtre pas par cible : exception
-  temporaire limitée à RUSTSEC-2026-0543 dans `.cargo/audit.toml`, responsable
-  @ppaperso, échéance 2026-12-22 (#82). `cargo-deny` échoue toujours si `chrono`
-  revient sur une cible livrée.
+  x86_64, Windows x86_64 GNU, macOS aarch64 conservé) et échoue toujours si
+  une dépendance vulnérable ou non maintenue entre sur une cible livrée.
+- `zxcvbn` 3.1.1 → 3.1.2 dans les deux fichiers de verrouillage : la nouvelle
+  version ne dépend plus de `chrono`, même sur `wasm32`. `chrono` disparaît
+  entièrement des fichiers de verrouillage, avec `iana-time-zone` et des crates
+  `windows-*` qui n'étaient tirés que par lui ; `fancy-regex` 0.18 → 0.20 et
+  `itertools` 0.14 → 0.15 suivent. L'exception temporaire de `cargo-audit` sur
+  RUSTSEC-2026-0543 (`.cargo/audit.toml`) est supprimée : la version publiée ne
+  porte aucune exception d'audit (#82). SBOM régénéré.
 - Correction de l'avis RUSTSEC-2026-0486 : `rustix` 1.1.5 → 1.1.6 dans les deux
   fichiers de verrouillage. SBOM régénéré.
 - Correction de l'avis RUSTSEC-2026-0459 (SQLite) : SQLx 0.9.1 publié sur

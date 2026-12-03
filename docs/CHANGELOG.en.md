@@ -57,12 +57,15 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
   instant; explicit UTC fallback if the zone is unavailable. Log timestamps and
   daily rotation unchanged.
 - `cargo-deny`: `[graph] targets` restricts the analysis to shipped targets
-  (Linux x86_64, Windows x86_64 GNU, macOS aarch64 kept). The only remaining
-  path to `chrono`, `zxcvbn` 3.1.1 on `wasm32` only, is not compiled into any
-  shipped binary. `cargo-audit` cannot filter by target: temporary exception
-  limited to RUSTSEC-2026-0543 in `.cargo/audit.toml`, owner @ppaperso, due
-  2026-12-22 (#82). `cargo-deny` still fails if `chrono` re-enters a shipped
-  target.
+  (Linux x86_64, Windows x86_64 GNU, macOS aarch64 kept) and still fails if a
+  vulnerable or unmaintained dependency enters a shipped target.
+- `zxcvbn` 3.1.1 → 3.1.2 in both lockfiles: the new release no longer depends
+  on `chrono`, even on `wasm32`. `chrono` is gone from the lockfiles entirely,
+  together with `iana-time-zone` and `windows-*` crates only it pulled in;
+  `fancy-regex` 0.18 → 0.20 and `itertools` 0.14 → 0.15 follow. The temporary
+  `cargo-audit` exception for RUSTSEC-2026-0543 (`.cargo/audit.toml`) is
+  removed: the released version carries no audit exception (#82). SBOM
+  regenerated.
 - RUSTSEC-2026-0486 remediation: `rustix` 1.1.5 → 1.1.6 in both lockfiles. SBOM
   regenerated.
 - RUSTSEC-2026-0459 (SQLite) remediation: SQLx 0.9.1 from crates.io (minimum

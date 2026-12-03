@@ -168,15 +168,6 @@ real SQLite DB via `crates/heelonvault-core/tests/common/mod.rs`.
   `crates/heelonvault-core/tests/release_2_1_1_compatibility.rs` asserts the
   bundled SQLite is ≥ 3.54.0.
 
-## Temporary advisory exception (do not extend silently)
-
-- `.cargo/audit.toml` ignores RUSTSEC-2026-0543 (chrono unmaintained) only
-  because `zxcvbn` 3.1.1 still depends on chrono for `wasm32` targets, which we
-  never ship; `cargo-deny` uses `[graph] targets` and still fails if chrono
-  re-enters a shipped target. Owner @ppaperso, due **2026-12-22**, tracked
-  in #82 (upstream: shssoichiro/zxcvbn-rs#100). Remove the exception when a fixed
-  zxcvbn is released; do not extend it without a new decision in #82.
-
 ## Security invariants (never break)
 
 - `SecretRowView` / `SecretRowData` never hold a secret value (only `has_secret`
