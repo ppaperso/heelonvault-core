@@ -23,6 +23,9 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Security and dependencies
 
+- Replaced the yanked `pin-project-lite` release: 0.2.17 → 0.2.19 in both
+  lockfiles. This transitive dependency (Tokio, Hyper, futures, gio) brings no
+  code change; `cargo audit` rejects a yanked version. SBOM regenerated.
 - RUSTSEC-2026-0620 remediation (`curve25519-dalek`, incorrect scalar
   multiplication in the AVX-512 backend): `curve25519-dalek` 5.0.0 → 5.1.0,
   pulled by `ed25519-dalek` for license signature checks. HeelonVault builds
