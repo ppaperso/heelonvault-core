@@ -5,8 +5,8 @@
 [graph]
 # Targets HeelonVault actually builds and ships (Linux AppImage, Windows MSI on
 # MSYS2 UCRT64; macOS paused but kept so its dependencies stay audited).
-# Dependencies reachable only from other targets (e.g. zxcvbn's wasm32-only
-# chrono, RUSTSEC-2026-0543) are not compiled into any shipped binary.
+# Dependencies reachable only from other targets are not compiled into any
+# shipped binary.
 # Add a target here before shipping on it.
 targets = [
   "x86_64-unknown-linux-gnu",

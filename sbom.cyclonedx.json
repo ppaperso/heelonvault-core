@@ -2,9 +2,9 @@
   "bomFormat": "CycloneDX",
   "specVersion": "1.4",
   "version": 1,
-  "serialNumber": "urn:uuid:a1464ea8-08d3-4b45-94a6-62de26e43e99",
+  "serialNumber": "urn:uuid:94a11b81-a451-40cb-802d-491a4f2a3694",
   "metadata": {
-    "timestamp": "2026-12-03T09:25:38.160947499Z",
+    "timestamp": "2026-12-03T13:32:14.470097359Z",
     "tools": [
       {
         "vendor": "CycloneDX",
@@ -314,41 +314,6 @@
         {
           "type": "vcs",
           "url": "https://github.com/zakarumych/allocator-api2"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#android_system_properties@0.1.6",
-      "author": "Nicolas Silva <nical@fastmail.com>",
-      "name": "android_system_properties",
-      "version": "0.1.6",
-      "description": "Minimal Android system properties wrapper",
-      "scope": "required",
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "ae221649c9976a6f6c56ae1facf410f3ddb33cc661c4b7b61020a912d4237fbc"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT OR Apache-2.0"
-        }
-      ],
-      "purl": "pkg:cargo/android_system_properties@0.1.6",
-      "externalReferences": [
-        {
-          "type": "documentation",
-          "url": "https://docs.rs/android_system_properties"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/nical/android_system_properties"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/nical/android_system_properties"
         }
       ]
     },
@@ -1379,40 +1344,6 @@
         {
           "type": "vcs",
           "url": "https://github.com/RustCrypto/stream-ciphers"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#chrono@0.4.45",
-      "name": "chrono",
-      "version": "0.4.45",
-      "description": "Date and time library for Rust",
-      "scope": "required",
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT OR Apache-2.0"
-        }
-      ],
-      "purl": "pkg:cargo/chrono@0.4.45",
-      "externalReferences": [
-        {
-          "type": "documentation",
-          "url": "https://docs.rs/chrono/"
-        },
-        {
-          "type": "website",
-          "url": "https://github.com/chronotope/chrono"
-        },
-        {
-          "type": "vcs",
-          "url": "https://github.com/chronotope/chrono"
         }
       ]
     },
@@ -2901,16 +2832,16 @@
     },
     {
       "type": "library",
-      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#fancy-regex@0.18.0",
+      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#fancy-regex@0.20.2",
       "author": "Raph Levien <raph@google.com>, Robin Stocker <robin@nibor.org>, Keith Hall <keith.hall@available.systems>",
       "name": "fancy-regex",
-      "version": "0.18.0",
+      "version": "0.20.2",
       "description": "An implementation of regexes, supporting a relatively rich set of features, including backreferences and look-around. Aims to be compatible with Oniguruma syntax when the relevant flag is set.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "e1e1dacd0d2082dfcf1351c4bdd566bbe89a2b263235a2b50058f1e130a47277"
+          "content": "0a2e16b9a584b602f1e0e5e22c30ca0906786088c27500653e432d086def8b53"
         }
       ],
       "licenses": [
@@ -2918,7 +2849,7 @@
           "expression": "MIT"
         }
       ],
-      "purl": "pkg:cargo/fancy-regex@0.18.0",
+      "purl": "pkg:cargo/fancy-regex@0.20.2",
       "externalReferences": [
         {
           "type": "documentation",
@@ -4963,60 +4894,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#iana-time-zone-haiku@0.1.2",
-      "author": "René Kijewski <crates.io@k6i.de>",
-      "name": "iana-time-zone-haiku",
-      "version": "0.1.2",
-      "description": "iana-time-zone support crate for Haiku OS",
-      "scope": "required",
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "f31827a206f56af32e590ba56d5d2d085f558508192593743f16b2306495269f"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT OR Apache-2.0"
-        }
-      ],
-      "purl": "pkg:cargo/iana-time-zone-haiku@0.1.2",
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/strawlab/iana-time-zone"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#iana-time-zone@0.1.65",
-      "author": "Andrew Straw <strawman@astraw.com>, René Kijewski <rene.kijewski@fu-berlin.de>, Ryan Lopopolo <rjl@hyperbo.la>",
-      "name": "iana-time-zone",
-      "version": "0.1.65",
-      "description": "get the IANA time zone for the current system",
-      "scope": "required",
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "e31bc9ad994ba00e440a8aa5c9ef0ec67d5cb5e5cb0cc7f8b744a35b389cc470"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT OR Apache-2.0"
-        }
-      ],
-      "purl": "pkg:cargo/iana-time-zone@0.1.65",
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/strawlab/iana-time-zone"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#icu_collections@2.4.0",
       "author": "The ICU4X Project Developers",
       "name": "icu_collections",
@@ -5547,16 +5424,16 @@
     },
     {
       "type": "library",
-      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#itertools@0.14.0",
+      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#itertools@0.15.0",
       "author": "bluss",
       "name": "itertools",
-      "version": "0.14.0",
+      "version": "0.15.0",
       "description": "Extra iterator adaptors, iterator methods, free functions, and macros.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "2b192c782037fadd9cfa75548310488aabdbf3d2da73885b31bd0abd03351285"
+          "content": "8b4baf93f58d4425749ca49a51c50ebab072c5df6994d08fed93541c331481dc"
         }
       ],
       "licenses": [
@@ -5564,7 +5441,7 @@
           "expression": "MIT OR Apache-2.0"
         }
       ],
-      "purl": "pkg:cargo/itertools@0.14.0",
+      "purl": "pkg:cargo/itertools@0.15.0",
       "externalReferences": [
         {
           "type": "documentation",
@@ -11604,84 +11481,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#windows-core@0.62.2",
-      "name": "windows-core",
-      "version": "0.62.2",
-      "description": "Core type support for COM and Windows",
-      "scope": "required",
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "b8e83a14d34d0623b51dce9581199302a221863196a1dde71a7663a4c2be9deb"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT OR Apache-2.0"
-        }
-      ],
-      "purl": "pkg:cargo/windows-core@0.62.2",
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/microsoft/windows-rs"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#windows-implement@0.60.2",
-      "name": "windows-implement",
-      "version": "0.60.2",
-      "description": "The implement macro for the Windows crates",
-      "scope": "required",
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "053e2e040ab57b9dc951b72c264860db7eb3b0200ba345b4e4c3b14f67855ddf"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT OR Apache-2.0"
-        }
-      ],
-      "purl": "pkg:cargo/windows-implement@0.60.2",
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/microsoft/windows-rs"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#windows-interface@0.59.3",
-      "name": "windows-interface",
-      "version": "0.59.3",
-      "description": "The interface macro for the Windows crates",
-      "scope": "required",
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "3f316c4a2570ba26bbec722032c4099d8c8bc095efccdc15688708623367e358"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT OR Apache-2.0"
-        }
-      ],
-      "purl": "pkg:cargo/windows-interface@0.59.3",
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/microsoft/windows-rs"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#windows-link@0.2.1",
       "name": "windows-link",
       "version": "0.2.1",
@@ -11699,58 +11498,6 @@
         }
       ],
       "purl": "pkg:cargo/windows-link@0.2.1",
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/microsoft/windows-rs"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#windows-result@0.4.1",
-      "name": "windows-result",
-      "version": "0.4.1",
-      "description": "Windows error handling",
-      "scope": "required",
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "7781fa89eaf60850ac3d2da7af8e5242a5ea78d1a11c49bf2910bb5a73853eb5"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT OR Apache-2.0"
-        }
-      ],
-      "purl": "pkg:cargo/windows-result@0.4.1",
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/microsoft/windows-rs"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#windows-strings@0.5.1",
-      "name": "windows-strings",
-      "version": "0.5.1",
-      "description": "Windows string types",
-      "scope": "required",
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "7837d08f69c77cf6b07689544538e017c1bfcf57e34b4c0ff58e6c2cd3b37091"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT OR Apache-2.0"
-        }
-      ],
-      "purl": "pkg:cargo/windows-strings@0.5.1",
       "externalReferences": [
         {
           "type": "vcs",
@@ -12456,16 +12203,16 @@
     },
     {
       "type": "library",
-      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#zxcvbn@3.1.1",
+      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#zxcvbn@3.1.2",
       "author": "Josh Holmer <jholmer.in@gmail.com>",
       "name": "zxcvbn",
-      "version": "3.1.1",
+      "version": "3.1.2",
       "description": "An entropy-based password strength estimator, originally for Javascript by Dropbox.",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "f9eaee90f4a795d1eb4ba6c51e1c1721d4784d550e8efa7b2600f29c867365e0"
+          "content": "9a4c3078ad169d1dd76ffb4558d0ab04fe8768eccd85e58a4b691103f9950a56"
         }
       ],
       "licenses": [
@@ -12473,7 +12220,7 @@
           "expression": "MIT"
         }
       ],
-      "purl": "pkg:cargo/zxcvbn@3.1.1",
+      "purl": "pkg:cargo/zxcvbn@3.1.2",
       "externalReferences": [
         {
           "type": "documentation",
@@ -12554,7 +12301,7 @@
         "registry+https://github.com/rust-lang/crates.io-index#url@2.5.9",
         "registry+https://github.com/rust-lang/crates.io-index#uuid@1.29.0",
         "registry+https://github.com/rust-lang/crates.io-index#zeroize@1.9.1",
-        "registry+https://github.com/rust-lang/crates.io-index#zxcvbn@3.1.1"
+        "registry+https://github.com/rust-lang/crates.io-index#zxcvbn@3.1.2"
       ]
     },
     {
@@ -12635,12 +12382,6 @@
     },
     {
       "ref": "registry+https://github.com/rust-lang/crates.io-index#allocator-api2@0.2.21"
-    },
-    {
-      "ref": "registry+https://github.com/rust-lang/crates.io-index#android_system_properties@0.1.6",
-      "dependsOn": [
-        "registry+https://github.com/rust-lang/crates.io-index#libc@0.2.191"
-      ]
     },
     {
       "ref": "registry+https://github.com/rust-lang/crates.io-index#anyhow@1.0.104"
@@ -12806,16 +12547,6 @@
         "registry+https://github.com/rust-lang/crates.io-index#cfg-if@1.0.5",
         "registry+https://github.com/rust-lang/crates.io-index#cpufeatures@0.3.1",
         "registry+https://github.com/rust-lang/crates.io-index#rand_core@0.10.1"
-      ]
-    },
-    {
-      "ref": "registry+https://github.com/rust-lang/crates.io-index#chrono@0.4.45",
-      "dependsOn": [
-        "registry+https://github.com/rust-lang/crates.io-index#iana-time-zone@0.1.65",
-        "registry+https://github.com/rust-lang/crates.io-index#js-sys@0.3.106",
-        "registry+https://github.com/rust-lang/crates.io-index#num-traits@0.2.19",
-        "registry+https://github.com/rust-lang/crates.io-index#wasm-bindgen@0.2.129",
-        "registry+https://github.com/rust-lang/crates.io-index#windows-link@0.2.1"
       ]
     },
     {
@@ -13130,7 +12861,7 @@
       ]
     },
     {
-      "ref": "registry+https://github.com/rust-lang/crates.io-index#fancy-regex@0.18.0",
+      "ref": "registry+https://github.com/rust-lang/crates.io-index#fancy-regex@0.20.2",
       "dependsOn": [
         "registry+https://github.com/rust-lang/crates.io-index#bit-set@0.8.0",
         "registry+https://github.com/rust-lang/crates.io-index#regex-automata@0.4.18",
@@ -13666,24 +13397,6 @@
       ]
     },
     {
-      "ref": "registry+https://github.com/rust-lang/crates.io-index#iana-time-zone-haiku@0.1.2",
-      "dependsOn": [
-        "registry+https://github.com/rust-lang/crates.io-index#cc@1.10.0"
-      ]
-    },
-    {
-      "ref": "registry+https://github.com/rust-lang/crates.io-index#iana-time-zone@0.1.65",
-      "dependsOn": [
-        "registry+https://github.com/rust-lang/crates.io-index#android_system_properties@0.1.6",
-        "registry+https://github.com/rust-lang/crates.io-index#core-foundation-sys@0.8.7",
-        "registry+https://github.com/rust-lang/crates.io-index#iana-time-zone-haiku@0.1.2",
-        "registry+https://github.com/rust-lang/crates.io-index#js-sys@0.3.106",
-        "registry+https://github.com/rust-lang/crates.io-index#log@0.4.34",
-        "registry+https://github.com/rust-lang/crates.io-index#wasm-bindgen@0.2.129",
-        "registry+https://github.com/rust-lang/crates.io-index#windows-core@0.62.2"
-      ]
-    },
-    {
       "ref": "registry+https://github.com/rust-lang/crates.io-index#icu_collections@2.4.0",
       "dependsOn": [
         "registry+https://github.com/rust-lang/crates.io-index#displaydoc@0.2.7",
@@ -13816,7 +13529,7 @@
       "ref": "registry+https://github.com/rust-lang/crates.io-index#ipnet@2.12.2"
     },
     {
-      "ref": "registry+https://github.com/rust-lang/crates.io-index#itertools@0.14.0",
+      "ref": "registry+https://github.com/rust-lang/crates.io-index#itertools@0.15.0",
       "dependsOn": [
         "registry+https://github.com/rust-lang/crates.io-index#either@1.19.0"
       ]
@@ -15255,45 +14968,7 @@
       ]
     },
     {
-      "ref": "registry+https://github.com/rust-lang/crates.io-index#windows-core@0.62.2",
-      "dependsOn": [
-        "registry+https://github.com/rust-lang/crates.io-index#windows-implement@0.60.2",
-        "registry+https://github.com/rust-lang/crates.io-index#windows-interface@0.59.3",
-        "registry+https://github.com/rust-lang/crates.io-index#windows-link@0.2.1",
-        "registry+https://github.com/rust-lang/crates.io-index#windows-result@0.4.1",
-        "registry+https://github.com/rust-lang/crates.io-index#windows-strings@0.5.1"
-      ]
-    },
-    {
-      "ref": "registry+https://github.com/rust-lang/crates.io-index#windows-implement@0.60.2",
-      "dependsOn": [
-        "registry+https://github.com/rust-lang/crates.io-index#proc-macro2@1.0.107",
-        "registry+https://github.com/rust-lang/crates.io-index#quote@1.0.47",
-        "registry+https://github.com/rust-lang/crates.io-index#syn@2.0.119"
-      ]
-    },
-    {
-      "ref": "registry+https://github.com/rust-lang/crates.io-index#windows-interface@0.59.3",
-      "dependsOn": [
-        "registry+https://github.com/rust-lang/crates.io-index#proc-macro2@1.0.107",
-        "registry+https://github.com/rust-lang/crates.io-index#quote@1.0.47",
-        "registry+https://github.com/rust-lang/crates.io-index#syn@2.0.119"
-      ]
-    },
-    {
       "ref": "registry+https://github.com/rust-lang/crates.io-index#windows-link@0.2.1"
-    },
-    {
-      "ref": "registry+https://github.com/rust-lang/crates.io-index#windows-result@0.4.1",
-      "dependsOn": [
-        "registry+https://github.com/rust-lang/crates.io-index#windows-link@0.2.1"
-      ]
-    },
-    {
-      "ref": "registry+https://github.com/rust-lang/crates.io-index#windows-strings@0.5.1",
-      "dependsOn": [
-        "registry+https://github.com/rust-lang/crates.io-index#windows-link@0.2.1"
-      ]
     },
     {
       "ref": "registry+https://github.com/rust-lang/crates.io-index#windows-sys@0.52.0",
@@ -15438,12 +15113,11 @@
       "ref": "registry+https://github.com/rust-lang/crates.io-index#zmij@1.0.23"
     },
     {
-      "ref": "registry+https://github.com/rust-lang/crates.io-index#zxcvbn@3.1.1",
+      "ref": "registry+https://github.com/rust-lang/crates.io-index#zxcvbn@3.1.2",
       "dependsOn": [
-        "registry+https://github.com/rust-lang/crates.io-index#chrono@0.4.45",
         "registry+https://github.com/rust-lang/crates.io-index#derive_builder@0.20.2",
-        "registry+https://github.com/rust-lang/crates.io-index#fancy-regex@0.18.0",
-        "registry+https://github.com/rust-lang/crates.io-index#itertools@0.14.0",
+        "registry+https://github.com/rust-lang/crates.io-index#fancy-regex@0.20.2",
+        "registry+https://github.com/rust-lang/crates.io-index#itertools@0.15.0",
         "registry+https://github.com/rust-lang/crates.io-index#lazy_static@1.5.1",
         "registry+https://github.com/rust-lang/crates.io-index#regex@1.13.1",
         "registry+https://github.com/rust-lang/crates.io-index#time@0.3.55",
