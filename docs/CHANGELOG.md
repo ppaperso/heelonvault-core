@@ -24,6 +24,10 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 
 ### Sécurité et dépendances
 
+- Version retirée (« yanked ») de `pin-project-lite` remplacée : 0.2.17 →
+  0.2.19 dans les deux fichiers de verrouillage. Cette dépendance indirecte
+  (Tokio, Hyper, futures, gio) n'introduit aucun changement de code ;
+  `cargo audit` refuse une version retirée. SBOM régénéré.
 - Correction de l'avis RUSTSEC-2026-0620 (`curve25519-dalek`, multiplication
   scalaire erronée dans le backend AVX-512) : `curve25519-dalek` 5.0.0 → 5.1.0,
   tiré par `ed25519-dalek` pour la vérification des signatures de licence. Les
