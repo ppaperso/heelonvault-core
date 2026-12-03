@@ -9,6 +9,11 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ## [3.0.0] — unreleased
 
+> Updating from 2.1.1: **no database migration**; your vaults, settings and
+> `.hvb` backups carry over unchanged. The breaking changes below only concern
+> the `heelonvault-core` library API (developers); for users, 3.0 mainly brings
+> a new look, described in [3.0 look](#30-look-105).
+
 ### Breaking changes (`heelonvault-core` API)
 
 - Major version 3.0.0 for the whole product: `chrono` is removed from the public
@@ -276,6 +281,10 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Interface fixes
 
+- Editor: the **Document** type hint promised file import and encryption "in a
+  follow-up step"; it now states that only the file path is saved, without
+  importing or encrypting the document. Fixed a missing accent in the French
+  editor subtitle.
 - Search: the full-width search bar, above both the sidebar and the secrets,
   gives way to a compact bar at the top of the secrets panel, next to the
   results it filters; the sidebar now spans the full window height. The

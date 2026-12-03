@@ -153,9 +153,11 @@ restart the application:
 | macOS | `~/Library/Application Support/heelonvault/license.hvl` |
 | Linux | `/etc/heelonvault/license.hvl` (administrator rights required) |
 
-The "Free license" badge on the sign-in screen is replaced by the "Certified by
-Heelonys" seal with your organization's name. An invalid or expired file is
-ignored: the application stays on the Community edition.
+On the sign-in screen, the "Free license" badge is replaced by a "Certified by
+Heelonys" pill (your organization's name appears in its tooltip). In the main
+window header, the **Free** pill becomes **Premium**: hover it for the holder
+and validity date, click it to open the license diagnostics. An invalid or
+expired file is ignored: the application stays on the Community edition.
 
 ## 8. Uninstall
 

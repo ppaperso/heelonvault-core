@@ -9,6 +9,12 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 
 ## [3.0.0] — non publiée
 
+> Mise à jour depuis 2.1.1 : **aucune migration de la base**, vos coffres,
+> réglages et sauvegardes `.hvb` sont repris tels quels. Les changements
+> incompatibles ci-dessous concernent uniquement l'API de la bibliothèque
+> `heelonvault-core` (développeurs) ; pour l'utilisateur, la 3.0 apporte surtout
+> un nouvel aspect, décrit dans [Nouvel aspect 3.0](#nouvel-aspect-30-105).
+
 ### Changements incompatibles (API de `heelonvault-core`)
 
 - Version majeure 3.0.0 pour tout le produit : `chrono` est retiré de l'API
@@ -307,6 +313,10 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 
 ### Corrections d'interface
 
+- Éditeur : l'indication du type **Document** annonçait un import et un
+  chiffrement du fichier « dans une étape suivante » ; elle dit désormais que
+  seul le chemin est enregistré, sans import ni chiffrement du document.
+  Accent manquant corrigé dans le sous-titre « renseignez les champs associés ».
 - Recherche : la barre de recherche pleine largeur, au-dessus de la barre
   latérale et des secrets, est remplacée par une barre compacte en tête du
   panneau des secrets, au plus près des résultats qu'elle filtre ; la barre

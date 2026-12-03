@@ -41,14 +41,16 @@ app.
 
 ## Find your way around
 
+- **Window header:** the edition pill (**Free** or **Premium**, license
+  details on hover; clicking **Premium** opens the license diagnostics), the
+  clipboard indicator, help, the emergency button and the signed-in user.
 - **Sidebar:** select a vault, filter by secret **type** (passwords, API tokens,
-  SSH keys, documents), open the trash, security center and profile;
-  administration entries depend on your permissions.
-- **Main area:** search, filter, sort and browse secrets within the selected
-  scope.
-- **Window controls:** add a secret, change the layout and monitor
-  clipboard-related exposure; component screenshots do not necessarily show all
-  these elements.
+  SSH keys, documents) or by category, open the **Trash**, security center and
+  profile; administration entries depend on your permissions.
+- **Secrets panel:** at the top, search, its scope (**This vault** or **All
+  vaults**) and the **New secret** button; below, status filters, sorting, the
+  cards or list choice, then the secrets of the selected scope. Component
+  screenshots do not necessarily show all these elements.
 - **Editor and profile pages:** work without losing sidebar navigation, then
   return to your entries.
 

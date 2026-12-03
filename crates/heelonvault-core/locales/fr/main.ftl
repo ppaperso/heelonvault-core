@@ -206,7 +206,7 @@ add-edit-window-title-create = Nouveau secret
 add-edit-window-title-edit = Modifier le secret
 add-edit-header-title-create = Ajouter un secret
 add-edit-header-title-edit = Modifier le secret
-add-edit-header-subtitle-create = Sélectionnez un type puis renseignez les champs associes.
+add-edit-header-subtitle-create = Sélectionnez un type puis renseignez les champs associés.
 add-edit-header-subtitle-edit = Mettez à jour les champs souhaités. Laissez le secret vide pour le conserver.
 
 add-edit-field-category-label = Catégorie
@@ -340,7 +340,7 @@ add-edit-document-path-label = Chemin du document *
 add-edit-document-path-placeholder = /home/user/Documents/contrat.pdf
 add-edit-document-mime-label = Type MIME
 add-edit-document-mime-placeholder = application/pdf
-add-edit-document-import-hint = Import de fichier et chiffrement réel branches dans une étape suivante.
+add-edit-document-import-hint = Seul le chemin du fichier est enregistré : le document n'est ni importé ni chiffré.
 
 common-ok = OK
 common-cancel = Annuler
