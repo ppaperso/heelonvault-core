@@ -767,7 +767,6 @@ impl ManageTeamsDialog {
     fn show_error(window: &gtk4::Window, err: AppError) {
         let title = match err {
             AppError::FeatureNotAvailable(feature) => {
-                use gtk4::gio;
                 let feature_display = heelonvault_core::tr!(feature);
                 let body = format!(
                     "{}\n\n{}",
@@ -789,9 +788,9 @@ impl ManageTeamsDialog {
                 dialog.set_close_response("cancel");
                 dialog.connect_response(None, move |d, response| {
                     if response == "upgrade" {
-                        let _ = gio::AppInfo::launch_default_for_uri(
+                        crate::ui::external_link::open_in_browser(
+                            d.transient_for().as_ref(),
                             crate::constants::PRODUCT_URL,
-                            None::<&gio::AppLaunchContext>,
                         );
                     }
                     d.close();

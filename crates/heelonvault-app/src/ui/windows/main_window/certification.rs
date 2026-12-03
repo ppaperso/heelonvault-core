@@ -4,7 +4,6 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 #[cfg(feature = "premium")]
-use gtk4::gio;
 use gtk4::prelude::*;
 use gtk4::{Align, Orientation};
 #[cfg(feature = "premium")]
@@ -234,10 +233,11 @@ pub(super) fn show_certification_diagnostics_dialog(
         let upgrade_button = gtk4::Button::with_label(tr("trust-console-upgrade").as_str());
         upgrade_button.add_css_class("suggested-action");
         upgrade_button.set_halign(Align::Fill);
-        upgrade_button.connect_clicked(|_| {
-            let _ = gio::AppInfo::launch_default_for_uri(
+        upgrade_button.connect_clicked(|button| {
+            let parent = button.root().and_downcast::<gtk4::Window>();
+            crate::ui::external_link::open_in_browser(
+                parent.as_ref(),
                 crate::constants::PRODUCT_URL,
-                None::<&gio::AppLaunchContext>,
             );
         });
         content.append(&upgrade_button);

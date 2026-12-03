@@ -7,7 +7,6 @@
 use std::rc::Rc;
 
 use gtk4::Align;
-use gtk4::gio;
 use gtk4::prelude::*;
 use libadwaita as adw;
 use libadwaita::prelude::*;
@@ -78,10 +77,11 @@ pub fn build(
         learn_more.add_css_class("flat");
         learn_more.add_css_class("profile-row-button");
         learn_more.set_valign(Align::Center);
-        learn_more.connect_clicked(|_| {
-            let _ = gio::AppInfo::launch_default_for_uri(
+        learn_more.connect_clicked(|button| {
+            let parent = button.root().and_downcast::<gtk4::Window>();
+            crate::ui::external_link::open_in_browser(
+                parent.as_ref(),
                 crate::constants::PRODUCT_URL,
-                None::<&gio::AppLaunchContext>,
             );
         });
         row.add_suffix(&learn_more);
