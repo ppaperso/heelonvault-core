@@ -21,3 +21,29 @@ heelonvault-premium = { path = "../heelonvault-premium" }
 [patch."git+ssh://git@github.com/ppaperso/heelonvault-premium.git?branch=main"]
 heelonvault-premium = { path = "../heelonvault-premium" }
 
+
+# Optimize only the crypto and password-strength crates in dev/test builds.
+# Unoptimized Argon2id key derivation dominated `cargo test` (about 83 s of test
+# execution locally, 15 s with this override); cold compile time is unchanged.
+# Release builds are not affected (they already use opt-level 3), and the
+# published heelonvault-core crate ignores workspace profiles.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
+
+[profile.dev.package.aes]
+opt-level = 3
+
+[profile.dev.package.aes-gcm]
+opt-level = 3
+
+[profile.dev.package.ghash]
+opt-level = 3
+
+[profile.dev.package.sha2]
+opt-level = 3
+
+[profile.dev.package.zxcvbn]
+opt-level = 3

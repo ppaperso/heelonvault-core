@@ -25,19 +25,37 @@ did not match the nested checkouts. Do not replace it with a cache of the real
 build directories: those can contain private Premium artifacts. Private Git
 sources and build outputs must not be cached in this public repository.
 
+### Test execution time
+
+Workspace profiles compile the crypto and password-strength crates (`argon2`,
+`blake2`, `aes`, `aes-gcm`, `ghash`, `sha2`, `zxcvbn`) with `opt-level = 3` in
+dev/test builds. Unoptimized Argon2id derivations made test execution the
+longest step of the `tests` suite (about 215 s in CI, 83 s locally; 15 s locally
+with the override), with no measurable change in cold compile time. Do not
+lower test KDF parameters to save time: the tests must exercise the production
+parameters.
+
 ### Development workflow
 
-1. Review the PR while its checks run; merge only after approval and green
-   checks.
-2. Refresh local `main` after merging and start the next PR immediately. The
-   post-merge validation may run concurrently; it need not delay preparation.
+1. Open the PR, then let it merge itself: the maintainer enables auto-merge
+   (`gh pr merge <n> --squash --auto`, or **Enable auto-merge** on the PR). The
+   `main` ruleset still requires the `check, clippy, fmt, test` status and
+   resolved review threads; GitHub squash-merges as soon as they pass. Disable
+   auto-merge to hold a PR (for example a core PR waiting for its premium
+   counterpart, which must be merged first).
+2. Do not wait for the post-merge run on `main`: refresh local `main` and start
+   the next PR immediately. That run is a safety net for PRs combined without a
+   rebase (the required check is not strict, so a PR does not have to be rebased
+   and re-run after another merge).
 3. If `main` fails, investigate before further merges. Require successful
-   validation before publishing, including the platform-specific release checks.
+   validation before publishing, including the platform-specific release checks
+   and the local Windows 11 MSI QA.
 4. Measure wall-clock time and runner minutes separately. Parallelism lowers
    latency but can increase total runner consumption. Cold-cache runs remain
    slower; no fixed duration is guaranteed.
 
-No workflow automatically merges a PR or publishes a release.
+Agents never merge a PR or enable auto-merge themselves. No workflow publishes a
+release without a tag pushed by the maintainer.
 
 ---
 
