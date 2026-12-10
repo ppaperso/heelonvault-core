@@ -7,6 +7,19 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ---
 
+## [Unreleased]
+
+### Security and dependencies
+
+- `serde_json` 1.0.154 → 1.0.157 fixes RUSTSEC-2026-0649 (`RawValue`
+  deserialized from a map skipped JSON validation), RUSTSEC-2026-0650 (stack
+  overflow when parsing untrusted input) and RUSTSEC-2026-0659 (non-UTF-8 error
+  message for a `bool` map key). `serde`, `serde_core` and `serde_derive`
+  1.0.229, yanked, move to 1.0.230. No other dependency changes; SBOM
+  regenerated (#138).
+
+---
+
 ## [3.0.0] — 2026-12-03
 
 > Updating from 2.1.1: **no database migration**; your vaults, settings and
