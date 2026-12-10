@@ -7,6 +7,20 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 
 ---
 
+## [Unreleased]
+
+### Sécurité et dépendances
+
+- `serde_json` 1.0.154 → 1.0.157 corrige RUSTSEC-2026-0649 (un `RawValue`
+  désérialisé depuis une map échappait à la validation JSON), RUSTSEC-2026-0650
+  (débordement de pile à l'analyse d'une entrée non fiable) et
+  RUSTSEC-2026-0659 (message d'erreur non UTF-8 pour une clé de map `bool`).
+  `serde`, `serde_core` et `serde_derive` 1.0.229, retirées de crates.io,
+  passent en 1.0.230. Aucune autre dépendance ne change ; SBOM régénéré
+  (#138).
+
+---
+
 ## [3.0.0] — 2026-12-03
 
 > Mise à jour depuis 2.1.1 : **aucune migration de la base**, vos coffres,
