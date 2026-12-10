@@ -18,74 +18,51 @@ use sqlx::SqlitePool;
 use tokio::runtime::Handle;
 use uuid::Uuid;
 
-use crate::ui::entitlements::{Edition, Entitlements};
-
-use heelonvault_core::repositories::user_repository::SqlxUserRepository;
-use heelonvault_core::services::crypto_service::CryptoServiceImpl;
-use heelonvault_core::services::pin_cache_service::PinCache;
-use heelonvault_core::services::secret_service::SecretService;
-use heelonvault_core::services::user_service::UserService;
-use heelonvault_core::services::vault_service::VaultService;
-#[cfg(feature = "premium")]
-use heelonvault_premium::services::audit_report_service::AuditReportService;
-#[cfg(feature = "premium")]
-use heelonvault_premium::services::license_service::LicenseService;
+use crate::ui::entitlements::Entitlements;
 
 use super::{editor, events, i18n_refresh, navigation, pin_badge, refresh, vault_list, views};
 use crate::constants::DOCS_URL;
 use crate::ui::dialogs::add_edit_dialog::DialogMode;
-use crate::ui::license_badge::LicenseDisplay;
 use crate::ui::widgets::clipboard_indicator::ClipboardIndicator;
 use crate::ui::windows::main_window::types::FilterRuntime;
 use crate::ui::windows::main_window::{
     AuditFilter, SecretCategoryFilter, SecretKind, SecretSortMode, center, search_filter, shell,
     sidebar,
 };
+use heelonvault_core::repositories::user_repository::SqlxUserRepository;
+use heelonvault_core::services::crypto_service::CryptoServiceImpl;
+use heelonvault_core::services::pin_cache_service::PinCache;
+use heelonvault_core::services::secret_service::SecretService;
+use heelonvault_core::services::user_service::UserService;
+use heelonvault_core::services::vault_service::VaultService;
 
 /// Default auto-lock timeout in seconds (12 hours)
 const DEFAULT_AUTO_LOCK_TIMEOUT_SECS: u64 = 12 * 3600;
 
 /// Build the main window with all its components and event handlers.
 #[allow(clippy::too_many_arguments)]
-pub fn build_main_window<
-    TSecret,
-    TVault,
-    TUser,
-    TAdmin,
-    TTeam,
-    TTotp,
-    TPolicy,
-    TBackup,
-    TBackupApp,
-    TImport,
->(
+pub fn build_main_window<TSecret, TVault, TUser, TTotp, TPolicy, TBackup, TBackupApp, TImport>(
     application: &adw::Application,
     runtime_handle: Handle,
     secret_service: Arc<TSecret>,
     vault_service: Arc<TVault>,
     user_service: Arc<TUser>,
-    admin_service: Arc<TAdmin>,
-    team_service: Arc<TTeam>,
     totp_service: Arc<TTotp>,
     auth_policy_service: Arc<TPolicy>,
     backup_service: Arc<TBackup>,
     backup_app_service: Arc<TBackupApp>,
     import_service: Arc<TImport>,
-    #[cfg(feature = "premium")] license_service: Arc<LicenseService>,
     database_pool: SqlitePool,
     database_path: PathBuf,
     admin_user_id: Uuid,
     admin_master_key: Vec<u8>,
     connected_identity_label: String,
-    license: LicenseDisplay,
     is_admin: bool,
 ) -> super::super::MainWindow
 where
     TSecret: SecretService + Send + Sync + 'static,
     TVault: VaultService + Send + Sync + 'static,
     TUser: UserService + Send + Sync + 'static,
-    TAdmin: heelonvault_core::services::admin_service::AdminService + Send + Sync + 'static,
-    TTeam: heelonvault_core::services::team_service::TeamService + Send + Sync + 'static,
     TTotp: heelonvault_core::services::totp_service::TotpService + Send + Sync + 'static,
     TPolicy:
         heelonvault_core::services::auth_policy_service::AuthPolicyService + Send + Sync + 'static,
@@ -97,20 +74,7 @@ where
     TImport: heelonvault_core::services::import_service::ImportService + Send + Sync + 'static,
 {
     // ── 1. Session and UI state ───────────────────────────────────────────────
-    // Edition comes from the verified license at runtime: the `premium` feature is compiled
-    // into every shipped binary, so it never decides on its own.
-    #[cfg(feature = "premium")]
-    let edition = if license_service
-        .get_cached()
-        .is_some_and(|license| license.tier == heelonvault_core::models::LicenseTier::Professional)
-    {
-        Edition::Professional
-    } else {
-        Edition::Community
-    };
-    #[cfg(not(feature = "premium"))]
-    let edition = Edition::Community;
-    let entitlements = Entitlements::new(edition, is_admin);
+    let entitlements = Entitlements::new(is_admin);
     let auto_lock_source: Rc<RefCell<Option<glib::SourceId>>> = Rc::new(RefCell::new(None));
     let auto_lock_armed = Rc::new(Cell::new(false));
     let auto_lock_timeout_secs = Rc::new(Cell::new(DEFAULT_AUTO_LOCK_TIMEOUT_SECS));
@@ -144,16 +108,8 @@ where
     // ── 2. UI construction ────────────────────────────────────────────────────
     let window = views::build_main_window(application);
     let editor_navigation = super::super::editor_navigation::EditorNavigation::new(&window);
-    let (
-        header_bar,
-        title_box,
-        _logo,
-        _title_label,
-        _header_plan_badge,
-        header_license_refresh,
-        header_license_button,
-        help_button,
-    ) = views::build_header_bar(&license);
+    let (header_bar, title_box, _logo, _title_label, _header_plan_badge, help_button) =
+        views::build_header_bar();
     let (root, toast_overlay) = views::build_root_container();
     let clipboard_indicator = ClipboardIndicator::new();
     let (profile_button, profile_popover, profile_title, login_history_list) =
@@ -575,69 +531,7 @@ where
         Rc::clone(&refresh_entries),
     );
 
-    // Translation callback of the certification menu (premium only).
-    // Without Premium the header pill is never a button.
-    #[cfg(not(feature = "premium"))]
-    let certification_refresh: Option<Rc<dyn Fn()>> = {
-        debug_assert!(header_license_button.is_none());
-        None
-    };
-    #[cfg(feature = "premium")]
-    let certification_refresh: Option<Rc<dyn Fn()>> = {
-        let audit_report_service = Arc::new(AuditReportService::new(
-            Arc::clone(&license_service),
-            runtime_handle.clone(),
-            database_pool.clone(),
-            Arc::new(crate::ui::local_time::GlibLocalTimeZone),
-        ));
-        let report_customer_name = license
-            .customer_name()
-            .unwrap_or_else(|| heelonvault_core::tr!("license-report-default-customer"));
-        if let Some(button) = &header_license_button {
-            events::connect_license_diagnostics(button, &window, Arc::clone(&license_service));
-        }
-        Some(events::setup_certification_handlers(
-            &sidebar_panel.certification_menu_button,
-            &window,
-            &toast_overlay,
-            Arc::clone(&license_service),
-            audit_report_service,
-            report_customer_name,
-        ))
-    };
-
     // ── 5. Secondary navigation pages ─────────────────────────────────────────
-    // Not even built without the rights: no other page can then lead to them.
-    #[cfg(feature = "premium")]
-    let admin_pages = if entitlements.can_manage_users() {
-        Some(navigation::setup_admin_pages(
-            application,
-            &window,
-            runtime_handle.clone(),
-            Arc::clone(&admin_service),
-            Arc::clone(&team_service),
-            Arc::clone(&vault_service),
-            admin_user_id,
-            Rc::clone(&session_master_key),
-            Rc::clone(&active_vault_id),
-            Rc::clone(&refresh_entries),
-            &center_panel.main_stack,
-            &sidebar_panel.administration_button,
-            &sidebar_panel.teams_button,
-            editor_navigation.clone(),
-        ))
-    } else {
-        None
-    };
-
-    sidebar_panel
-        .administration_button
-        .set_visible(entitlements.can_manage_users());
-    sidebar_panel
-        .teams_button
-        .set_visible(entitlements.can_manage_teams());
-    #[cfg(not(feature = "premium"))]
-    let _ = (&admin_service, &team_service);
 
     let on_language_changed: Rc<dyn Fn()> = {
         let holder = Rc::clone(&i18n_refresh_holder);
@@ -681,8 +575,6 @@ where
         },
         &center_panel.main_stack,
         &sidebar_panel.profile_security_button,
-        build_stack_switch(&center_panel.main_stack, "users_view"),
-        build_stack_switch(&center_panel.main_stack, "teams_view"),
         editor_navigation.clone(),
     );
 
@@ -703,36 +595,30 @@ where
 
     // ── 6. Live translation ───────────────────────────────────────────────────
     let updates = crate::ui::updates::build_banner();
-    let refresh_i18n = i18n_refresh::build_refresh(
-        i18n_refresh::I18nTargets {
-            sidebar_panel: sidebar_panel.clone(),
-            center_panel: center_panel.clone(),
-            shell_refresh: shell_refresh_i18n,
-            profile_button: profile_button.clone(),
-            profile_title,
-            panic_button: panic_button.clone(),
-            panic_label,
-            help_button: help_button.clone(),
-            clipboard_indicator: clipboard_indicator.clone(),
-            profile_container: profile_view.container,
-            editor_host,
-            extra_refreshers: std::iter::once(header_license_refresh)
-                .chain(std::iter::once(pin_refresh_i18n))
-                .chain(certification_refresh)
-                .chain(std::iter::once(security.refresh_i18n))
-                .chain(std::iter::once(backups.refresh_i18n))
-                .chain(std::iter::once(trash.refresh_i18n))
-                .chain(std::iter::once(secret_list.refresh_i18n))
-                .chain(std::iter::once({
-                    let navigation = editor_navigation.clone();
-                    Rc::new(move || navigation.refresh_i18n()) as Rc<dyn Fn()>
-                }))
-                .chain(std::iter::once(updates.refresh_i18n))
-                .collect(),
-        },
-        #[cfg(feature = "premium")]
-        admin_pages,
-    );
+    let refresh_i18n = i18n_refresh::build_refresh(i18n_refresh::I18nTargets {
+        sidebar_panel: sidebar_panel.clone(),
+        center_panel: center_panel.clone(),
+        shell_refresh: shell_refresh_i18n,
+        profile_button: profile_button.clone(),
+        profile_title,
+        panic_button: panic_button.clone(),
+        panic_label,
+        help_button: help_button.clone(),
+        clipboard_indicator: clipboard_indicator.clone(),
+        profile_container: profile_view.container,
+        editor_host,
+        extra_refreshers: std::iter::once(pin_refresh_i18n)
+            .chain(std::iter::once(security.refresh_i18n))
+            .chain(std::iter::once(backups.refresh_i18n))
+            .chain(std::iter::once(trash.refresh_i18n))
+            .chain(std::iter::once(secret_list.refresh_i18n))
+            .chain(std::iter::once({
+                let navigation = editor_navigation.clone();
+                Rc::new(move || navigation.refresh_i18n()) as Rc<dyn Fn()>
+            }))
+            .chain(std::iter::once(updates.refresh_i18n))
+            .collect(),
+    });
     *i18n_refresh_holder.borrow_mut() = Some(Rc::clone(&refresh_i18n));
     refresh_i18n();
 
@@ -791,12 +677,6 @@ where
         session_user_id: admin_user_id,
         clear_security,
     }
-}
-
-/// Build a callback that brings a named stack page to the front.
-fn build_stack_switch(main_stack: &gtk4::Stack, page_name: &'static str) -> Rc<dyn Fn()> {
-    let stack = main_stack.clone();
-    Rc::new(move || stack.set_visible_child_name(page_name))
 }
 
 /// Install the filter and sort predicates backing the secret flow box.

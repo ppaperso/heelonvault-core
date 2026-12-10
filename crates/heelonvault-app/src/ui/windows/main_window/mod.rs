@@ -25,7 +25,6 @@ use zeroize::{Zeroize, Zeroizing};
 use crate::ui::messages;
 use crate::ui::window_sizing;
 
-use heelonvault_core::services::admin_service::AdminService;
 use heelonvault_core::services::auth_policy_service::AuthPolicyService;
 use heelonvault_core::services::backup_application_service::BackupApplicationService;
 use heelonvault_core::services::backup_service::BackupService;
@@ -33,21 +32,15 @@ use heelonvault_core::services::import_service::ImportService;
 use heelonvault_core::services::login_history_service::list_recent_logins;
 use heelonvault_core::services::pin_cache_service::PinCache;
 use heelonvault_core::services::secret_service::SecretService;
-use heelonvault_core::services::team_service::TeamService;
 use heelonvault_core::services::totp_service::TotpService;
 use heelonvault_core::services::user_service::UserService;
 use heelonvault_core::services::vault_service::VaultService;
-#[cfg(feature = "premium")]
-use heelonvault_premium::services::license_service::LicenseService;
 
 mod auto_backup;
 mod auto_lock;
 mod backups_page;
 mod center;
-#[cfg(feature = "premium")]
-mod certification;
 mod create_secret;
-mod header;
 mod impl_new;
 mod impl_post;
 mod impl_preamble;
@@ -194,7 +187,6 @@ struct SidebarWidgets {
     audit_all_badge: gtk4::Label,
     audit_weak_badge: gtk4::Label,
     audit_duplicate_badge: gtk4::Label,
-    certification_menu_button: gtk4::MenuButton,
     profile_security_label: gtk4::Label,
     profile_security_button: gtk4::Button,
     backups_label: gtk4::Label,
@@ -203,10 +195,6 @@ struct SidebarWidgets {
     trash_label: gtk4::Label,
     trash_button: gtk4::Button,
     trash_count: gtk4::Label,
-    teams_label: gtk4::Label,
-    teams_button: gtk4::Button,
-    administration_label: gtk4::Label,
-    administration_button: gtk4::Button,
 }
 
 #[cfg(test)]

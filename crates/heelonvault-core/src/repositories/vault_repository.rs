@@ -6,8 +6,6 @@ use secrecy::SecretBox;
 use sqlx::{Row, SqlitePool};
 use uuid::Uuid;
 
-pub type VaultKeyShareEnvelope = (Uuid, SecretBox<Vec<u8>>, Option<Uuid>);
-
 #[derive(Debug)]
 pub struct VaultEnvelopeUpdate {
     pub vault_id: Uuid,
@@ -89,7 +87,6 @@ pub trait LocalVaultRepository {
         user_id: Uuid,
         key_envelope: SecretBox<Vec<u8>>,
         granted_by: Option<Uuid>,
-        granted_via_team: Option<Uuid>,
         role: VaultShareRole,
     ) -> Result<(), AppError>;
     async fn get_key_share(
@@ -105,22 +102,8 @@ pub trait LocalVaultRepository {
     ) -> Result<(), AppError>;
     async fn delete_key_share(&self, vault_id: Uuid, user_id: Uuid) -> Result<(), AppError>;
     async fn delete_all_key_shares(&self, vault_id: Uuid) -> Result<(), AppError>;
-    /// Returns all user_ids that have a key share for this vault.
-    /// Used during key rotation to know who needs a new envelope.
+    /// Returns the user_ids that hold a direct key share for this vault.
     async fn list_key_share_user_ids(&self, vault_id: Uuid) -> Result<Vec<Uuid>, AppError>;
-    /// Atomic replacement of all key shares for a vault (used during key rotation).
-    /// Deletes existing shares then inserts the new ones inside a transaction.
-    async fn replace_all_key_shares(
-        &self,
-        vault_id: Uuid,
-        new_shares: &[VaultKeyShareEnvelope],
-        rotation_actor_id: Option<Uuid>,
-    ) -> Result<(), AppError>;
-    async fn delete_key_shares_for_user_via_team(
-        &self,
-        user_id: Uuid,
-        team_id: Uuid,
-    ) -> Result<u64, AppError>;
     /// Update the display sort order for an owned vault.
     async fn update_vault_sort_order(
         &self,
@@ -282,8 +265,9 @@ impl VaultRepository for SqlxVaultRepository {
              FROM vaults v
              INNER JOIN vault_key_shares vks ON vks.vault_id = v.id
              WHERE vks.user_id = ?1
+               AND vks.granted_via_team IS NULL
                AND v.owner_user_id <> ?1
-                             AND v.deleted_at IS NULL
+               AND v.deleted_at IS NULL
              ORDER BY v.name",
         )
         .bind(user_id.to_string())
@@ -389,11 +373,14 @@ impl VaultRepository for SqlxVaultRepository {
         Ok(records.into_iter().map(|record| record.vault).collect())
     }
 
+    // Team shares (`granted_via_team` set) come from the removed team feature. Databases
+    // created before 4.0 may still hold them: they grant no access and are filtered out here
+    // and in the other share queries, so their `team_share` kind never reaches the model.
     async fn get_accessible_vaults(&self, user_id: Uuid) -> Result<Vec<AccessibleVault>, AppError> {
         let rows = sqlx::query(
             "SELECT vault_id, owner_user_id, name, role, access_kind, vault_key_version
              FROM accessible_vaults
-             WHERE user_id = ?1
+             WHERE user_id = ?1 AND access_kind <> 'team_share'
              ORDER BY name",
         )
         .bind(user_id.to_string())
@@ -415,7 +402,7 @@ impl VaultRepository for SqlxVaultRepository {
         let row_opt = sqlx::query(
             "SELECT vault_id, owner_user_id, name, role, access_kind, vault_key_version
              FROM accessible_vaults
-             WHERE user_id = ?1 AND vault_id = ?2",
+             WHERE user_id = ?1 AND vault_id = ?2 AND access_kind <> 'team_share'",
         )
         .bind(user_id.to_string())
         .bind(vault_id.to_string())
@@ -434,16 +421,15 @@ impl VaultRepository for SqlxVaultRepository {
         user_id: Uuid,
         key_envelope: SecretBox<Vec<u8>>,
         granted_by: Option<Uuid>,
-        granted_via_team: Option<Uuid>,
         role: VaultShareRole,
     ) -> Result<(), AppError> {
         sqlx::query(
             "INSERT INTO vault_key_shares (vault_id, user_id, key_envelope, granted_by, granted_via_team, role)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             VALUES (?1, ?2, ?3, ?4, NULL, ?5)
              ON CONFLICT(vault_id, user_id) DO UPDATE SET
                  key_envelope = excluded.key_envelope,
                  granted_by = excluded.granted_by,
-                 granted_via_team = excluded.granted_via_team,
+                 granted_via_team = NULL,
                  role = excluded.role,
                  granted_at = CURRENT_TIMESTAMP",
         )
@@ -451,7 +437,6 @@ impl VaultRepository for SqlxVaultRepository {
         .bind(user_id.to_string())
         .bind(sqlx_bind_secret(&key_envelope))
         .bind(granted_by.map(|u| u.to_string()))
-        .bind(granted_via_team.map(|u| u.to_string()))
         .bind(role.to_db_str())
         .execute(&self.pool)
         .await?;
@@ -464,7 +449,8 @@ impl VaultRepository for SqlxVaultRepository {
         user_id: Uuid,
     ) -> Result<Option<SecretBox<Vec<u8>>>, AppError> {
         let row_opt = sqlx::query(
-            "SELECT key_envelope FROM vault_key_shares WHERE vault_id = ?1 AND user_id = ?2",
+            "SELECT key_envelope FROM vault_key_shares \
+             WHERE vault_id = ?1 AND user_id = ?2 AND granted_via_team IS NULL",
         )
         .bind(vault_id.to_string())
         .bind(user_id.to_string())
@@ -525,10 +511,12 @@ impl VaultRepository for SqlxVaultRepository {
     }
 
     async fn list_key_share_user_ids(&self, vault_id: Uuid) -> Result<Vec<Uuid>, AppError> {
-        let rows = sqlx::query("SELECT user_id FROM vault_key_shares WHERE vault_id = ?1")
-            .bind(vault_id.to_string())
-            .fetch_all(&self.pool)
-            .await?;
+        let rows = sqlx::query(
+            "SELECT user_id FROM vault_key_shares WHERE vault_id = ?1 AND granted_via_team IS NULL",
+        )
+        .bind(vault_id.to_string())
+        .fetch_all(&self.pool)
+        .await?;
 
         let mut ids = Vec::with_capacity(rows.len());
         for row in &rows {
@@ -540,57 +528,6 @@ impl VaultRepository for SqlxVaultRepository {
             );
         }
         Ok(ids)
-    }
-
-    async fn replace_all_key_shares(
-        &self,
-        vault_id: Uuid,
-        new_shares: &[VaultKeyShareEnvelope],
-        rotation_actor_id: Option<Uuid>,
-    ) -> Result<(), AppError> {
-        let mut tx = self.pool.begin().await?;
-
-        sqlx::query("DELETE FROM vault_key_shares WHERE vault_id = ?1")
-            .bind(vault_id.to_string())
-            .execute(&mut *tx)
-            .await?;
-
-        for (user_id, key_envelope, granted_via_team) in new_shares {
-            sqlx::query(
-                "INSERT INTO vault_key_shares \
-                 (vault_id, user_id, key_envelope, granted_by, granted_via_team) \
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-            )
-            .bind(vault_id.to_string())
-            .bind(user_id.to_string())
-            .bind(
-                #[allow(clippy::needless_borrow)]
-                sqlx_bind_secret(&key_envelope),
-            )
-            .bind(rotation_actor_id.map(|u| u.to_string()))
-            .bind(granted_via_team.map(|u| u.to_string()))
-            .execute(&mut *tx)
-            .await?;
-        }
-
-        tx.commit().await?;
-        Ok(())
-    }
-
-    async fn delete_key_shares_for_user_via_team(
-        &self,
-        user_id: Uuid,
-        team_id: Uuid,
-    ) -> Result<u64, AppError> {
-        let result = sqlx::query(
-            "DELETE FROM vault_key_shares WHERE user_id = ?1 AND granted_via_team = ?2",
-        )
-        .bind(user_id.to_string())
-        .bind(team_id.to_string())
-        .execute(&self.pool)
-        .await?;
-
-        Ok(result.rows_affected())
     }
 
     async fn update_vault_sort_order(

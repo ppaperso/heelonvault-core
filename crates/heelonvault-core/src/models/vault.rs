@@ -45,7 +45,6 @@ impl VaultShareRole {
 pub enum VaultAccessKind {
     Owner,
     DirectShare,
-    TeamShare,
 }
 
 impl VaultAccessKind {
@@ -53,7 +52,6 @@ impl VaultAccessKind {
         match raw {
             "owner" => Some(Self::Owner),
             "direct_share" => Some(Self::DirectShare),
-            "team_share" => Some(Self::TeamShare),
             _ => None,
         }
     }

@@ -32,7 +32,6 @@ impl AuditSeverity {
 /// - `auth.*` — authentication flows (login/logout)
 /// - `rbac.*` — role-based access control changes (CRITICAL)
 /// - `secret.*` — secret CRUD operations
-/// - `license.*` — license validation
 #[derive(Clone, Debug)]
 pub enum AuditAction {
     BootstrapInit,        // First admin account creation
@@ -49,9 +48,6 @@ pub enum AuditAction {
     SecretCreate,         // Secret created
     SecretUpdate,         // Secret updated
     SecretDelete,         // Secret deleted (WARN severity)
-    LicenseCheck,         // License validation at startup
-    LicenseCheckSuccess,  // License valid
-    LicenseCheckFailure,  // License invalid
 }
 
 impl AuditAction {
@@ -71,9 +67,6 @@ impl AuditAction {
             Self::SecretCreate => "secret.create",
             Self::SecretUpdate => "secret.update",
             Self::SecretDelete => "secret.delete",
-            Self::LicenseCheck => "license.check",
-            Self::LicenseCheckSuccess => "license.check.success",
-            Self::LicenseCheckFailure => "license.check.failure",
         }
     }
 
@@ -240,28 +233,6 @@ impl AuditService {
             Some("secret"),
             Some(&secret_id.to_string()),
             Some(&format!("Viewed secret: {}", secret_title)),
-        );
-    }
-
-    /// Convenience: log license check.
-    pub fn log_license_check_success(&self) {
-        self.log_async(
-            None,
-            AuditAction::LicenseCheckSuccess,
-            Some("license"),
-            None,
-            Some("License validation passed at startup"),
-        );
-    }
-
-    /// Convenience: log license check failure.
-    pub fn log_license_check_failure(&self, reason: &str) {
-        self.log_async(
-            None,
-            AuditAction::LicenseCheckFailure,
-            Some("license"),
-            None,
-            Some(reason),
         );
     }
 }

@@ -43,17 +43,6 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.rc_tag != '' && inputs.rc_tag || github.ref }}
 
-      # ── 2. Checkout heelonvault-premium (repo privé) ────────────────────────
-      # Requis : le SBOM décrit le binaire réellement livré (core+app+premium
-      # assemblés), pas juste heelonvault-core seul — voir generate-sbom.sh.
-      - name: Checkout heelonvault-premium
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ppaperso/heelonvault-premium
-          ssh-key: ${{ secrets.PREMIUM_SSH_KEY }}
-          path: heelonvault-premium
-          fetch-depth: 0
-
       # ── 3. Cache cargo-cyclonedx (binaire installé, évite une recompilation
       #      à chaque run) ────────────────────────────────────────────────────
       - name: Cache cargo-cyclonedx binary

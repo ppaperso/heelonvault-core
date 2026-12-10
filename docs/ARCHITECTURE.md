@@ -80,7 +80,7 @@ UI (gtk4/libadwaita)
       -> SQLite + migrations
 ```
 
-## Organisation du code (modèle Open Core)
+## Organisation du code
 
 ```text
 heelonvault-core/
@@ -88,13 +88,14 @@ heelonvault-core/
 │   ├── heelonvault-core/        # Bibliothèque publique (crates.io) : modèles,
 │   │                            # repositories, services, i18n, erreurs —
 │   │                            # sans UI ni licence
-│   ├── heelonvault-app/         # Binaire GTK4 : assemble core + premium
+│   ├── heelonvault-url-check/   # Contrôle DNS/TLS isolé et facultatif
+│   ├── heelonvault-app/         # Binaire GTK4
 │   │   ├── src/                 # main.rs (composition), ui/ (fenêtres,
 │   │   │                        # dialogues, widgets)
 │   │   ├── migrations/          # Migrations SQL appliquées au démarrage
 │   │   ├── assets/              # CSS, icônes, images embarqués (GResource)
 │   │   └── wix/                 # Définition de l'installeur Windows (MSI)
-│   └── sqlx-shim/               # Shim local SQLx (publish = false)
+│   └── sqlx-shim/               # Shim local SQLx
 ├── linux/  macos/               # Lanceurs AppImage et bundle macOS
 ├── scripts/                     # Lancement dev, installation Linux système, SBOM
 ├── docs/                        # Documentation publiée (docs/internal/ : mainteneurs)
@@ -105,15 +106,7 @@ heelonvault-core/
 
 - `heelonvault-core` contient tout ce qui ne dépend ni de l'interface ni de la
   licence. Il n'initialise jamais de subscriber `tracing`.
-- `heelonvault-app` est l'**assembleur Open Core** : la feature Cargo `premium`
-  (active par défaut) est le seul endroit qui choisit entre les implémentations
-  communautaires et celles de `heelonvault-premium`.
-- `heelonvault-premium` est un composant **propriétaire**, dans un dépôt privé
-  distinct (administration multi-utilisateur, équipes, rapport d'audit,
-  vérification de licence). Son code est présent dans le binaire livré ; son
-  activation dépend d'une licence signée vérifiée à l'exécution. Son code source
-  peut être ouvert en lecture pour audit, sous accord de confidentialité (voir
-  [SECURITY.fr.md](../SECURITY.fr.md)).
+- `heelonvault-app` assemble les services locaux et l'interface GTK.
 
 ## Flux de démarrage
 
@@ -126,8 +119,7 @@ heelonvault-core/
    `HEELONVAULT_MIGRATIONS_DIR`, puis à côté de l'exécutable, puis dans le
    dossier courant. Les paquets AppImage, DMG et MSI renseignent ce chemin vers
    leurs migrations embarquées.
-5. Construction des repositories et services (implémentations premium si la
-   feature est active).
+5. Construction des repositories et services.
 6. Premier lancement : assistant d'initialisation. Sinon : écran de connexion,
    puis fenêtre principale.
 
@@ -172,8 +164,7 @@ modaux sur les flux les plus fréquents :
 
 - `entries_view` : liste principale des secrets ;
 - `secret_editor_view` : création / modification inline ;
-- `profile_view` : page `Profil & Sécurité` ;
-- `users_view` / `teams_view` : administration (premium).
+- `profile_view` : page `Profil & Sécurité`.
 
 La barre latérale reste visible pendant les opérations de profil et d'édition.
 Le badge profil ouvre un popover en lecture seule avec l'historique récent des
@@ -355,9 +346,6 @@ l'application applique elle-même ces défauts.
 
 - Politique **zéro avertissement** : `cargo audit` et `cargo deny check` doivent
   être propres avant toute fusion, sans exception permanente.
-- L'ancienne chaîne PDF (`genpdf`) a été retirée : le rapport d'audit premium
-  utilise un générateur PDF interne minimal, qui conserve l'empreinte SHA-256 et
-  la signature Ed25519.
 - SBOM CycloneDX du binaire livré, publié et attesté à chaque release : voir
   [SECURITY.fr.md](../SECURITY.fr.md#14-securite-de-la-chaine-dapprovisionnement-et-sbom).
 - La crate `heelonvault-core` suit semver : `cargo semver-checks` en CI refuse

@@ -96,17 +96,6 @@ levelbar.profile-protection-level block.empty {
     color: @hv_brand_800;
 }
 
-.profile-pill-user,
-.profile-pill-community {
-    background: @hv_surface_subtle;
-    color: @hv_text_muted;
-}
-
-.profile-pill-professional {
-    background: @hv_brand_700;
-    color: @hv_on_brand;
-}
-
 /* ── Settings groups: libadwaita boxed lists with the single elevation ─── */
 .profile-group > box > list.boxed-list,
 .profile-group list.boxed-list {
@@ -136,10 +125,6 @@ button.profile-row-button {
 /* Read-only value: no pencil suggesting it can be edited. */
 .profile-readonly-row image.edit-icon {
     opacity: 0;
-}
-
-.profile-offer-row .profile-row-icon {
-    color: @hv_text_muted;
 }
 
 /* Inside the profile, primary buttons stay compact: one per group at most. */

@@ -28,8 +28,7 @@ deliverables, but not a different path to `main`.
 - The following decisions are written down in an issue **before**
   implementation, and approved by the maintainer: architecture changes, new
   dependencies, breaking changes to the public API of `heelonvault-core` (major
-  release), changes to the security or key model, licensing and the boundary
-  between the community and premium editions.
+  release), changes to the security or key model, and licensing.
 - When consensus is not reached, the maintainer decides and records the reason
   in the issue.
 
@@ -38,19 +37,8 @@ deliverables, but not a different path to `main`.
 - `main` is protected: pull request required, full CI green, review
   conversations resolved, maintainer approval, squash merge only, no force-push,
   no deletion.
-- **Write access** to this repository is granted only to people also authorized
-  on the private `heelonvault-premium` repository. The reason is a mechanism,
-  not a formality: the CI fetches `heelonvault-premium` with an SSH key stored
-  as a repository secret (`PREMIUM_SSH_KEY`). GitHub hands that secret to every
-  workflow run started from a branch of this repository, and such a run uses the
-  workflow files of that branch. Anyone who can push a branch here can therefore
-  change the workflow and read the premium sources or the key itself. Pull
-  requests from forks do not receive the secret. Other contributors, contractors
-  included, work from a fork; do not grant write access, even temporarily, to
-  make their work easier.
-- For the same reason, a fork branch is copied into this repository (to run the
-  full CI) only after its whole diff has been reviewed
-  ([CONTRIBUTING.md](CONTRIBUTING.md#review-and-merge)).
+- Contributors, including contractors, work from a fork. Write access is
+  controlled by the maintainer and must not be granted merely for convenience.
 - Workflow actions are pinned by commit SHA and updated through Dependabot;
   release tags `v*` cannot be moved or deleted; secret scanning with push
   protection is enabled.

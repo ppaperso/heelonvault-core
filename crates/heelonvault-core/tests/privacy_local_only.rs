@@ -208,7 +208,7 @@ fn the_code_opens_no_socket_and_calls_no_remote_endpoint() -> anyhow::Result<()>
 
     assert!(
         violations.is_empty(),
-        "network access outside the isolated URL checker, App update transport or reviewed premium modules:\n{}",
+        "network access outside the isolated URL checker and the App update transport:\n{}",
         violations.join("\n")
     );
     Ok(())

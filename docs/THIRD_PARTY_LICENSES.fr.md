@@ -17,17 +17,17 @@ Ce document fournit un guide FR de lecture et de conformite.
 Ces bibliotheques ne sont pas embarquees statiquement dans le binaire
 HeelonVault. Elles sont chargees dynamiquement par l'OS.
 
-Exemples : GTK4, libadwaita, GLib, Pango, Cairo, SQLite.
+Exemples : GTK4, libadwaita, GLib, Pango, Cairo. SQLite est fourni séparément
+avec `libsqlite3-sys` (domaine public).
 
 Conformite LGPL : l'utilisateur peut remplacer ces bibliotheques par des
 versions compatibles selon les termes LGPL applicables.
 
-## 2. Crates Rust (compilation statique)
+## 2. Crates Rust (graphe de dépendances du workspace)
 
-Les crates compilees dans le binaire sont listees dans le document EN avec leurs
-versions et licences. Les licences utilisees sont permissives (MIT, Apache-2.0,
-BSD, ISC, Unicode, equivalents), a l'exception des licences des bibliotheques
-systeme dynamiques gerees separement.
+Le document EN liste les crates du graphe Cargo, y compris les dependances de
+developpement et propres a certaines plateformes, avec leurs versions et
+licences. Les bibliotheques systeme dynamiques sont gerees separement.
 
 ## 3. Sources et verification
 

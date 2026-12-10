@@ -86,19 +86,6 @@ A semantic badge always pairs its `*_bg` background with its `*_strong` text.
 The `*_bright` variants are for graphical indicators (gauges, colour dots), not
 text.
 
-### License pills
-
-The main window header shows the edition in a flat hairline pill (24 px tall,
-1 px border, no shadow, sentence case):
-
-- **Free**: neutral grey background, 6 px grey dot, `hv_license_free_*` tokens;
-- **Premium**: very light teal background, 13 px checked shield,
-  `hv_license_premium_*` tokens. It is clickable and opens the license
-  diagnostics.
-
-The holder name, masked reference and validity date go in the tooltip, not in
-the pill. These tokens are for these pills only.
-
 ### libadwaita accent
 
 `00-tokens.css` maps `accent_bg_color`, `accent_fg_color` and `accent_color` to

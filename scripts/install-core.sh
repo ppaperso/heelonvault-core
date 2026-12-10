@@ -218,16 +218,15 @@ hv_check_binary_freshness() {
 
   if [[ -z "$stale_reason" ]]; then
     # Même critère que cargo : un fichier compilé dans le binaire (sources,
-    # manifestes, build.rs, assets et traductions embarqués, lockfile, sources
-    # premium voisines) modifié après le build. Un `git pull` met à jour ces
-    # fichiers ; un simple commit ou un changement de documentation, non.
+    # manifestes, build.rs, assets et traductions embarqués, lockfile) modifié
+    # après le build. Un `git pull` met à jour ces fichiers ; un simple commit
+    # ou un changement de documentation, non.
     local newer_source=""
     local candidates=()
     local path
     for path in "$HV_ROOT_DIR"/crates/*/src "$HV_ROOT_DIR"/crates/*/Cargo.toml "$HV_ROOT_DIR"/crates/*/build.rs \
       "$HV_ROOT_DIR/crates/heelonvault-app/assets" "$HV_ROOT_DIR/crates/heelonvault-core/locales" \
-      "$HV_ROOT_DIR/Cargo.toml" "$HV_ROOT_DIR/Cargo.lock" \
-      "$HV_ROOT_DIR/../heelonvault-premium/src" "$HV_ROOT_DIR/../heelonvault-premium/Cargo.toml"; do
+      "$HV_ROOT_DIR/Cargo.toml" "$HV_ROOT_DIR/Cargo.lock"; do
       [[ -e "$path" ]] && candidates+=("$path")
     done
     if [[ "${#candidates[@]}" -gt 0 ]]; then

@@ -36,8 +36,7 @@ restoring a backup made before the update.
 Security dependency updates do not, by themselves, require recreating vaults,
 changing your master password or replacing your recovery phrase. Check the
 changelog for any release-specific steps. Install the corrected package on each
-computer and also restart any standalone PSC callback bridge after updating it:
-replacing files does not update an already running process.
+computer: replacing files does not update an already running process.
 
 ## Updating a computer
 

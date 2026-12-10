@@ -1,4 +1,4 @@
-# HeelonVault 3.0.0
+# HeelonVault 4.0.0
 
 Language: EN | [FR](README.md)
 
@@ -68,7 +68,6 @@ Verification, step-by-step install and first launch:
 | **URL checks** | Immediate local checks; optional DNS/TLS handshake with consent for each check. No page loading or reputation lookup |
 | **Health marker** | "Health data access" field to single out secrets tied to medical data |
 | **Logging** | Daily-rotated JSON logs, free of any secret value |
-| **Pro license** | User administration, teams and shared vaults, signed audit reports (Ed25519); without a license, full Community edition |
 
 <!-- markdownlint-enable MD013 -->
 
@@ -83,16 +82,11 @@ HeelonVault follows a security-first approach for GDPR-oriented data protection.
 - **Dependency inventory**: complete third-party component list and licenses are
   documented in [THIRD_PARTY_LICENSES.md](docs/THIRD_PARTY_LICENSES.md).
 - **Signed CycloneDX SBOM**: with every version, the SBOM of the shipped binary
-  (core + app + premium) is published on the [GitHub
+  (core + app) is published on the [GitHub
   release](https://github.com/ppaperso/heelonvault-core/releases/latest)
   (`heelonvault-sbom-<version>.cyclonedx.json` + `.sha256`), with a Sigstore
   build-provenance attestation verifiable via
   `gh attestation verify heelonvault-sbom-<version>.cyclonedx.json --repo ppaperso/heelonvault-core`.
-- **Auditable proprietary component**: `heelonvault-premium` (licensing,
-  administration, teams, audit report) is proprietary and its source is not
-  public. A customer's security teams (IT department, CISO, appointed auditor)
-  can be given read access for audit, under a non-disclosure agreement (NDA):
-  see [SECURITY.md](SECURITY.md#13-supply-chain-security-and-sbom).
 - **No statically linked copyleft dependency** — the only LGPL libraries (GTK4,
   libadwaita) are dynamically linked.
 
@@ -137,9 +131,6 @@ cargo test --workspace
 Prerequisites, quality gates and builds: [development
 guide](docs/internal/DEVELOPMENT.md). Contribution rules:
 [CONTRIBUTING.md](CONTRIBUTING.md).
-
-> **Premium**: `heelonvault-premium` is a proprietary component kept in a
-> separate private repository, checked out next to this one to build the binary.
 
 ---
 

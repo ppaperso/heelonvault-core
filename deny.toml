@@ -36,10 +36,6 @@ allow = [
   "CDLA-Permissive-2.0",  # webpki-roots
 ]
 
-# Unpublished crates (`publish = false`) are our own: heelonvault-premium is proprietary
-# (LicenseRef-Heelonys-Proprietary) and deliberately outside the allow-list above.
-[licenses.private]
-ignore = true
 
 [bans]
 # Approche zero-debt : "deny" + skip explicites.
@@ -67,7 +63,7 @@ skip = [
 ]
 
 [sources]
-# Premium est local ; toutes les autres dépendances viennent de crates.io.
+# Toutes les dépendances viennent de crates.io.
 # Aucune source Git n'est autorisée (l'épinglage SQLx de #75 est retiré).
 unknown-registry = "deny"
 unknown-git = "deny"

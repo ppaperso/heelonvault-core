@@ -19,20 +19,8 @@ packages = metadata.get("packages", [])
 # Filter out workspace packages and std library
 # We want only direct and transitive dependencies
 def is_workspace_package(pkg):
-    """Check if package is a workspace member"""
-    workspace_members = metadata.get("workspace_members", [])
-    # workspace_members is a list of strings like "path+file://...#name@version"
-    for member in workspace_members:
-        # Extract package name from member string
-        if "#" in member:
-            member_name = (
-                member.split("#")[-1].split("@")[0]
-                if "@" in member.split("#")[-1]
-                else member.split("#")[-1]
-            )
-            if pkg["name"] == member_name:
-                return True
-    return False
+    """Check the complete Cargo package ID, not its name or version."""
+    return pkg["id"] in metadata["workspace_members"]
 
 
 # Get non-workspace packages (dependencies)
@@ -69,12 +57,6 @@ system_libs = [
         "version": "current",
         "license": "LGPL-2.1-or-later",
         "source": "https://gitlab.freedesktop.org/cairo/cairo",
-    },
-    {
-        "name": "SQLite",
-        "version": "≥ 3.35",
-        "license": "Public Domain",
-        "source": "https://www.sqlite.org",
     },
 ]
 
@@ -204,6 +186,7 @@ def generate_md():
         "from the operating system at runtime via the dynamic linker. No LGPL code is"
     )
     lines.append("statically compiled into the HeelonVault executable.")
+    lines.append("SQLite is bundled separately by `libsqlite3-sys` (public domain).")
     lines.append("")
     # Tables cannot be wrapped: scope the line-length exception to each table.
     lines.append("<!-- markdownlint-disable MD013 -->")
@@ -225,16 +208,16 @@ def generate_md():
     lines.append("")
     lines.append("---")
     lines.append("")
-    lines.append("## 2. Rust Crates (statically compiled into the binary)")
+    lines.append("## 2. Rust Crates (workspace dependency graph)")
     lines.append("")
     lines.append(
-        "The following crates are compiled into the HeelonVault binary. All are"
+        "The following crates are in the Cargo workspace dependency graph, including"
     )
     lines.append(
-        "permissive open-source licenses (MIT, Apache-2.0, BSD, ISC, Unicode, or"
+        "development and platform-specific dependencies. Their licenses are"
     )
-    lines.append("equivalent). The full license texts are available via")
-    lines.append("`https://crates.io/crates/<name>` or in the project's `Cargo.lock`.")
+    lines.append("listed below. The full license texts are available from crates.io")
+    lines.append("or the respective source repositories.")
     lines.append("")
     lines.append("### 2.1 Key Application Dependencies")
     lines.append("")
@@ -338,20 +321,11 @@ def generate_md():
     lines.append(
         f"| CDLA-Permissive-2.0 | {license_groups.get('CDLA-Permissive-2.0', 0)} | `webpki-roots` data license |"
     )
-    lines.append(
-        f"| LicenseRef-Heelonys-Proprietary | {license_groups.get('LicenseRef-Heelonys-Proprietary', 0)} "
-        "| `heelonvault-premium` — proprietary, source readable for audit under NDA |"
-    )
-
     lines.append("")
     lines.append("<!-- markdownlint-enable MD013 -->")
     lines.append("")
-    lines.append(
-        "> No copyleft licenses (GPL, LGPL, AGPL, EUPL) are present in the statically"
-    )
-    lines.append(
-        "> compiled Rust dependency tree. The only LGPL components are the system"
-    )
+    lines.append("> No copyleft licenses (GPL, LGPL, AGPL, EUPL) are present in the")
+    lines.append("> Rust dependency graph. The only LGPL components are the system")
     lines.append("> libraries listed in Section 1, which are dynamically linked.")
     lines.append("")
     lines.append("---")

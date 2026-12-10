@@ -336,8 +336,8 @@ Completed:
 - [x] MFA lifecycle hardened: TOTP activation/deactivation fully implemented
 - [x] Backup/recovery workflow secured: recovery key generation with clipboard
   auto-wipe, mandatory verification, RBAC-gated backup operations
-- [x] Audit trail for admin-sensitive operations (audit_log table,
-  migration 0013)
+- The database retains the `audit_log` table (migration 0013), but the current
+  application does not record audit events there. Diagnostic logs are separate.
 
 Near-term priorities:
 
@@ -361,11 +361,10 @@ main, every pull request, and daily):
   exceptions in `deny.toml` for genuine upstream ecosystem splits).
 - **SBOM (Software Bill of Materials)**: a CycloneDX 1.4 JSON inventory of
   every dependency actually shipped in the `heelonvault` binary — including
-  platform-specific ones (e.g. Windows-only crates) and the private
-  `heelonvault-premium` component, not just the public `heelonvault-core`
-  crate. Regenerated via `scripts/generate-sbom.sh` and committed as
-  `sbom.cyclonedx.json` at the repository root; the `check-sbom` CI job
-  regenerates it on every relevant push and fails the build if the committed
+  platform-specific ones (e.g. Windows-only crates), not just the public
+  `heelonvault-core` crate. Regenerated via `scripts/generate-sbom.sh` and
+  committed as `sbom.cyclonedx.json` at the repository root; the `check-sbom`
+  CI job regenerates it on every relevant push and fails the build if the committed
   file has drifted from the actual dependency graph.
 - **Signed release SBOM**: on every `vX.Y.Z` tag,
   `.github/workflows/sbom-release.yml` attaches
@@ -373,12 +372,6 @@ main, every pull request, and daily):
   release](https://github.com/ppaperso/heelonvault-core/releases/latest), with a
   Sigstore build-provenance attestation:
   `gh attestation verify heelonvault-sbom-<tag>.cyclonedx.json --repo ppaperso/heelonvault-core`.
-- **Proprietary component**: `heelonvault-premium` (license verification,
-  administration, teams, audit report) is proprietary and its source is not
-  public. It is listed in the SBOM with its dependencies. On request, a
-  customer's security teams (IT department, CISO, appointed auditor) can be
-  given read access to that source for audit purposes, under a non-disclosure
-  agreement or equivalent: contact `support@heelonys.fr`.
 
 Regulatory context: the EU **Cyber Resilience Act (CRA)** introduces SBOM and
 vulnerability-handling obligations for manufacturers of products with digital

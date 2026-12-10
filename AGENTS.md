@@ -18,9 +18,9 @@ CI, report the discrepancy rather than silently bypassing a gate.
 
 ## Safe working procedure
 
-- Inspect `git status --short --branch` in this repo and in Premium before
-  changes. Preserve pre-existing edits, untracked files, local databases, logs
-  and recovery material.
+- Inspect `git status --short --branch` in this repo before changes. Preserve
+  pre-existing edits, untracked files, local databases, logs and recovery
+  material.
 - Do not reset, clean, prune, rewrite history, delete branches, commit, push or
   merge unless requested. Never open or migrate a real user database to validate
   a change; use synthetic fixtures and temporary test databases.
@@ -33,13 +33,9 @@ CI, report the discrepancy rather than silently bypassing a gate.
 - HeelonVault is a **local-first** desktop secrets manager: passwords, API keys,
   SSH keys, encrypted documents (AES-256-GCM, Argon2id, TOTP RFC 6238, 24-word
   recovery phrase). Rust + GTK4/libadwaita + SQLite via SQLx.
-- **Open Core**: this repo (`heelonvault-core`, public) holds the publishable
-  library crate and the GTK binary; the private sibling repo
-  `heelonvault-premium` (checked out as `../heelonvault-premium`) is compiled in
-  via the `premium` Cargo feature (default-on; `licensing` implies it), resolved
-  to the local checkout by the `[patch]` section of the root `Cargo.toml`.
-  Premium activation happens **at runtime** via a signed Ed25519 license —
-  premium code is always present in the shipped binary, gated by license checks.
+- This repo (`heelonvault-core`, public) is the whole product: the publishable
+  library crate and the GTK binary. The former private `heelonvault-premium`
+  sibling and the `premium`/`licensing` features are gone (4.0.0).
 - Workspace: `crates/heelonvault-core` (crate published on crates.io),
   `crates/heelonvault-app` (the `heelonvault` binary, composition root
   `src/main.rs`), `crates/sqlx-shim` (published under the name `sqlx`),
@@ -68,10 +64,6 @@ cargo test -p heelonvault-core --test release_2_1_1_compatibility --locked
 # Linux native GTK certification (Wayland only, blocking in CI):
 dbus-run-session -- bash scripts/run-wayland-tests.sh \
   cargo test --locked --workspace --all-features native_ -- --ignored --nocapture
-# Premium edition (needs ../heelonvault-premium):
-cargo check -p heelonvault-app --features licensing --locked
-# Community assembly:
-cargo check -p heelonvault-app --no-default-features --locked
 # Public API vs crates.io (also in CI):
 cargo semver-checks -p heelonvault-core
 # Crate must build standalone (also in CI):
@@ -79,20 +71,11 @@ cargo publish --dry-run -p heelonvault-core --locked
 # Supply chain (also in CI):
 cargo deny --locked --all-features check --deny warnings
 cargo audit --deny warnings
-cargo audit --file ../heelonvault-premium/Cargo.lock --deny warnings
-# Same gates without the premium repo (fork PRs):
+# Standalone gates for the published crate (fork PRs):
 scripts/check-core-standalone.sh --semver
 # Rerun when dependencies change, then commit sbom.cyclonedx.json:
 ./scripts/generate-sbom.sh
 ```
-
-Run standalone Premium checks **from `../heelonvault-premium`**, not by passing
-`--manifest-path` from the core workspace: Cargo configuration and workspace
-patches depend on the working directory. Run `cargo fmt --all -- --check`,
-`cargo clippy --locked --all-targets --all-features -- -D warnings`,
-`cargo check --locked --all-features`,
-`cargo test --locked --all-targets --all-features` and
-`cargo deny --locked --all-features check advisories --deny warnings` there.
 
 Toolchain and MSRV are defined in `rust-toolchain.toml` and the crate manifests;
 CI checks MSRV separately. `.cargo/config.toml` sets `-Dwarnings` and
@@ -124,18 +107,16 @@ real SQLite DB via `crates/heelonvault-core/tests/common/mod.rs`.
    `crates/heelonvault-app/tests/i18n_usage.rs`). Any new static label must also
    be re-applied in the relevant `refresh_i18n` (live retranslation without
    restart; refreshers are collected in `I18nTargets::extra_refreshers`). Don't
-   pass pre-rendered translated text around as data (the license badge is a
-   `LicenseDisplay`, rendered at display time).
+   pass pre-rendered translated text around as data.
 5. No new dependency without prior agreement in an issue; never add permanent
    `cargo audit` / `cargo deny` ignore entries.
-6. **One version number** for the product, the `heelonvault-core` crate and
-   `heelonvault-premium` (semver of the crate's public API): any API break =
-   major release of the whole product. Prefer default trait methods,
-   `#[non_exhaustive]`, deprecate-then-remove. Enforced by
+6. **One version number** for the product and the `heelonvault-core` crate
+   (semver of the crate's public API): any API break = major release of the
+   whole product. Prefer default trait methods, `#[non_exhaustive]`,
+   deprecate-then-remove. Enforced by
    `crates/heelonvault-app/tests/release_consistency.rs` (which also requires
-   the current version's section in **all four changelogs**: core
-   `docs/CHANGELOG.md` + `docs/CHANGELOG.en.md`, premium `CHANGELOG.md` +
-   `CHANGELOG.en.md`) and CI `cargo semver-checks`.
+   the current version's section in both changelogs: `docs/CHANGELOG.md` +
+   `docs/CHANGELOG.en.md`) and CI `cargo semver-checks`.
 7. **User-visible change → FR + EN changelog entry** plus the relevant guides
    (`docs/QUICKSTART*`, `USER_GUIDE*`, `UPDATE_GUIDE*`); follow the PR template
    checklist (`.github/pull_request_template.md`).
@@ -148,9 +129,8 @@ real SQLite DB via `crates/heelonvault-core/tests/common/mod.rs`.
    `🤖 Generated with the help of [Claude Code](https://claude.com/claude-code)`
    (or the assisting agent's name), never `🤖 Generated with Claude Code`.
 9. Workflow: issue first → branch `<type>/<short-subject>` → PR to `main`
-   (protected, **squash only**). **Merge the premium PR before the core PR**:
-   core's CI checks out premium's `main` (`docs/internal/RELEASING.md`, step 6).
-   External contributions are limited to `crates/heelonvault-core` and docs.
+   (protected, **squash only**). External contributions are limited to
+   `crates/heelonvault-core` and docs.
 10. Dependency change → regenerate `sbom.cyclonedx.json`
     (`./scripts/generate-sbom.sh`) and commit it.
 11. **Zero technical debt / zero security warnings**: no warning bypasses or
@@ -205,8 +185,8 @@ Every release (and any change to packaging, GTK resources or runtime paths)
 needs the MSI **built and tested locally** on the maintainer's two Windows 11
 VMs (libvirt on the Fedora laptop, SSH servers running, kept up to date):
 
-- **Build VM** `heelo@192.168.122.47`: MSYS2 UCRT64, Rust, WiX 3.14; core and
-  premium checked out as siblings in `C:\Users\heelo\Documents\dev\`. Build
+- **Build VM** `heelo@192.168.122.47`: MSYS2 UCRT64, Rust, WiX 3.14; this repo
+  checked out in `C:\Users\heelo\Documents\dev\`. Build
   with `scripts\build-msi.ps1` (or use the `windows-msi-rc.yml` artifact).
 - **Clean test VM** `ppa_t@192.168.122.172`: **no MSYS2, never install it**
   (a DLL missing from the package would silently load from MSYS2). Copy the MSI
@@ -223,21 +203,19 @@ VMs (libvirt on the Fedora laptop, SSH servers running, kept up to date):
 
 - **`crates/heelonvault-core`** — publishable library crate: `models/` (domain
   types), `repositories/` (SQLx data access per aggregate), `services/`
-  (business logic; community default impls, premium overrides via traits),
+  (business logic),
   `config/`, `i18n.rs` + `locales/`, `errors.rs`
   (`AppError`/`AccessDeniedReason`).
-- **`crates/heelonvault-app`** — the GTK4/libadwaita binary and **Open Core
-  assembler**: `src/main.rs` is the composition root (GTK env vars, Tokio
-  runtime, SQLite open via `HEELONVAULT_DB_PATH`, SQLx migrations,
-  repository/service wiring swapping in `heelonvault_premium::services::*Impl`
-  when `feature = "premium"`).
+- **`crates/heelonvault-app`** — the GTK4/libadwaita binary: `src/main.rs` is
+  the composition root (GTK env vars, Tokio runtime, SQLite open via
+  `HEELONVAULT_DB_PATH`, SQLx migrations, repository/service wiring).
   - Main window: `src/ui/windows/main_window/` — `window/core.rs` orchestrates
     construction; behavior in `window/events.rs` + one module per feature
     (`editor.rs`, `refresh.rs`, `vault_list.rs`, `navigation.rs`,
     `pin_badge.rs`, `i18n_refresh.rs`, …). The main window is a root `GtkStack`
-    (not modal dialogs): `entries_view`, `secret_editor_view`, `profile_view`,
-    plus premium-only `users_view` / `teams_view`. Adding a page = register it
-    on `center_panel.main_stack` + wire the sidebar button.
+    (not modal dialogs): `entries_view`, `secret_editor_view`, `profile_view`.
+    Adding a page = register it on `center_panel.main_stack` + wire the sidebar
+    button.
   - `profile_view/`: `sections/*.rs` each build one `adw::PreferencesGroup` and
     own their `refresh_i18n()`; `handlers/*.rs` wire callbacks with an explicit
     deps struct; `core.rs` assembles.
@@ -255,8 +233,6 @@ VMs (libvirt on the Fedora laptop, SSH servers running, kept up to date):
 - **`crates/sqlx-shim`** — local crate published as `sqlx`, re-exporting
   `sqlx-core`/`sqlx-sqlite` with a pinned feature set; `heelonvault-app` depends
   on the shim, `heelonvault-core` on upstream `sqlx`.
-- **`heelonvault-premium`** (private sibling) — premium impls of core traits +
-  `license_service` (Ed25519) + `psc_config`.
 
 ### Session/runtime notes
 

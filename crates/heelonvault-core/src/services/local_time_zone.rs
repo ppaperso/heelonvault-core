@@ -5,7 +5,7 @@
 //! refuses to run once the process has several threads (it would race
 //! `localtime_r` with `setenv`). The desktop binary therefore supplies an
 //! implementation backed by the system tz database, and services that render
-//! local times (e.g. the premium audit report) take it as a dependency.
+//! local times take it as a dependency.
 
 use time::{OffsetDateTime, UtcOffset};
 

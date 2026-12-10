@@ -145,31 +145,7 @@ Tout reste sur votre poste, dans une base SQLite chiffrée :
 Pour sauvegarder vos secrets, préférez l'export chiffré `.hvb` de **Profil &
 Sécurité** à une copie brute du fichier de base.
 
-## 7. Licence Professionnelle (optionnel)
-
-Sans licence, HeelonVault fonctionne en édition **Community**, sans limite de
-durée ni de nombre de secrets. Une licence **Professionnelle** active en plus
-l'administration des utilisateurs, les équipes et coffres partagés, et les
-rapports d'audit signés : voir [HeelonVault
-Premium](https://doc.heelonvault.heelonys.fr/premium/).
-
-Pour l'activer, copiez le fichier `license.hvl` fourni à cet emplacement, puis
-relancez l'application :
-
-| Système | Emplacement |
-| ------- | ----------- |
-| Windows | `C:\ProgramData\HeelonVault\license.hvl` |
-| macOS | `~/Library/Application Support/heelonvault/license.hvl` |
-| Linux | `/etc/heelonvault/license.hvl` (droits administrateur requis) |
-
-Sur l'écran de connexion, le badge « Licence free » est remplacé par une
-pastille « Certifié par Heelonys » (le nom de votre organisation apparaît dans
-son infobulle). Dans l'en-tête de la fenêtre principale, la pastille **Free**
-devient **Premium** : survolez-la pour voir le titulaire et la date de
-validité, cliquez dessus pour ouvrir le diagnostic de licence. Un fichier
-invalide ou expiré est ignoré : l'application reste en édition Community.
-
-## 8. Désinstaller
+## 7. Désinstaller
 
 - **Windows** : Paramètres > Applications > HeelonVault > Désinstaller.
 - **macOS** : glissez HeelonVault depuis Applications vers la Corbeille.

@@ -87,19 +87,6 @@ Un badge sémantique associe toujours son fond `*_bg` à son texte `*_strong`. L
 variantes `*_bright` sont réservées aux indicateurs graphiques (jauges,
 pastilles de couleur), pas au texte.
 
-### Pastilles de licence
-
-L'en-tête de la fenêtre principale affiche l'édition dans une pastille plate à
-filet fin (24 px de haut, bordure de 1 px, aucune ombre, casse de phrase) :
-
-- **Free** : fond gris neutre, pastille ronde grise de 6 px, tokens
-  `hv_license_free_*` ;
-- **Premium** : fond sarcelle très clair, bouclier validé de 13 px, tokens
-  `hv_license_premium_*`. Elle est cliquable et ouvre le diagnostic de licence.
-
-Le nom du titulaire, la référence masquée et la date de validité figurent dans
-l'info-bulle, pas dans la pastille. Ces tokens ne servent qu'à ces pastilles.
-
 ### Accent libadwaita
 
 `00-tokens.css` redéfinit `accent_bg_color`, `accent_fg_color` et `accent_color`

@@ -12,7 +12,7 @@ Executer les scripts depuis la racine du depot.
 - `scripts/fix-permissions.sh` : corrige les permissions et ACL sur les
   repertoires de donnees.
 - `scripts/check-core-standalone.sh` : execute les controles qualite de
-  `heelonvault-core` sans `heelonvault-premium`.
+  `heelonvault-core` dans un workspace isole.
 
 ## Developpement Rust
 

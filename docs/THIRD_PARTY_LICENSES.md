@@ -18,6 +18,7 @@ lists those components and their license terms.
 These libraries are **not embedded** in the HeelonVault binary. They are loaded
 from the operating system at runtime via the dynamic linker. No LGPL code is
 statically compiled into the HeelonVault executable.
+SQLite is bundled separately by `libsqlite3-sys` (public domain).
 
 <!-- markdownlint-disable MD013 -->
 
@@ -28,7 +29,6 @@ statically compiled into the HeelonVault executable.
 | GLib / GObject / GIO | ≥ 2.66 | LGPL-2.1-or-later | <https://gitlab.gnome.org/GNOME/glib> |
 | Pango | current | LGPL-2.1-or-later | <https://gitlab.gnome.org/GNOME/pango> |
 | Cairo | current | LGPL-2.1-or-later | <https://gitlab.freedesktop.org/cairo/cairo> |
-| SQLite | ≥ 3.35 | Public Domain | <https://www.sqlite.org> |
 
 <!-- markdownlint-enable MD013 -->
 
@@ -38,12 +38,12 @@ statically compiled into the HeelonVault executable.
 
 ---
 
-## 2. Rust Crates (statically compiled into the binary)
+## 2. Rust Crates (workspace dependency graph)
 
-The following crates are compiled into the HeelonVault binary. All are
-permissive open-source licenses (MIT, Apache-2.0, BSD, ISC, Unicode, or
-equivalent). The full license texts are available via
-`https://crates.io/crates/<name>` or in the project's `Cargo.lock`.
+The following crates are in the Cargo workspace dependency graph, including
+development and platform-specific dependencies. Their licenses are
+listed below. The full license texts are available from crates.io
+or the respective source repositories.
 
 ### 2.1 Key Application Dependencies
 
@@ -52,7 +52,6 @@ equivalent). The full license texts are available via
 | aes-gcm | 0.11.1 | Apache-2.0 OR MIT | AEAD encryption (AES-256-GCM) |
 | anyhow | 1.0.104 | MIT OR Apache-2.0 | Error handling |
 | argon2 | 0.6.0 | MIT OR Apache-2.0 | Password hashing (Argon2id) |
-| chrono | 0.4.45 | MIT OR Apache-2.0 | Date and time |
 | gtk4 | 0.11.5 | MIT | GTK4 Rust bindings |
 | image | 0.25.10 | MIT OR Apache-2.0 | Image processing |
 | libadwaita | 0.9.2 | MIT | libadwaita Rust bindings |
@@ -62,13 +61,14 @@ equivalent). The full license texts are available via
 | secrecy | 0.10.3 | Apache-2.0 OR MIT | Secret value zeroization |
 | serde | 1.0.229 | MIT OR Apache-2.0 | Serialization framework |
 | serde_json | 1.0.154 | MIT OR Apache-2.0 | JSON serialization |
+| sqlx | 0.9.1 | MIT OR Apache-2.0 | SQLite async ORM / migrations |
 | thiserror | 2.0.21 | MIT OR Apache-2.0 | Error type derivation |
 | tokio | 1.54.1 | MIT | Async runtime |
 | totp-rs | 6.0.0 | MIT | TOTP / 2FA authentication |
 | tracing | 0.1.44 | MIT | Structured logging |
 | tracing-subscriber | 0.3.23 | MIT | Log subscriber/appender |
 | uuid | 1.29.0 | Apache-2.0 OR MIT | UUID generation |
-| zxcvbn | 3.1.1 | MIT | Password strength estimation |
+| zxcvbn | 3.1.2 | MIT | Password strength estimation |
 
 ### 2.2 Full Transitive Dependency Table
 
@@ -83,7 +83,6 @@ equivalent). The full license texts are available via
 | aho-corasick | 1.1.5 | Unlicense OR MIT |
 | alloca | 0.4.0 | MIT |
 | allocator-api2 | 0.2.21 | MIT OR Apache-2.0 |
-| android_system_properties | 0.1.6 | MIT OR Apache-2.0 |
 | anes | 0.1.6 | MIT OR Apache-2.0 |
 | anstyle | 1.0.14 | MIT OR Apache-2.0 |
 | anyhow | 1.0.104 | MIT OR Apache-2.0 |
@@ -123,7 +122,6 @@ equivalent). The full license texts are available via
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 |
 | cfg_aliases | 0.2.2 | MIT |
 | chacha20 | 0.10.2 | MIT OR Apache-2.0 |
-| chrono | 0.4.45 | MIT OR Apache-2.0 |
 | ciborium | 0.2.2 | Apache-2.0 |
 | ciborium-io | 0.2.2 | Apache-2.0 |
 | ciborium-ll | 0.2.2 | Apache-2.0 |
@@ -157,8 +155,6 @@ equivalent). The full license texts are available via
 | csv-core | 0.1.13 | Unlicense/MIT |
 | ctr | 0.10.1 | MIT OR Apache-2.0 |
 | ctutils | 0.4.5 | Apache-2.0 OR MIT |
-| curve25519-dalek | 5.1.0 | BSD-3-Clause |
-| curve25519-dalek-derive | 0.1.1 | MIT/Apache-2.0 |
 | darling | 0.20.11 | MIT |
 | darling_core | 0.20.11 | MIT |
 | darling_macro | 0.20.11 | MIT |
@@ -169,12 +165,9 @@ equivalent). The full license texts are available via
 | digest | 0.11.3 | MIT OR Apache-2.0 |
 | directories | 6.0.0 | MIT OR Apache-2.0 |
 | dirs-sys | 0.5.0 | MIT OR Apache-2.0 |
-| dispatch2 | 0.3.1 | Zlib OR Apache-2.0 OR MIT |
 | displaydoc | 0.2.7 | MIT OR Apache-2.0 |
 | dotenvy | 0.15.7 | MIT |
 | dunce | 1.0.5 | CC0-1.0 OR MIT-0 OR Apache-2.0 |
-| ed25519 | 3.0.0 | Apache-2.0 OR MIT |
-| ed25519-dalek | 3.0.0 | BSD-3-Clause |
 | either | 1.19.0 | MIT OR Apache-2.0 |
 | embed-resource | 3.0.12 | MIT |
 | encoding_rs | 0.8.42 | (Apache-2.0 OR MIT) AND BSD-3-Clause |
@@ -182,10 +175,9 @@ equivalent). The full license texts are available via
 | errno | 0.3.14 | MIT OR Apache-2.0 |
 | etcetera | 0.11.0 | MIT OR Apache-2.0 |
 | event-listener | 5.4.2 | Apache-2.0 OR MIT |
-| fancy-regex | 0.18.0 | MIT |
+| fancy-regex | 0.20.2 | MIT |
 | fastrand | 2.5.0 | Apache-2.0 OR MIT |
 | fdeflate | 0.3.7 | MIT OR Apache-2.0 |
-| fiat-crypto | 0.3.0 | MIT OR Apache-2.0 OR BSD-1-Clause |
 | field-offset | 0.3.6 | MIT OR Apache-2.0 |
 | find-msvc-tools | 0.1.15 | MIT OR Apache-2.0 |
 | flate2 | 1.1.10 | MIT OR Apache-2.0 |
@@ -239,10 +231,6 @@ equivalent). The full license texts are available via
 | hashbrown | 0.17.1 | MIT OR Apache-2.0 |
 | hashlink | 0.11.1 | MIT OR Apache-2.0 |
 | heck | 0.5.0 | MIT OR Apache-2.0 |
-| heelonvault-app | 3.0.0 | Apache-2.0 |
-| heelonvault-core | 3.0.0 | Apache-2.0 |
-| heelonvault-premium | 3.0.0 | LicenseRef-Heelonys-Proprietary |
-| heelonvault-url-check | 3.0.0 | Apache-2.0 |
 | hex | 0.4.3 | MIT OR Apache-2.0 |
 | hex-conservative | 0.2.3 | CC0-1.0 |
 | hkdf | 0.13.0 | MIT OR Apache-2.0 |
@@ -255,8 +243,6 @@ equivalent). The full license texts are available via
 | hyper | 1.12.0 | MIT |
 | hyper-rustls | 0.27.10 | Apache-2.0 OR ISC OR MIT |
 | hyper-util | 0.1.21 | MIT |
-| iana-time-zone | 0.1.65 | MIT OR Apache-2.0 |
-| iana-time-zone-haiku | 0.1.2 | MIT OR Apache-2.0 |
 | icu_collections | 2.4.0 | Unicode-3.0 |
 | icu_locale_core | 2.4.0 | Unicode-3.0 |
 | icu_normalizer | 2.4.0 | Unicode-3.0 |
@@ -275,7 +261,7 @@ equivalent). The full license texts are available via
 | intl_pluralrules | 7.0.2 | Apache-2.0/MIT |
 | ipnet | 2.12.2 | MIT OR Apache-2.0 |
 | itertools | 0.13.0 | MIT OR Apache-2.0 |
-| itertools | 0.14.0 | MIT OR Apache-2.0 |
+| itertools | 0.15.0 | MIT OR Apache-2.0 |
 | itoa | 1.0.18 | MIT OR Apache-2.0 |
 | jni | 0.22.4 | MIT OR Apache-2.0 |
 | jni-macros | 0.22.4 | MIT OR Apache-2.0 |
@@ -303,15 +289,10 @@ equivalent). The full license texts are available via
 | mio | 1.2.4 | MIT |
 | moxcms | 0.8.1 | BSD-3-Clause OR Apache-2.0 |
 | multiversion_no_op | 1.0.0 | Apache-2.0 OR MIT |
-| ndk-context | 0.1.1 | MIT OR Apache-2.0 |
 | nu-ansi-term | 0.50.3 | MIT |
 | num-conv | 0.2.2 | MIT OR Apache-2.0 |
 | num-traits | 0.2.19 | MIT OR Apache-2.0 |
-| objc2 | 0.6.5 | MIT |
-| objc2-app-kit | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | objc2-core-foundation | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
-| objc2-encode | 4.1.0 | MIT |
-| objc2-foundation | 0.3.2 | MIT |
 | objc2-system-configuration | 0.3.2 | Zlib OR Apache-2.0 OR MIT |
 | once_cell | 1.21.4 | MIT OR Apache-2.0 |
 | oorandom | 11.1.5 | MIT |
@@ -326,7 +307,7 @@ equivalent). The full license texts are available via
 | password-hash | 0.6.1 | MIT OR Apache-2.0 |
 | percent-encoding | 2.3.2 | MIT OR Apache-2.0 |
 | phc | 0.6.1 | Apache-2.0 OR MIT |
-| pin-project-lite | 0.2.17 | Apache-2.0 OR MIT |
+| pin-project-lite | 0.2.19 | Apache-2.0 OR MIT |
 | pkg-config | 0.3.34 | MIT OR Apache-2.0 |
 | plotters | 0.3.7 | MIT |
 | plotters-backend | 0.3.7 | MIT |
@@ -388,12 +369,10 @@ equivalent). The full license texts are available via
 | serde_derive | 1.0.229 | MIT OR Apache-2.0 |
 | serde_json | 1.0.154 | MIT OR Apache-2.0 |
 | serde_spanned | 1.1.2 | MIT OR Apache-2.0 |
-| serde_urlencoded | 0.7.1 | MIT/Apache-2.0 |
 | sha1 | 0.11.0 | MIT OR Apache-2.0 |
 | sha2 | 0.11.1 | MIT OR Apache-2.0 |
 | sharded-slab | 0.1.7 | MIT |
 | shlex | 2.0.1 | MIT OR Apache-2.0 |
-| signature | 3.0.0 | Apache-2.0 OR MIT |
 | simd-adler32 | 0.3.10 | MIT |
 | simd_cesu8 | 1.2.0 | Apache-2.0 OR MIT |
 | simdutf8 | 0.1.5 | MIT OR Apache-2.0 |
@@ -401,6 +380,7 @@ equivalent). The full license texts are available via
 | smallvec | 1.16.4 | MIT OR Apache-2.0 |
 | socket2 | 0.6.5 | MIT OR Apache-2.0 |
 | spin | 0.9.9 | MIT |
+| sqlx | 0.9.1 | MIT OR Apache-2.0 |
 | sqlx-core | 0.9.1 | MIT OR Apache-2.0 |
 | sqlx-macros | 0.9.1 | MIT OR Apache-2.0 |
 | sqlx-macros-core | 0.9.1 | MIT OR Apache-2.0 |
@@ -466,7 +446,6 @@ equivalent). The full license texts are available via
 | universal-hash | 0.6.1 | MIT OR Apache-2.0 |
 | untrusted | 0.9.0 | ISC |
 | url | 2.5.9 | MIT OR Apache-2.0 |
-| urlencoding | 2.1.3 | MIT |
 | utf8_iter | 1.0.4 | Apache-2.0 OR MIT |
 | uuid | 1.29.0 | Apache-2.0 OR MIT |
 | valuable | 0.1.1 | MIT |
@@ -486,7 +465,6 @@ equivalent). The full license texts are available via
 | wasm-bindgen-shared | 0.2.129 | MIT OR Apache-2.0 |
 | web-sys | 0.3.106 | MIT OR Apache-2.0 |
 | web-time | 1.1.0 | MIT OR Apache-2.0 |
-| webbrowser | 1.2.5 | MIT OR Apache-2.0 |
 | webpki-root-certs | 1.0.11 | CDLA-Permissive-2.0 |
 | webpki-roots | 1.0.11 | CDLA-Permissive-2.0 |
 | whoami | 2.1.3 | Apache-2.0 OR BSL-1.0 OR MIT |
@@ -494,12 +472,7 @@ equivalent). The full license texts are available via
 | winapi-i686-pc-windows-gnu | 0.4.0 | MIT/Apache-2.0 |
 | winapi-util | 0.1.11 | Unlicense OR MIT |
 | winapi-x86_64-pc-windows-gnu | 0.4.0 | MIT/Apache-2.0 |
-| windows-core | 0.62.2 | MIT OR Apache-2.0 |
-| windows-implement | 0.60.2 | MIT OR Apache-2.0 |
-| windows-interface | 0.59.3 | MIT OR Apache-2.0 |
 | windows-link | 0.2.1 | MIT OR Apache-2.0 |
-| windows-result | 0.4.1 | MIT OR Apache-2.0 |
-| windows-strings | 0.5.1 | MIT OR Apache-2.0 |
 | windows-sys | 0.52.0 | MIT OR Apache-2.0 |
 | windows-sys | 0.61.2 | MIT OR Apache-2.0 |
 | windows-targets | 0.52.6 | MIT OR Apache-2.0 |
@@ -527,7 +500,7 @@ equivalent). The full license texts are available via
 | zerovec-derive | 0.11.7 | Unicode-3.0 |
 | zlib-rs | 0.6.8 | Zlib |
 | zmij | 1.0.23 | MIT |
-| zxcvbn | 3.1.1 | MIT |
+| zxcvbn | 3.1.2 | MIT |
 
 <!-- markdownlint-enable MD013 -->
 
@@ -539,23 +512,22 @@ equivalent). The full license texts are available via
 
 | License | Count | Notes |
 | ------- | ----- | ----- |
-| MIT OR Apache-2.0 (and variants) | ~226 | Fully permissive |
-| MIT only | ~113 | Fully permissive |
+| MIT OR Apache-2.0 (and variants) | ~212 | Fully permissive |
+| MIT only | ~106 | Fully permissive |
 | Unicode-3.0 | 20 | Permissive (Unicode data) |
-| BSD-2-Clause / BSD-3-Clause | 7 | Permissive |
+| BSD-2-Clause / BSD-3-Clause | 5 | Permissive |
 | Apache-2.0 WITH LLVM-exception | 4 | Permissive (LLVM exception) |
 | Apache-2.0 AND ISC | 0 | `ring` — permissive |
 | ISC | 8 | Permissive |
 | CC0-1.0 | 5 | Public domain equivalent |
 | Unlicense/MIT | 7 | Public domain / permissive |
-| Zlib | 11 | Permissive |
+| Zlib | 9 | Permissive |
 | CDLA-Permissive-2.0 | 2 | `webpki-roots` data license |
-| LicenseRef-Heelonys-Proprietary | 1 | `heelonvault-premium` — proprietary, source readable for audit under NDA |
 
 <!-- markdownlint-enable MD013 -->
 
-> No copyleft licenses (GPL, LGPL, AGPL, EUPL) are present in the statically
-> compiled Rust dependency tree. The only LGPL components are the system
+> No copyleft licenses (GPL, LGPL, AGPL, EUPL) are present in the
+> Rust dependency graph. The only LGPL components are the system
 > libraries listed in Section 1, which are dynamically linked.
 
 ---

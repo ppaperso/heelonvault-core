@@ -228,8 +228,9 @@ Realise :
 - [x] Flux de recuperation securise : generation de cle avec effacement
   presse-papier automatique, verification obligatoire, operations de sauvegarde
   soumises au RBAC
-- [x] Journal d'audit pour les actions sensibles (table `audit_log`,
-  migration 0013)
+- La table `audit_log` reste dans la base (migration 0013), mais l'application
+  actuelle n'y enregistre plus d'événements. Les journaux de diagnostic sont
+  distincts.
 
 Priorites court terme :
 
@@ -251,8 +252,8 @@ chaque push sur main, chaque pull request, et quotidiennement) :
 - **SBOM (Software Bill of Materials)** : un inventaire CycloneDX 1.4 JSON de
   chaque dependance reellement livree dans le binaire `heelonvault` — y
   compris les dependances propres a une plateforme (ex : crates Windows
-  uniquement) et le composant prive `heelonvault-premium`, pas seulement la
-  crate publique `heelonvault-core`. Regenere via `scripts/generate-sbom.sh`
+  uniquement), pas seulement la crate publique `heelonvault-core`. Regenere
+  via `scripts/generate-sbom.sh`
   et commite sous `sbom.cyclonedx.json` a la racine du depot ; le job CI
   `check-sbom` le regenere a chaque push pertinent et fait echouer le build
   si le fichier commite a divergé du graphe de dependances reel.
@@ -262,12 +263,6 @@ chaque push sur main, chaque pull request, et quotidiennement) :
   GitHub](https://github.com/ppaperso/heelonvault-core/releases/latest), avec
   une attestation de provenance Sigstore :
   `gh attestation verify heelonvault-sbom-<tag>.cyclonedx.json --repo ppaperso/heelonvault-core`.
-- **Composant proprietaire** : `heelonvault-premium` (verification de licence,
-  administration, equipes, rapport d'audit) est proprietaire et son code source
-  n'est pas public. Il figure dans le SBOM avec ses dependances. Sur demande,
-  les equipes securite d'un client (DSI, RSSI, auditeur mandate) peuvent obtenir
-  un acces en lecture a ce code pour audit, sous accord de confidentialite (NDA)
-  ou equivalent : contacter `support@heelonys.fr`.
 
 Contexte reglementaire : le **Cyber Resilience Act (CRA)** de l'UE introduit
 des obligations de SBOM et de gestion des vulnerabilites pour les fabricants

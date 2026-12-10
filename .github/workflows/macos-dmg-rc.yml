@@ -44,15 +44,6 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.rc_tag != '' && inputs.rc_tag || github.ref }}
 
-      # ── 2. Checkout heelonvault-premium (repo privé) ────────────────────────
-      - name: Checkout heelonvault-premium
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ppaperso/heelonvault-premium
-          ssh-key: ${{ secrets.PREMIUM_SSH_KEY }}
-          path: heelonvault-premium
-          fetch-depth: 0
-
       # ── 3. Validation du layout du repo ────────────────────────────────────
       - name: Validate repository layout
         run: |

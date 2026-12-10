@@ -4,7 +4,6 @@ use gtk4::{
 use libadwaita as adw;
 use libadwaita::prelude::*;
 
-use crate::ui::license_badge::LicenseDisplay;
 use crate::ui::widgets::password_strength_bar::PasswordStrengthBar;
 
 /// Structure contenant tous les widgets de la dialogue de connexion.
@@ -38,26 +37,12 @@ pub struct LoginDialogWidgets {
     pub header_box: gtk4::Box,
     pub title_label: gtk4::Label,
     pub subtitle_label: gtk4::Label,
-    /// Footer row under a hairline: licence seal or badge, then the version on the right.
+    /// Footer row under a hairline with the version on the right.
     pub meta_box: gtk4::Box,
     pub version_label: gtk4::Label,
-    #[cfg(feature = "premium")]
-    pub license_seal: gtk4::Box,
-    /// "Certifié par Heelonys" caption of the seal (empty label in Community).
-    #[cfg(feature = "premium")]
-    pub license_seal_caption: gtk4::Label,
-    pub license_badge: gtk4::Label,
-    pub license: LicenseDisplay,
 
     // Formulaire
     pub form_box: gtk4::Box,
-
-    // Teaser CPS (ligne atténuée + badge « À venir »)
-    pub cps_row: gtk4::Box,
-    pub cps_image: gtk4::Image,
-    pub cps_name: gtk4::Label,
-    pub cps_sub: gtk4::Label,
-    pub cps_badge: gtk4::Label,
 
     // Champs de connexion
     pub credentials_list: gtk4::ListBox,
@@ -67,14 +52,6 @@ pub struct LoginDialogWidgets {
 
     // Bouton de restauration
     pub restore_button: gtk4::Button,
-
-    // Widgets PSC (Premium uniquement)
-    #[cfg(feature = "premium")]
-    pub psc_start_button: gtk4::Button,
-    #[cfg(feature = "premium")]
-    pub psc_artifact_entry: gtk4::Entry,
-    #[cfg(feature = "premium")]
-    pub psc_complete_button: gtk4::Button,
 
     // Boxes pour les étapes
     pub credentials_step_box: gtk4::Box,
@@ -197,12 +174,11 @@ fn boxed_list() -> gtk4::ListBox {
 /// y compris l'en-tête, le formulaire de connexion, les sections TOTP et bootstrap.
 ///
 /// # Arguments
-/// * `license` - Licence affichée (badge Community ou sceau Professionnel)
 /// * `in_bootstrap_mode` - Si vrai, active le mode d'initialisation (premier admin)
 ///
 /// # Returns
 /// Une structure `LoginDialogWidgets` contenant tous les widgets créés.
-pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> LoginDialogWidgets {
+pub fn build_login_view(in_bootstrap_mode: bool) -> LoginDialogWidgets {
     // ─── Barre de titre ──────────────────────────────────────────────────────────
     let header_bar = adw::HeaderBar::new();
     header_bar.add_css_class("flat");
@@ -376,7 +352,7 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
         subtitle_label.set_text(heelonvault_core::tr!("init-hero-subtitle").as_str());
     }
 
-    // Pied de page : sceau ou badge de licence à gauche, version à droite.
+    // Footer with application version.
     let meta_box = gtk4::Box::builder()
         .orientation(Orientation::Horizontal)
         .spacing(8)
@@ -387,52 +363,6 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
     let version_label = gtk4::Label::new(Some(&format!("v{}", env!("CARGO_PKG_VERSION"))));
     version_label.add_css_class("login-version");
     version_label.set_valign(Align::Center);
-
-    // License seal (Premium) ou badge simple
-    #[cfg(feature = "premium")]
-    let (license_seal, license_seal_caption, license_badge) =
-        if let Some(customer_name) = license.customer_name() {
-            // Discreet outlined pill; the licensee name is kept in the tooltip.
-            let seal = gtk4::Box::builder()
-                .orientation(Orientation::Horizontal)
-                .spacing(6)
-                .halign(Align::Start)
-                .valign(Align::Center)
-                .tooltip_text(customer_name.as_str())
-                .build();
-            seal.add_css_class("login-seal");
-
-            let shield_icon = gtk4::Image::from_icon_name("hv-shield-symbolic");
-            shield_icon.add_css_class("login-seal-icon");
-            let cert_label = gtk4::Label::new(Some(
-                heelonvault_core::tr!("license-seal-certified-by").as_str(),
-            ));
-            cert_label.add_css_class("login-seal-caption");
-            seal.append(&shield_icon);
-            seal.append(&cert_label);
-            meta_box.append(&seal);
-
-            // Retourner un dummy license_badge pour satisfaire la structure
-            let dummy_badge = gtk4::Label::new(None);
-            (seal, cert_label, dummy_badge)
-        } else {
-            let lb = gtk4::Label::new(Some(license.badge_text().as_str()));
-            lb.add_css_class("login-license-badge");
-            lb.set_valign(Align::Center);
-            meta_box.append(&lb);
-            // Retourner un dummy license_seal
-            let dummy_seal = gtk4::Box::builder().build();
-            (dummy_seal, gtk4::Label::new(None), lb)
-        };
-
-    #[cfg(not(feature = "premium"))]
-    let license_badge = {
-        let lb = gtk4::Label::new(Some(license.badge_text().as_str()));
-        lb.add_css_class("login-license-badge");
-        lb.set_valign(Align::Center);
-        meta_box.append(&lb);
-        lb
-    };
 
     meta_box.append(&spacer(Orientation::Horizontal));
     meta_box.append(&version_label);
@@ -446,44 +376,6 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
         .spacing(18)
         .build();
     form_box.add_css_class("login-form");
-
-    // Teaser CPS : ligne atténuée, non interactive
-    let cps_row = gtk4::Box::builder()
-        .orientation(Orientation::Horizontal)
-        .spacing(12)
-        .build();
-    cps_row.add_css_class("login-cps-row");
-    cps_row.set_sensitive(false);
-
-    let cps_image = gtk4::Image::from_resource("/com/heelonvault/rust/images/cps_card.png");
-    cps_image.add_css_class("login-cps-image");
-    cps_image.set_pixel_size(32);
-    cps_image.set_size_request(48, 32);
-    cps_image.set_valign(Align::Center);
-
-    let cps_info = gtk4::Box::builder()
-        .orientation(Orientation::Vertical)
-        .spacing(2)
-        .hexpand(true)
-        .build();
-
-    let cps_name = gtk4::Label::new(Some(heelonvault_core::tr!("login-cps-name").as_str()));
-    cps_name.add_css_class("login-cps-title");
-    cps_name.set_halign(Align::Start);
-
-    let cps_sub = gtk4::Label::new(Some(heelonvault_core::tr!("login-cps-subtitle").as_str()));
-    cps_sub.add_css_class("login-cps-copy");
-    cps_sub.set_halign(Align::Start);
-
-    let cps_badge = gtk4::Label::new(Some(heelonvault_core::tr!("login-cps-badge").as_str()));
-    cps_badge.add_css_class("login-cps-badge");
-    cps_badge.set_valign(Align::Center);
-
-    cps_info.append(&cps_name);
-    cps_info.append(&cps_sub);
-    cps_row.append(&cps_image);
-    cps_row.append(&cps_info);
-    cps_row.append(&cps_badge);
 
     // Champs de connexion : une liste encadrée libadwaita
     let username_entry = entry_row(heelonvault_core::tr!("login-username-label").as_str());
@@ -505,59 +397,11 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
     restore_button.add_css_class("flat");
     restore_button.add_css_class("login-link-accent");
 
-    // Widgets PSC (Premium uniquement)
-    #[cfg(feature = "premium")]
-    let psc_start_button =
-        gtk4::Button::with_label(heelonvault_core::tr!("psc-start-button").as_str());
-    #[cfg(feature = "premium")]
-    {
-        psc_start_button.add_css_class("suggested-action");
-        psc_start_button.set_halign(Align::Fill);
-    }
-
-    #[cfg(feature = "premium")]
-    let psc_artifact_entry = gtk4::Entry::builder()
-        .placeholder_text(heelonvault_core::tr!("psc-artifact-placeholder").as_str())
-        .hexpand(true)
-        .build();
-
-    #[cfg(feature = "premium")]
-    let psc_complete_button =
-        gtk4::Button::with_label(heelonvault_core::tr!("psc-complete-button").as_str());
-    #[cfg(feature = "premium")]
-    {
-        psc_complete_button.add_css_class("secondary-pill");
-    }
-
     // STEP 1: Credentials form
     let credentials_step_box = gtk4::Box::builder()
         .orientation(Orientation::Vertical)
         .spacing(12)
         .build();
-
-    // PSC (Pro Santé Connect) désactivé côté UI : ni HEELONVAULT_PSC_CLIENT_ID/SECRET
-    // ne sont configurés en usage courant (cf. le WARN "PSC configuration not
-    // available; using non-operational premium placeholder" au démarrage), ni
-    // psc_start_button / psc_complete_button ne sont câblés à un handler
-    // (handle_psc_start / handle_psc_artifact_completion existent dans
-    // login_flow.rs mais ne sont appelés nulle part). Afficher ce bloc n'offre
-    // donc qu'un bouton mort. Les widgets restent construits (litige compile
-    // sous `premium`) mais ne sont plus insérés dans la vue tant que PSC n'est
-    // pas réellement opérationnel.
-    #[cfg(feature = "premium")]
-    {
-        let _ = (
-            &cps_row,
-            &psc_start_button,
-            &psc_artifact_entry,
-            &psc_complete_button,
-        );
-        cps_row.set_visible(false);
-    }
-    #[cfg(not(feature = "premium"))]
-    {
-        cps_row.set_visible(false);
-    }
 
     credentials_step_box.append(&credentials_list);
     credentials_step_box.append(&strength_label);
@@ -704,7 +548,6 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
     form_box.append(&step_stack);
     form_box.append(&error_label);
     form_box.append(&button_box);
-    form_box.append(&cps_row);
 
     // ─── Bootstrap Widgets - Identity Step ────────────────────────────────────────
     let init_identity_box = gtk4::Box::builder()
@@ -954,29 +797,12 @@ pub fn build_login_view(license: &LicenseDisplay, in_bootstrap_mode: bool) -> Lo
         subtitle_label,
         meta_box,
         version_label,
-        #[cfg(feature = "premium")]
-        license_seal,
-        #[cfg(feature = "premium")]
-        license_seal_caption,
-        license_badge,
-        license: license.clone(),
         form_box,
-        cps_row,
-        cps_image,
-        cps_name,
-        cps_sub,
-        cps_badge,
         credentials_list,
         username_entry,
         password_entry,
         strength_label,
         restore_button,
-        #[cfg(feature = "premium")]
-        psc_start_button,
-        #[cfg(feature = "premium")]
-        psc_artifact_entry,
-        #[cfg(feature = "premium")]
-        psc_complete_button,
         credentials_step_box,
         totp_step_box,
         totp_back_button,
@@ -1075,15 +901,6 @@ pub fn setup_language_toggle(widgets: &LoginDialogWidgets, in_bootstrap_mode: bo
 
             // Mettre à jour les textes communs
             widgets_clone
-                .cps_name
-                .set_text(heelonvault_core::tr!("login-cps-name").as_str());
-            widgets_clone
-                .cps_sub
-                .set_text(heelonvault_core::tr!("login-cps-subtitle").as_str());
-            widgets_clone
-                .cps_badge
-                .set_text(heelonvault_core::tr!("login-cps-badge").as_str());
-            widgets_clone
                 .username_entry
                 .set_title(heelonvault_core::tr!("login-username-label").as_str());
             widgets_clone
@@ -1181,25 +998,6 @@ pub fn setup_language_toggle(widgets: &LoginDialogWidgets, in_bootstrap_mode: bo
                 widgets_clone.language_en_button.set_active(true);
             } else {
                 widgets_clone.language_fr_button.set_active(true);
-            }
-
-            widgets_clone
-                .license_badge
-                .set_text(widgets_clone.license.badge_text().as_str());
-            #[cfg(feature = "premium")]
-            {
-                widgets_clone
-                    .license_seal_caption
-                    .set_text(heelonvault_core::tr!("license-seal-certified-by").as_str());
-                widgets_clone
-                    .psc_start_button
-                    .set_label(heelonvault_core::tr!("psc-start-button").as_str());
-                widgets_clone.psc_artifact_entry.set_placeholder_text(Some(
-                    heelonvault_core::tr!("psc-artifact-placeholder").as_str(),
-                ));
-                widgets_clone
-                    .psc_complete_button
-                    .set_label(heelonvault_core::tr!("psc-complete-button").as_str());
             }
 
             // Mettre à jour le texte du bouton en fonction de l'étape courante

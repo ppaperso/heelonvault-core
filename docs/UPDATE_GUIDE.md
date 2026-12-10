@@ -42,8 +42,8 @@ Les mises à jour de dépendances de sécurité ne nécessitent pas, à elles se
 de recréer vos coffres, de changer votre mot de passe maître ou de renouveler
 votre phrase de récupération. Consultez le journal des modifications pour les
 éventuelles opérations propres à une livraison. Installez le paquet corrigé sur
-chaque poste et redémarrez aussi tout pont de rappel PSC autonome après sa mise
-à jour : remplacer les fichiers ne met pas à jour un processus déjà en cours.
+chaque poste : remplacer les fichiers ne met pas à jour un processus déjà en
+cours.
 
 ## Mettre à jour un poste
 

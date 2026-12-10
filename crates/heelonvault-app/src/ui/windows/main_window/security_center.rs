@@ -1068,8 +1068,8 @@ pub(super) mod tests {
     use heelonvault_core::models::{SecretType, UserRole};
     use heelonvault_core::repositories::user_repository::UserRepository;
     use heelonvault_core::repositories::{
-        secret_repository::SqlxSecretRepository, team_repository::SqlxTeamRepository,
-        user_repository::SqlxUserRepository, vault_repository::SqlxVaultRepository,
+        secret_repository::SqlxSecretRepository, user_repository::SqlxUserRepository,
+        vault_repository::SqlxVaultRepository,
     };
     use heelonvault_core::services::{
         audit_log_service::NoOpAuditLogService, crypto_service::CryptoServiceImpl,
@@ -1218,7 +1218,6 @@ pub(super) mod tests {
             SqlxVaultRepository::new(pool.clone()),
             SqlxVaultRepository::new(pool.clone()),
             SqlxUserRepository::new(pool.clone()),
-            SqlxTeamRepository::new(pool.clone()),
             Arc::new(NoOpAuditLogService),
             CryptoServiceImpl::default(),
         ));
@@ -1391,9 +1390,7 @@ pub(super) mod tests {
                 &panel.frame,
                 &panel.search_slot,
             );
-            let (header, _, _, _, _, _, _, _) = super::super::window::views::build_header_bar(
-                &crate::ui::license_badge::LicenseDisplay::community(),
-            );
+            let (header, _, _, _, _, _) = super::super::window::views::build_header_bar();
             let root = gtk4::Box::new(Orientation::Vertical, 0);
             root.append(&header);
             root.append(&content.container);

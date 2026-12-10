@@ -824,7 +824,6 @@ pub(super) mod tests {
 
     use heelonvault_core::models::UserRole;
     use heelonvault_core::repositories::secret_repository::SqlxSecretRepository;
-    use heelonvault_core::repositories::team_repository::SqlxTeamRepository;
     use heelonvault_core::repositories::user_repository::{SqlxUserRepository, UserRepository};
     use heelonvault_core::repositories::vault_repository::SqlxVaultRepository;
     use heelonvault_core::services::audit_log_service::NoOpAuditLogService;
@@ -922,7 +921,6 @@ pub(super) mod tests {
             SqlxVaultRepository::new(pool.clone()),
             SqlxVaultRepository::new(pool.clone()),
             SqlxUserRepository::new(pool.clone()),
-            SqlxTeamRepository::new(pool.clone()),
             Arc::new(NoOpAuditLogService),
             CryptoServiceImpl::default(),
         ));

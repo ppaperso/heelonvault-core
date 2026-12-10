@@ -113,7 +113,9 @@ async fn table_exists(pool: &SqlitePool, table: &str) -> Result<bool, AppError> 
 /// Digest of what a backup preserves: entries (including copy counters and trash), vaults,
 /// accounts and shares. Login history and audit rows are left out, so merely opening the
 /// application does not count as a change. Computed in SQLite over ciphertexts and metadata;
-/// only the digest leaves this function.
+/// only the digest leaves this function. The `teams` and `team_members` tables are still
+/// counted: databases created before 4.0 keep them, and dropping them from the digest would
+/// make every existing database look changed.
 pub async fn content_fingerprint(pool: &SqlitePool) -> Result<String, AppError> {
     const SOURCES: [(&str, &str); 6] = [
         (

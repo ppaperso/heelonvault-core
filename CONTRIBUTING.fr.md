@@ -6,10 +6,8 @@ Merci de contribuer à HeelonVault.
 
 ## Périmètre des contributions externes
 
-HeelonVault suit un modèle Open Core : ce dépôt est public, tandis que le dépôt
-`heelonvault-premium` est privé et compilé dans l'application. Le workspace ne
-se charge pas sans une copie de ce dépôt privé : **les contributions externes
-sont donc limitées à** :
+Le workspace complet de HeelonVault est dans ce dépôt public.
+**Les contributions externes sont limitées à** :
 
 - la crate `heelonvault-core` (`crates/heelonvault-core/`) : modèles,
   repositories, services, traductions et leurs tests ;
@@ -20,10 +18,7 @@ de CI, le packaging et la publication sont modifiés par les mainteneurs. Pour
 proposer un changement dans ces parties, ouvrir une issue qui décrit le besoin :
 un mainteneur l'implémente ou convient avec vous d'une autre approche.
 
-Cette règle s'applique à tout contributeur sans accès à `heelonvault-premium`,
-prestataires compris. L'accès en écriture à ce dépôt n'est accordé qu'aux
-personnes également autorisées sur `heelonvault-premium` (voir
-[GOVERNANCE.fr.md](GOVERNANCE.fr.md)).
+Cette règle s'applique à tous les contributeurs externes, prestataires compris.
 
 ## Pour commencer
 
@@ -31,7 +26,7 @@ Le build et le fonctionnement interne sont décrits dans le
 [guide de développement](docs/internal/DEVELOPMENT.fr.md) et dans
 [ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-Sans `heelonvault-premium`, vérifier `heelonvault-core` avec :
+Pour vérifier la bibliothèque indépendamment :
 
 ```bash
 scripts/check-core-standalone.sh            # fmt, clippy, clippy-secure, tests
@@ -104,14 +99,8 @@ l'écrire sous la forme `<type>(<portée>): <résumé>`, par exemple
 
 ### Intégration continue depuis un fork
 
-GitHub ne donne pas aux pull requests issues d'un fork l'accès au dépôt privé.
-Sur une telle PR :
-
-- le job **`heelonvault-core (standalone)`** exécute
-  `scripts/check-core-standalone.sh --semver` : il doit être vert ;
-- le check complet `check, clippy, fmt, test` échoue à l'étape
-  `Resolve Premium revision`. C'est attendu : avant le merge, un mainteneur
-  exécute la CI complète sur une copie de votre branche (voir ci-dessous).
+Les pull requests issues d'un fork exécutent la CI complète du workspace ainsi
+que les contrôles **`heelonvault-core (standalone)`**.
 
 ## Relecture et merge
 
@@ -126,19 +115,8 @@ Sur une telle PR :
   merge.
 - Tout nouveau push annule une approbation précédente : le mainteneur relit les
   derniers changements.
-- **Pull requests issues d'un fork** : une fois la relecture terminée, le
-  mainteneur pousse votre branche sur une branche interne de ce dépôt, où la CI
-  complète s'exécute, puis la merge en squash en vous créditant comme auteur
-  (`Co-authored-by`). Votre pull request d'origine est fermée avec un lien vers
-  le commit mergé.
-- **Règle du mainteneur pour cette copie** : la CI interne récupère
-  `heelonvault-premium` et exécute le code proposé (tests, `build.rs`, nouvelles
-  dépendances, fichiers de workflow) à côté. La branche n'est poussée en interne
-  **qu'après** relecture de tout son diff, en particulier `.github/`,
-  `build.rs`, `Cargo.toml` / `Cargo.lock` et tout code qui accède au réseau ou
-  au système de fichiers ; jamais pour simplement voir si la CI passe. Une pull
-  request qui modifie `.github/` n'est pas copiée : ce changement est fait par
-  un mainteneur.
+- **Pull requests issues d'un fork** : le mainteneur les relit et les fusionne
+  en squash lorsque toutes les conditions de merge sont remplies.
 - Comptez une première réponse sous cinq jours ouvrés. Une pull request sans
   activité de son auteur pendant 90 jours peut être fermée ; elle peut être
   rouverte à tout moment.

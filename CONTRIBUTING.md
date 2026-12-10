@@ -6,10 +6,8 @@ Thanks for contributing to HeelonVault.
 
 ## Scope of external contributions
 
-HeelonVault follows an Open Core model: this repository is public, while the
-`heelonvault-premium` repository is private and is compiled into the
-application. The workspace does not load without a checkout of that private
-repository, so **external contributions are limited to**:
+The complete HeelonVault workspace is in this public repository.
+**External contributions are limited to**:
 
 - the `heelonvault-core` crate (`crates/heelonvault-core/`): models,
   repositories, services, translations and their tests;
@@ -20,10 +18,7 @@ workflows, packaging and release are changed by the maintainers. To propose a
 change there, open an issue that describes the need: a maintainer implements it
 or agrees on another approach with you.
 
-This applies to every contributor without access to `heelonvault-premium`,
-including contractors. Write access to this repository is only granted to people
-who are also authorized on `heelonvault-premium` (see
-[GOVERNANCE.md](GOVERNANCE.md)).
+This scope applies to all external contributors, including contractors.
 
 ## Getting started
 
@@ -31,7 +26,7 @@ Build details and the internals are described in the
 [development guide](docs/internal/DEVELOPMENT.md) and in
 [ARCHITECTURE.en.md](docs/ARCHITECTURE.en.md).
 
-Without `heelonvault-premium`, check `heelonvault-core` with:
+To check the library independently, run:
 
 ```bash
 scripts/check-core-standalone.sh            # fmt, clippy, clippy-secure, tests
@@ -100,14 +95,8 @@ The PR title becomes the commit message on `main` (squash merge): write it as
 
 ### Continuous integration on a fork
 
-GitHub does not give pull requests from forks access to the private repository.
-On such a PR:
-
-- the **`heelonvault-core (standalone)`** job runs
-  `scripts/check-core-standalone.sh --semver`: it must be green;
-- the full `check, clippy, fmt, test` check fails at `Resolve Premium revision`.
-  This is expected: before merging, a maintainer runs the full CI on a copy of
-  your branch (see below).
+Fork pull requests run the full workspace CI as well as the
+**`heelonvault-core (standalone)`** checks.
 
 ## Review and merge
 
@@ -122,17 +111,8 @@ On such a PR:
 - **Merge method**: squash only. The branch is deleted after the merge.
 - Any new push dismisses a previous approval: the maintainer reviews the latest
   changes again.
-- **Fork pull requests**: once the review is done, the maintainer pushes your
-  branch to an internal branch of this repository, where the full CI runs, then
-  squash-merges it with you credited as author (`Co-authored-by`). Your original
-  pull request is closed with a link to the merged commit.
-- **Maintainer rule for that copy**: the internal CI checks out
-  `heelonvault-premium` and runs the contributed code (tests, `build.rs`, new
-  dependencies, workflow files) next to it. The branch is pushed internally only
-  **after** reviewing its whole diff, with particular attention to `.github/`,
-  `build.rs`, `Cargo.toml` / `Cargo.lock` and any code that reaches the network
-  or the file system; never just to see whether CI passes. A pull request that
-  changes `.github/` is not copied: that change is made by a maintainer.
+- **Fork pull requests**: the maintainer reviews and squash-merges the pull
+  request when all merge conditions are met.
 - Expect a first answer within five working days. A pull request with no
   activity from its author for 90 days may be closed; it can be reopened at any
   time.

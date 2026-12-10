@@ -3,14 +3,12 @@
 //! change to the matrix must be made in both places, on purpose.
 
 use heelonvault_core::errors::{AccessDeniedReason, AppError};
-use heelonvault_core::models::{TeamMemberRole, User, UserRole, VaultShareRole};
+use heelonvault_core::models::{User, UserRole, VaultShareRole};
 use heelonvault_core::services::access_control::{Action, Resource, check_permission};
 use uuid::Uuid;
 
-const ACTIONS: [Action; 15] = [
+const ACTIONS: [Action; 13] = [
     Action::AdminManageUsers,
-    Action::TeamManageMembers,
-    Action::TeamReadMembers,
     Action::VaultCreate,
     Action::VaultOpen,
     Action::VaultWrite,
@@ -40,13 +38,6 @@ fn user(role: UserRole) -> User {
 
 fn resources() -> Vec<Resource> {
     let mut all = vec![Resource::Global];
-    for requester_role in [
-        None,
-        Some(TeamMemberRole::Member),
-        Some(TeamMemberRole::Leader),
-    ] {
-        all.push(Resource::Team { requester_role });
-    }
     let roles = [
         None,
         Some(VaultShareRole::Read),
@@ -55,15 +46,12 @@ fn resources() -> Vec<Resource> {
     ];
     for is_owner in [false, true] {
         for has_direct_share in [false, true] {
-            for has_team_share in [false, true] {
-                for share_role in roles {
-                    all.push(Resource::Vault {
-                        is_owner,
-                        has_direct_share,
-                        has_team_share,
-                        share_role,
-                    });
-                }
+            for share_role in roles {
+                all.push(Resource::Vault {
+                    is_owner,
+                    has_direct_share,
+                    share_role,
+                });
             }
         }
     }
@@ -83,20 +71,6 @@ fn expected_for_non_admin(action: Action, resource: &Resource) -> Option<AccessD
             Resource::Global => None,
             _ => Some(Unauthorized),
         },
-        Action::TeamManageMembers => match resource {
-            Resource::Team {
-                requester_role: Some(TeamMemberRole::Leader),
-            } => None,
-            Resource::Team { .. } => Some(TeamLeaderRequired),
-            _ => Some(Unauthorized),
-        },
-        Action::TeamReadMembers => match resource {
-            Resource::Team {
-                requester_role: Some(_),
-            } => None,
-            Resource::Team { .. } => Some(TeamMembershipRequired),
-            _ => Some(Unauthorized),
-        },
         Action::VaultOpen
         | Action::VaultWrite
         | Action::VaultDelete
@@ -106,14 +80,13 @@ fn expected_for_non_admin(action: Action, resource: &Resource) -> Option<AccessD
             let Resource::Vault {
                 is_owner,
                 has_direct_share,
-                has_team_share,
                 share_role,
             } = resource
             else {
                 return Some(Unauthorized);
             };
             // A role never grants anything without an actual access path to the vault.
-            let has_access = *is_owner || *has_direct_share || *has_team_share;
+            let has_access = *is_owner || *has_direct_share;
             let can_write = *is_owner || share_role.is_some_and(VaultShareRole::can_write);
             let can_admin = *is_owner || share_role.is_some_and(VaultShareRole::can_admin);
             match action {
@@ -178,7 +151,6 @@ fn a_read_only_share_can_open_but_never_modify_or_administer() {
     let read_share = Resource::Vault {
         is_owner: false,
         has_direct_share: true,
-        has_team_share: false,
         share_role: Some(VaultShareRole::Read),
     };
 

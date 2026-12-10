@@ -7,7 +7,57 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ---
 
-## [Unreleased]
+## [4.0.0] — 2026-12-10
+
+> The private `heelonvault-premium` repository is removed: this repository now
+> contains only the community code. The Premium features (user management,
+> teams and shared vaults, certified audit reports, trust console,
+> Pro Santé Connect sign-in, edition badge) are no longer compiled or
+> displayed.
+
+### Breaking changes (`heelonvault-core` API)
+
+- Major version 4.0.0 for the whole product: the license-related types and
+  traits are removed from the public API — `models::License`,
+  `models::LicenseTier`, `models::SignedLicense`,
+  `services::license_provider::{LicenseProvider, CommunityLicenseProvider}`,
+  `services::audit_report_provider` (including `AuditReportProvider`,
+  `CommunityAuditReportProvider`, `ReportError`, `GeneratedAuditReport`),
+  the `AppError::LicenseExpired` variant and the `LicenseCheck*` audit
+  actions.
+- The community stubs that only returned `AppError::FeatureNotAvailable` are
+  removed: `services::team_service` (`TeamService`, `CommunityTeamService`,
+  `KeyShare`, `KeyRotationResult`), `services::federated_auth_service`
+  (`FederatedAuthService`, `CommunityFederatedAuthService`,
+  `AuthorizationStart`, `FederatedAuthSession`), and in
+  `services::admin_service` the `AdminService` trait,
+  `CommunityAdminService` and `CreateUserResult`. The
+  `AppError::FeatureNotAvailable` variant is removed. First-admin bootstrap
+  (`bootstrap_first_admin_with_recovery`, `BootstrapResult`) is unchanged.
+- The team layer is removed: `models::{Team, TeamMember, TeamMemberRole}`,
+  `repositories::team_repository`, the team repository type parameter of
+  `VaultServiceImpl` (its `new` takes one argument less),
+  `VaultAccessKind::TeamShare`, `Resource::Team`,
+  `Action::{TeamManageMembers, TeamReadMembers}`, the `has_team_share` field
+  of `Resource::Vault`, `AccessDeniedReason::{TeamLeaderRequired,
+  TeamMembershipRequired}`, the `Team*` and `VaultSharedWithTeam` audit
+  actions, `VaultRepository::{replace_all_key_shares,
+  delete_key_shares_for_user_via_team}`, `VaultKeyShareEnvelope`, and the
+  `granted_via_team` parameter of `VaultRepository::insert_key_share`.
+
+### Changes
+
+- The GTK application no longer offers the users/teams pages, the
+  administration section, the certification menu, the license badge in the
+  header and on the login screen, or the Pro Santé Connect button.
+- The `premium`/`licensing` features and the `heelonvault-premium` dependency
+  are removed from the workspace.
+- Upgrading needs no database migration: your vaults, entries and `.hvb`
+  backups are kept as they are. A vault that another account shared with you
+  through a team no longer appears and can no longer be opened; vaults you
+  own are not affected. Team data is not deleted from the database.
+- The application no longer records audit events in the `audit_log` table.
+  Existing entries remain in the database; diagnostic JSON logs are separate.
 
 ### Security and dependencies
 

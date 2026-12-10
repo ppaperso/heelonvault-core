@@ -12,7 +12,7 @@ Run scripts from the repository root.
 - `scripts/fix-permissions.sh`: repairs permissions and ACL for legacy
   shared-data deployments.
 - `scripts/check-core-standalone.sh`: runs the `heelonvault-core` quality gates
-  without `heelonvault-premium`.
+  in an isolated workspace.
 
 ## Rust Development
 

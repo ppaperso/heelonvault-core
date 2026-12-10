@@ -8,34 +8,8 @@
 //! Instants are stored and compared in UTC with `time`; only rendering is local.
 
 use gtk4::glib;
-#[cfg(feature = "premium")]
-use heelonvault_core::services::local_time_zone::LocalTimeZone;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
-
-/// System local zone resolved through GLib, injected into core/premium services
-/// that render local times (they cannot read the offset soundly themselves).
-/// Only the premium audit report consumes it today.
-#[cfg(feature = "premium")]
-#[derive(Clone, Copy, Debug, Default)]
-pub struct GlibLocalTimeZone;
-
-#[cfg(feature = "premium")]
-impl LocalTimeZone for GlibLocalTimeZone {
-    fn offset_at(&self, instant: OffsetDateTime) -> time::UtcOffset {
-        let offset = glib::DateTime::from_unix_local(instant.unix_timestamp())
-            .ok()
-            .and_then(|local| i32::try_from(local.utc_offset().as_seconds()).ok())
-            .and_then(|seconds| time::UtcOffset::from_whole_seconds(seconds).ok());
-        match offset {
-            Some(offset) => offset,
-            None => {
-                tracing::warn!("local time zone unavailable, rendering in UTC");
-                time::UtcOffset::UTC
-            }
-        }
-    }
-}
 
 /// Current local time rendered with a `g_date_time_format` pattern
 /// (`%H:%M`, `%d/%m/%Y %H:%M`, …).
@@ -120,20 +94,6 @@ mod tests {
         assert_eq!(parse_utc_timestamp(""), None);
         assert_eq!(parse_utc_timestamp("not a date"), None);
         assert_eq!(parse_utc_timestamp("2026-13-40 99:99:99"), None);
-    }
-
-    #[cfg(feature = "premium")]
-    #[test]
-    fn glib_zone_agrees_with_glib_local_conversion() -> Result<(), time::error::ComponentRange> {
-        let instant = OffsetDateTime::from_unix_timestamp(1_774_000_000)?;
-        let local = GlibLocalTimeZone.to_local(instant);
-        assert_eq!(local, instant);
-        let glib_local = to_local(instant);
-        assert_eq!(
-            glib_local.map(|value| (value.hour(), value.minute())),
-            Some((i32::from(local.hour()), i32::from(local.minute())))
-        );
-        Ok(())
     }
 
     #[test]

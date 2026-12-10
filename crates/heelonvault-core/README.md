@@ -29,7 +29,7 @@ Requires Rust 1.98 or later.
 
 ```toml
 [dependencies]
-heelonvault-core = "3.0"
+heelonvault-core = "4.0"
 ```
 
 ## Security Policy
@@ -43,12 +43,6 @@ This crate follows a zero-technical-debt policy:
 
 Vulnerabilities may be reported via the [security
 policy](https://github.com/ppaperso/heelonvault-core/blob/main/SECURITY.md).
-
-## Premium Extensions
-
-Advanced features (multi-user administration, team sharing, signed audit
-reports, license verification) are provided by the separate
-`heelonvault-premium` crate, which depends on this library.
 
 ## License
 

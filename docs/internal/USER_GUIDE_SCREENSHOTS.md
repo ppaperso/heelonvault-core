@@ -10,7 +10,7 @@ announcement. No recovery phrase, private key, TOTP seed or usable credential is
 captured.
 
 The capture scenarios cover cards/list, search, all four editor types, the
-security center, Community/Professional profiles and update discovery. Startup,
+security center, profile and update discovery. Startup,
 recovery and administrative operations remain documented as procedures rather
 than illustrated with obsolete images. A shared native fixture also checks
 ordinary-user restrictions; only the administrator illustrations are exported.
@@ -18,7 +18,7 @@ ordinary-user restrictions; only the administrator illustrations are exported.
 ## Generate
 
 On Linux with the repository toolchain, GTK development packages, DejaVu fonts,
-`jq`, and the Premium checkout as a sibling:
+and `jq`:
 
 ```sh
 bash scripts/generate-user-guide-screenshots.sh
@@ -48,7 +48,7 @@ opens a personal database nor calls GitHub. Cairo, light theme, scale 1 and
 DejaVu Sans 10 are selected explicitly. Each process uses a fresh test fixture.
 
 Generated files are copied into the guide only after both scenarios succeed and
-all expected PNGs exist. The manifest records source/Premium commits, whether
+all expected PNGs exist. The manifest records the source commit, whether
 capture sources were modified, product version, renderer, font, toolkit versions
 and SHA-256 hashes. It does not claim pixel identity across GTK/font versions or
 operating systems.
@@ -64,7 +64,7 @@ operating systems.
 4. Run `bash scripts/check-user-guide-assets.sh --release` before tagging.
    Besides hash/PNG/language checks, it rejects a different product version,
    dirty capture sources, changed UI/assets/translations/dependencies since
-   capture, or a different Premium revision. A failure means re-capture and
+   capture. A failure means re-capture and
    review, not editing the provenance to make it pass.
 5. Check rendered Markdown in the documentation site's preview when available.
    The site synchronizes the latest release, not arbitrary commits on `main`.

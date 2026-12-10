@@ -4,7 +4,6 @@ use std::sync::Arc;
 
 use heelonvault_core::models::{PasswordKind, SecretType, UserRole, VaultShareRole};
 use heelonvault_core::repositories::secret_repository::{SecretRepository, SqlxSecretRepository};
-use heelonvault_core::repositories::team_repository::SqlxTeamRepository;
 use heelonvault_core::repositories::user_repository::{SqlxUserRepository, UserRepository};
 use heelonvault_core::repositories::vault_repository::{SqlxVaultRepository, VaultRepository};
 use heelonvault_core::services::audit_log_service::NoOpAuditLogService;
@@ -28,7 +27,7 @@ fn repeated_password_batches_scale_without_per_item_queries() -> TestResult {
         );
         let vaults = VaultServiceImpl::new(
             SqlxVaultRepository::new(account.pool.clone()), SqlxVaultRepository::new(account.pool.clone()),
-            SqlxUserRepository::new(account.pool.clone()), SqlxTeamRepository::new(account.pool.clone()),
+            SqlxUserRepository::new(account.pool.clone()),
             Arc::new(NoOpAuditLogService), support::fast_crypto(),
         );
         for size in [100, 1_000, 10_000] {
@@ -76,7 +75,6 @@ fn batch_scan_reports_reuse_expiry_invalid_data_and_type_boundaries() -> TestRes
             SqlxVaultRepository::new(account.pool.clone()),
             SqlxVaultRepository::new(account.pool.clone()),
             SqlxUserRepository::new(account.pool.clone()),
-            SqlxTeamRepository::new(account.pool.clone()),
             Arc::new(NoOpAuditLogService),
             support::fast_crypto(),
         );
@@ -197,7 +195,6 @@ fn passwords_and_passphrases_are_counted_separately() -> TestResult {
             SqlxVaultRepository::new(account.pool.clone()),
             SqlxVaultRepository::new(account.pool.clone()),
             SqlxUserRepository::new(account.pool.clone()),
-            SqlxTeamRepository::new(account.pool.clone()),
             Arc::new(NoOpAuditLogService),
             support::fast_crypto(),
         );
@@ -286,7 +283,6 @@ fn revoked_shares_are_excluded_and_unopenable_vaults_are_explicit() -> TestResul
             collaborator,
             support::encrypt_with(&collaborator_key, &key).await?,
             Some(account.user_id),
-            None,
             VaultShareRole::Read,
         )
         .await?;
@@ -294,7 +290,6 @@ fn revoked_shares_are_excluded_and_unopenable_vaults_are_explicit() -> TestResul
             SqlxVaultRepository::new(account.pool.clone()),
             SqlxVaultRepository::new(account.pool.clone()),
             SqlxUserRepository::new(account.pool.clone()),
-            SqlxTeamRepository::new(account.pool.clone()),
             Arc::new(NoOpAuditLogService),
             support::fast_crypto(),
         );

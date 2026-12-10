@@ -3,17 +3,18 @@
 Language: EN | [FR](USER_GUIDE.md)
 
 HeelonVault keeps your secrets in a local database. This guide follows everyday
-tasks; visible actions depend on your account role, vault permissions and
-activated edition.
+tasks; visible actions depend on your account role and vault permissions.
 
 **Linux is the primary platform, followed by Windows 11.** macOS development and
 distribution are temporarily paused because of window-control and clipboard
 issues. No new DMGs are published; older ones are not recommended for
 production. See [platform status](QUICKSTART.md).
 
-Screenshots show **real production components on Linux**, assembled in test
+Screenshots show production components on Linux from an earlier interface,
+assembled in test
 scenarios with a demonstration database and fictitious data, not in a real user
-session. Vault and editor views illustrate their components without necessarily
+session. Edition and license indicators in these images are no longer present.
+Vault and editor views illustrate their components without necessarily
 reproducing the entire window or every header element. Appearance, file pickers
 and some integrations may differ on Windows and macOS: these screenshots are not
 validation on those platforms.
@@ -41,12 +42,11 @@ app.
 
 ## Find your way around
 
-- **Window header:** the edition pill (**Free** or **Premium**, license
-  details on hover; clicking **Premium** opens the license diagnostics), the
-  clipboard indicator, help, the emergency button and the signed-in user.
+- **Window header:** the clipboard indicator, help, the emergency button and
+  the signed-in user.
 - **Sidebar:** select a vault, filter by secret **type** (passwords, API tokens,
   SSH keys, documents) or by category, open the **Trash**, security center and
-  profile; administration entries depend on your permissions.
+  profile.
 - **Secrets panel:** at the top, search, its scope (**This vault** or **All
   vaults**) and the **New secret** button; below, status filters, sorting, the
   cards or list choice, then the secrets of the selected scope. Component
@@ -275,8 +275,7 @@ your master password, choose a language and adjust protections. The sign-in
 username cannot be changed. Language changes apply immediately throughout the
 interface.
 
-![Community profile and session
-protections](images/user-guide/en/profile-community.png)
+![Profile and session protections](images/user-guide/en/profile-community.png)
 
 To change the master password, enter your current password, the new one and its
 confirmation. After success, check the PIN status: it remains valid if the
@@ -372,12 +371,11 @@ unnecessary copies and account for system backups.
 
 ### Export an encrypted backup
 
-Exporting `.hvb` is restricted to the **administrator** role in both Community
-and Professional. It covers **the whole database**, not just the active vault or
+Exporting `.hvb` is restricted to the **administrator** role. It covers
+**the whole database**, not just the active vault or
 displayed entries.
 
-![Community profile Data section: CSV import and encrypted
-backup](images/user-guide/en/profile-community-data.png)
+![Profile Data section: CSV import and encrypted backup](images/user-guide/en/profile-community-data.png)
 
 1. In your profile, open **Encrypted backup (.hvb)**.
 2. Follow phrase verification: if one already exists, the application asks you
@@ -415,54 +413,6 @@ knowing a phrase does not make an older file without that envelope recoverable.
 Restoration is prepared in a separate database before replacement. An incorrect
 phrase, altered file or incompatible format produces an error: do not delete the
 original or repeatedly experiment on irreplaceable data.
-
-## Administer with Professional
-
-The **Professional** edition and **administrator** role are separate
-requirements. A Professional license does not turn a standard user into an
-administrator.
-
-![Professional profile with administration
-access](images/user-guide/en/profile-professional.png)
-
-From administration entries in the profile or navigation:
-
-![Professional profile administration section in a demonstration
-scenario](images/user-guide/en/profile-professional-data.png)
-
-- **Users:** manage accounts and roles, and use the password actions offered.
-- **Teams:** organize members and shared access.
-- **Audit and reports:** use the functions available for your license and
-  permissions.
-
-The **Certify & Export** menu generates a signed PDF audit report covering 24
-hours, 7 days or 30 days. It is saved in your Downloads folder
-(`HeelonVault_Audit_<days>j_<date>.pdf`) and opens with the password
-**`heelonvault`**, shown again when generation completes. This password is not a
-secret: it opens the report in any PDF reader, which allows printing and copying
-text but refuses modification and annotations. The report's integrity rests on
-its Ed25519 signature, whose SHA-256 fingerprint and public key appear at the
-bottom of the document.
-
-Do not confuse permission levels:
-
-<!-- markdownlint-disable MD013 -->
-
-| Level | Scope |
-| --- | --- |
-| Account **User / Administrator** | Global administration; exporting the entire database is restricted to administrators. |
-| Team **Leader / Member** | Leaders manage membership; this does not grant the global administrator role. |
-| Vault sharing **Read / Write / Admin** | View; view and edit; administer sharing and vault operations. Owners retain their permissions. |
-
-<!-- markdownlint-enable MD013 -->
-
-Sharing permissions require a real access path to the vault, directly or through
-a team. A global role does not mean a missing cryptographic key can be
-recreated. If an action is missing or denied, check the activated edition,
-account role and resource permissions.
-
-In Community, an administrator may see a locked presentation of Professional: it
-is not active access to multi-user features.
 
 ## Manage updates and optional networking
 
@@ -515,9 +465,8 @@ A valid TLS certificate guarantees neither the site's reputation nor the page's
 existence. A network failure is not proof that a domain is malicious. The
 security center does not make these connections.
 
-External links, opening a URL and any configured federated-authentication
-functions are other explicit network actions. Local secret-management tasks do
-not require URL or update checks to be enabled.
+External links and opening a URL are other explicit network actions. Local
+secret-management tasks do not require URL or update checks to be enabled.
 
 ## Troubleshoot
 
