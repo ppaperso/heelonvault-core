@@ -290,6 +290,22 @@
             crate::ui::widgets::url_security::attach(&url_entry, &url_row, runtime_handle.clone());
         lifecycle.on_refresh_i18n(move || url_check.refresh_i18n());
 
+        // Login and URL only make sense for a password: hide the rows for the other
+        // types so the form never asks for irrelevant data. The entries keep their
+        // loaded values while hidden, so editing an existing item saves them unchanged.
+        {
+            let username_row = username_row.clone();
+            let url_row = url_row.clone();
+            type_dropdown.connect_selected_notify(move |dropdown| {
+                let is_password = matches!(
+                    SecretType::from_dropdown_index(dropdown.selected()),
+                    Some(SecretType::Password)
+                );
+                username_row.set_visible(is_password);
+                url_row.set_visible(is_password);
+            });
+        }
+
         let notes_label = gtk4::Label::new(Some(heelonvault_core::tr!("add-edit-field-notes-label").as_str()));
         notes_label.add_css_class("field-label");
         notes_label.set_halign(Align::Start);
