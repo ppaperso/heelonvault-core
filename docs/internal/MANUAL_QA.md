@@ -138,10 +138,9 @@ sans altérer de données réelles.
 2. Modifier puis rétablir titre, notes, secret, type, coffre, validité et accès
    santé : l'indicateur apparaît puis disparaît. Contrôler FR et EN.
 3. Modifier puis tenter Retour, Annuler, autre coffre, catégorie, audit, Centre
-   de sécurité, Profil, utilisateurs/équipes (administrateur), autre éditeur et
-   fermeture de fenêtre. Continuer (choix par défaut, fermeture du dialogue
-   comprise) conserve saisie, page, coffre et filtres ; Abandonner effectue
-   uniquement la navigation demandée.
+   de sécurité, Profil, autre éditeur et fermeture de fenêtre. Continuer (choix
+   par défaut, fermeture du dialogue comprise) conserve saisie, page, coffre et
+   filtres ; Abandonner effectue uniquement la navigation demandée.
 4. **Nouveau secret** (haut droit du panneau des secrets), **Créer un secret**
    (coffre vide) et `Ctrl+N` depuis la liste, la recherche, une autre page et
    l'éditeur modifié (confirmation). Sur un coffre partagé sans rôle
@@ -209,30 +208,18 @@ sans altérer de données réelles.
    barre latérale (compteur, retour), restauration, purge définitive, puis
    **Vider la corbeille** avec des secrets supprimés dans deux coffres.
 
-## 7. Licence Professionnelle
+## 7. Fonctionnalités retirées
 
-1. Sans licence : badge « Licence free » sur l'écran de connexion, pastille
-   **Free** non cliquable dans l'en-tête (infobulle « Édition Open Source »),
-   boutons Administration et Équipes masqués, menu « Certifier & Exporter »
-   désactivé.
-2. Avec `license.hvl` valide : pastille « Certifié par Heelonys » sur l'écran de
-   connexion (nom du client en infobulle) ; pastille **Premium** dans l'en-tête
-   (infobulle : état, titulaire, référence masquée `HV-…-XXXX`, date de
-   validité ; un clic ouvre le diagnostic de licence) ; gestion des
-   utilisateurs et des équipes, rapports d'audit signés 24 h / 7 j / 30 j.
-3. Partage d'un coffre à une équipe : sélecteur de coffre explicite avant
-   confirmation ; un membre ouvre le coffre selon son rôle (READ / WRITE /
-   ADMIN) ; icône de partage sur les coffres partagés.
+1. Vérifier l'absence des badges de licence, des pages Utilisateurs et Équipes,
+   du menu de certification et de la connexion Pro Santé Connect.
 
 ## 8. Divers
 
 1. Bouton « ? » de la barre d'en-tête :
    ouvre <https://doc.heelonvault.heelonys.fr>.
 2. Changer de langue (écran de connexion, puis `Profil & Sécurité`) :
-   l'interface se retraduit sans redémarrage, y compris les pastilles et
-   infobulles de licence, le
-   menu « Certifier & Exporter » et les boutons Pro Santé Connect. Aucun texte
-   ne doit rester dans l'autre langue.
+   l'interface se retraduit sans redémarrage. Aucun texte ne doit rester dans
+   l'autre langue.
 
 ## 9. Centre de sécurité et URL
 
@@ -266,8 +253,7 @@ sans altérer de données réelles.
 10. Depuis la liste ou le profil, créer/modifier/supprimer un secret,
     restaurer/purger la corbeille, importer un CSV et créer/supprimer un coffre
     : le badge s'actualise sans ouvrir le Centre. Un import ne déclenche pas une
-    analyse par ligne. Vérifier aussi ajout/retrait d'un membre d'équipe,
-    suppression d'équipe et partage de coffre dans l'application.
+    analyse par ligne.
 11. Pendant l'analyse, revenir à la liste : elle continue et son résultat
     actualise le badge. Plusieurs demandes rapprochées sont regroupées ; un
     résultat dépassé ne réapparaît pas. Annuler puis actualiser fonctionne. Une
@@ -280,7 +266,7 @@ sans altérer de données réelles.
 
 1. Écran de connexion : bandeau de marque, champs et bouton cadenas pleine
    largeur visibles sans défilement à la taille par défaut (440 × 650) ; pied
-   avec licence et version ; menu de langue fonctionnel.
+   avec version ; menu de langue fonctionnel.
 2. Fenêtre principale : en-tête blanc et plat, barre latérale sans cadres
    imbriqués, compteurs nuls masqués, cartes de taille identique (login et
    domaine alignés même vides), sans liseré coloré.
@@ -288,8 +274,7 @@ sans altérer de données réelles.
    quelle page ; coffre vide : bouton **Créer un secret** ; coffre partagé sans
    droit d'administration : bouton grisé.
 4. Un seul bouton **Retour** identique sur chaque page (éditeur, profil, centre
-   de sécurité, sauvegardes, corbeille, utilisateurs, équipes) et à l'étape
-   TOTP.
+   de sécurité, sauvegardes, corbeille) et à l'étape TOTP.
 5. Notifications lisibles (texte sombre sur fond clair) et bouton d'action
    distinct, par exemple **Voir la corbeille**.
 
@@ -370,7 +355,7 @@ Windows/macOS : la recette des trois paquets reste obligatoire avant
 publication. Aucun nouveau widget, moteur de rendu, police ou dépendance système
 n'est requis par cette finition.
 
-## 11. Profil & Sécurité et licence
+## 11. Profil & Sécurité
 
 - Option « Afficher le mot de passe actuel dans l'éditeur » désactivée : ouvrir
   un mot de passe en modification, vérifier le champ vide et l'encart
@@ -379,23 +364,15 @@ n'est requis par cette finition.
   encart de nouveau présent. En création, avec ou sans coffre présélectionné,
   cet encart est absent quel que soit le réglage.
 
-1. **Community, compte admin** : la section Administration n'affiche qu'une
-   ligne « Fonctions Professional » sans navigation ; aucun chemin (profil,
-   barre latérale, raccourci) ne mène aux pages Utilisateurs/Équipes.
-2. **Professional, compte admin** : lignes Utilisateurs et Équipes
-   fonctionnelles ; création d'un compte et d'une équipe possibles.
-3. **Licence retirée ou expirée** (fichier de licence supprimé, redémarrage) :
-   les opérations d'octroi échouent avec le dialogue « disponible avec
-   Professional » ; révoquer un accès et retirer un membre restent possibles.
-4. **Compte non admin** : ni export `.hvb`, ni section Administration.
-5. Changer le mot de passe maître pour une valeur se terminant par une espace,
+1. **Compte non admin** : pas d'export `.hvb`, ni de section Administration.
+2. Changer le mot de passe maître pour une valeur se terminant par une espace,
    verrouiller, se reconnecter avec cette valeur exacte : la connexion réussit.
    Moins de 16 caractères : refus avant tout envoi.
-6. Choisir « Jamais » pour le verrouillage : confirmation avant application ; «
+3. Choisir « Jamais » pour le verrouillage : confirmation avant application ; «
    Annuler » conserve le délai précédent.
-7. Changer la langue : toute l'interface change immédiatement, sans toucher aux
+4. Changer la langue : toute l'interface change immédiatement, sans toucher aux
    modifications non enregistrées du bloc Compte.
-8. Modifier l'adresse e-mail : le champ « mot de passe actuel » apparaît ; sans
+5. Modifier l'adresse e-mail : le champ « mot de passe actuel » apparaît ; sans
    modification, « Enregistrer » reste inactif.
-9. En-tête « Protection du compte » : activer/désactiver 2FA, PIN et
+6. En-tête « Protection du compte » : activer/désactiver 2FA, PIN et
    verrouillage met à jour le compteur sans recharger la page.

@@ -14,8 +14,7 @@ Closes #
 
 ## Validation
 
-<!-- Commands you ran and their result. Without heelonvault-premium:
-     scripts/check-core-standalone.sh --semver -->
+<!-- Commands you ran and their result. -->
 
 ```text
 

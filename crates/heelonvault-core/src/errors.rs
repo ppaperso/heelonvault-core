@@ -9,10 +9,6 @@ use thiserror::Error;
 pub enum AccessDeniedReason {
     /// The action requires admin role.
     AdminRequired,
-    /// The action requires the team-leader role within the team.
-    TeamLeaderRequired,
-    /// The action requires being a member of the team.
-    TeamMembershipRequired,
     /// The user does not have access to the vault.
     VaultAccessDenied,
     /// The user has read-only access; a write operation was attempted.
@@ -37,8 +33,6 @@ impl fmt::Display for AccessDeniedReason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::AdminRequired => write!(f, "admin role required"),
-            Self::TeamLeaderRequired => write!(f, "team leader role required"),
-            Self::TeamMembershipRequired => write!(f, "team membership required"),
             Self::VaultAccessDenied => write!(f, "vault access denied for this user"),
             Self::VaultWriteDenied => write!(f, "vault write denied for this user"),
             Self::VaultAdminRequired => write!(f, "vault administration requires admin permission"),
@@ -128,10 +122,6 @@ pub enum AppError {
     /// Accounts of an account-key vault cannot share vaults yet, so it holds a single account.
     #[error("this vault uses an account key and holds a single account")]
     SingleAccountVault,
-    #[error("feature not available in this edition: {0}")]
-    FeatureNotAvailable(&'static str),
-    #[error("the license has expired")]
-    LicenseExpired,
     #[error("shutdown in progress")]
     ShutdownInProgress,
     #[error("internal error")]

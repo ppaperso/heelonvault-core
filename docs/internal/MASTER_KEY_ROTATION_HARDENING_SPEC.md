@@ -286,9 +286,11 @@ Never log secrets, master keys, plaintext secret values, or recovery phrase.
 - only key_share envelope updates,
 - shared vault remains readable.
 
-1. Team share access path (if enabled in test fixtures):
+1. Legacy team share written by a 3.x Premium build (`granted_via_team` set):
 
-- same assertions as direct share, with team access metadata.
+- grants no access: it is not listed, opened or re-wrapped,
+- its row is left untouched in `vault_key_shares`,
+- covered for listing and opening by `tests/team_share_upgrade.rs`.
 
 ### 9.3 Multi-vault / Multi-secret Scenarios
 

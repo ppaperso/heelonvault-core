@@ -44,7 +44,6 @@ where
     auth_policy_service: Arc<TPolicy>,
     user_service: Arc<TUser>,
     totp_service: Arc<TTotp>,
-    startup_psc_artifact: Option<String>,
     bootstrap_ctx: Option<BootstrapServicesContext>,
     authenticated: Rc<Cell<bool>>,
     lock_active: Rc<Cell<bool>>,
@@ -57,7 +56,7 @@ where
 
 impl super::LoginDialog {
     /// Crée et initialise une nouvelle instance de la boîte de dialogue de connexion.
-    pub fn new<TAuth, TPolicy, TUser, TTotp, TFederated>(
+    pub fn new<TAuth, TPolicy, TUser, TTotp>(
         application: &adw::Application,
         parent: &adw::ApplicationWindow,
         runtime_handle: Handle,
@@ -65,10 +64,7 @@ impl super::LoginDialog {
         auth_policy_service: Arc<TPolicy>,
         user_service: Arc<TUser>,
         totp_service: Arc<TTotp>,
-        _federated_auth_service: Arc<TFederated>,
-        startup_psc_artifact: Option<String>,
         bootstrap_ctx: Option<BootstrapServicesContext>,
-        license: crate::ui::license_badge::LicenseDisplay,
         on_restore_requested: impl Fn(
             PathBuf,
             String,
@@ -89,7 +85,6 @@ impl super::LoginDialog {
         TPolicy: AuthPolicyService + Send + Sync + 'static,
         TUser: UserService + Send + Sync + 'static,
         TTotp: TotpService + Send + Sync + 'static,
-        TFederated: Send + Sync + 'static,
     {
         // 1. Création de la fenêtre
         let in_bootstrap_mode = bootstrap_ctx.is_some();
@@ -110,7 +105,7 @@ impl super::LoginDialog {
         window.set_size_request(login_min_width, login_min_height);
 
         // 2. Construction de l'interface graphique
-        let widgets = build_login_view(&license, in_bootstrap_mode);
+        let widgets = build_login_view(in_bootstrap_mode);
 
         // 2b. Configuration du changement de langue (FR/EN)
         setup_language_toggle(&widgets, in_bootstrap_mode);
@@ -207,7 +202,6 @@ impl super::LoginDialog {
                 auth_policy_service: Arc::clone(&auth_policy_service),
                 user_service: Arc::clone(&user_service),
                 totp_service: Arc::clone(&totp_service),
-                startup_psc_artifact: startup_psc_artifact.clone(),
                 bootstrap_ctx: bootstrap_ctx.clone(),
                 authenticated: Rc::clone(&authenticated),
                 lock_active: Rc::clone(&lock_active),

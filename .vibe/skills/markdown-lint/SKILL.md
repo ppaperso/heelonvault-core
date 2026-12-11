@@ -1,7 +1,7 @@
 ---
 name: markdown-lint
 description: >-
-  Conventions Markdown de HeelonVault (cœur et Premium) et vérification avec
+  Conventions Markdown de HeelonVault et vérification avec
   markdownlint. Utiliser pour toute création ou modification de fichier
   Markdown : docs, changelogs, README, guides, skills, modèles GitHub.
 user-invocable: true
@@ -9,9 +9,8 @@ user-invocable: true
 
 # Markdown — HeelonVault
 
-Objectif : **zéro erreur et zéro avertissement** markdownlint dans les deux
-dépôts du workspace (`heelonvault-core` et `../heelonvault-premium`), sans
-changer le sens ni le rendu des documents.
+Objectif : **zéro erreur et zéro avertissement** markdownlint dans le dépôt
+`heelonvault-core`, sans changer le sens ni le rendu des documents.
 
 Ce skill existe en trois copies **identiques**, une par agent :
 `.claude/skills/` (Claude Code), `.vibe/skills/` (Mistral Vibe) et
@@ -27,7 +26,7 @@ done
 ## Configuration
 
 L'extension VS Code `davidanson.vscode-markdownlint` vérifie les fichiers
-ouverts. Chaque dépôt fournit un `.markdownlint.json` minimal, lu à la fois par
+ouverts. Le dépôt fournit un `.markdownlint.json` minimal, lu à la fois par
 l'extension et par `markdownlint-cli2` :
 
 ```json
@@ -40,15 +39,14 @@ Cette seule dérogation suit Keep a Changelog : chaque version répète
 `### Correctifs`, `### Sécurité`… Ne pas rendre ces titres uniques avec des
 suffixes artificiels (`Validation-`, `Version1`). Les autres règles gardent leurs
 valeurs par défaut : ne pas ajouter de dérogation globale (par exemple
-`MD013: false` ou `tables: false`) pour masquer des problèmes. Garder les deux
-fichiers identiques.
+`MD013: false` ou `tables: false`) pour masquer des problèmes.
 
 Les réglages utilisateur de l'extension peuvent différer : en cas d'écart, la
 configuration du dépôt et la commande ci-dessous font foi.
 
 ## Vérification
 
-Lancer depuis la racine de **chaque** dépôt. `git ls-files` inclut les dossiers
+Lancer depuis la racine du dépôt. `git ls-files` inclut les dossiers
 cachés suivis (`.github/`, `.claude/`, `.vibe/`) et les nouveaux fichiers non
 suivis, et exclut ce que Git ignore (`target/`, dépendances) :
 

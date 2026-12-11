@@ -1,6 +1,6 @@
 ---
 name: heelonvault-dev
-description: "Use when coding, debugging, reviewing, testing or releasing HeelonVault: Rust, GTK4/libadwaita, SQLx/SQLite, core and sibling Premium integration."
+description: "Use when coding, debugging, reviewing, testing or releasing HeelonVault: Rust, GTK4/libadwaita, SQLx/SQLite, the core library and the GTK app."
 user-invocable: true
 ---
 

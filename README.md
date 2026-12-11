@@ -1,4 +1,4 @@
-# HeelonVault 3.0.0
+# HeelonVault 4.0.0
 
 Langue : FR | [EN](README.en.md)
 
@@ -69,7 +69,6 @@ Vérification, installation pas à pas et premier lancement :
 | **Journalisation** | Journaux JSON à rotation quotidienne, sans aucune valeur secrète |
 | **Centre de sécurité** | Diagnostics locaux multi-coffres : mots de passe faibles/réutilisés, expiration, liens à examiner, couverture explicite et correction guidée |
 | **Contrôle des URL** | Contrôles locaux immédiats ; connexion DNS/TLS optionnelle sur consentement pour chaque contrôle. Sans chargement de page ni contrôle de réputation |
-| **Licence Pro** | Administration des utilisateurs, équipes et coffres partagés, rapports d'audit signés (Ed25519) ; sans licence, édition Community complète |
 
 <!-- markdownlint-enable MD013 -->
 
@@ -86,17 +85,11 @@ conformité RGPD et la protection des données utilisateurs.
   système) et leurs licences exactes sont documentées dans
   [THIRD_PARTY_LICENSES.md](docs/THIRD_PARTY_LICENSES.md).
 - **SBOM CycloneDX signé** : à chaque version, le SBOM du binaire livré (core +
-  app + premium) est publié sur la [release
+  app) est publié sur la [release
   GitHub](https://github.com/ppaperso/heelonvault-core/releases/latest)
   (`heelonvault-sbom-<version>.cyclonedx.json` + `.sha256`), avec une
   attestation de provenance Sigstore vérifiable via
   `gh attestation verify heelonvault-sbom-<version>.cyclonedx.json --repo ppaperso/heelonvault-core`.
-- **Composant propriétaire auditable** : `heelonvault-premium` (licence,
-  administration, équipes, rapport d'audit) est propriétaire et son code n'est
-  pas public. Les équipes sécurité d'un client (DSI, RSSI, auditeur mandaté)
-  peuvent y accéder en lecture pour audit, sous accord de confidentialité (NDA)
-  : voir
-  [SECURITY.fr.md](SECURITY.fr.md#14-securite-de-la-chaine-dapprovisionnement-et-sbom).
 - **Aucune dépendance copyleft** compilée statiquement dans le binaire — les
   seules bibliothèques LGPL (GTK4, libadwaita) sont liées dynamiquement.
 
@@ -147,10 +140,6 @@ cargo test --workspace
 Prérequis, contrôles qualité et build : [guide de
 développement](docs/internal/DEVELOPMENT.fr.md). Règles de contribution :
 [CONTRIBUTING.fr.md](CONTRIBUTING.fr.md).
-
-> **Premium** : `heelonvault-premium` est un composant propriétaire maintenu
-> dans un dépôt privé séparé, cloné à côté de ce dépôt pour construire le
-> binaire.
 
 ---
 

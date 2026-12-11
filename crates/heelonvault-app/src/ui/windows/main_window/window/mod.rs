@@ -6,7 +6,7 @@
 //! - `editor.rs`: the inline secret editor page
 //! - `refresh.rs`: secret list reload
 //! - `vault_list.rs`: vault sidebar population, selection, creation, deletion
-//! - `navigation.rs`: profile / users / teams stack pages
+//! - `navigation.rs`: profile stack page
 //! - `pin_badge.rs`: header PIN badge state and countdown
 //! - `i18n_refresh.rs`: live re-translation of the whole window
 //! - `core.rs`: orchestration — wires all of the above together

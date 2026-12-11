@@ -1,4 +1,4 @@
-//! Optional release discovery. Never receives session, vault or license data.
+//! Optional release discovery. Never receives session or vault data.
 mod check;
 
 use std::cell::{Cell, RefCell};

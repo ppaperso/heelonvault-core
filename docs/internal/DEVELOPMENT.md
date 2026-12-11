@@ -15,14 +15,7 @@ see [CONTRIBUTING.md](../../CONTRIBUTING.md); for the internals,
     `sudo apt install build-essential pkg-config libgtk-4-dev libadwaita-1-dev`
   - Fedora:
     `sudo dnf install gcc pkgconf-pkg-config gtk4-devel libadwaita-devel`
-- **`heelonvault-premium`** checked out as a sibling directory
-  (`../heelonvault-premium`). `heelonvault-app` declares it as an optional path
-  dependency, and Cargo loads the manifest of every path dependency, even
-  optional ones: **without this checkout, the workspace does not load**,
-  `--no-default-features` included. The `[patch]` entries of the root
-  `Cargo.toml` point at the same sibling directory. Without it, only
-  `heelonvault-core` can be checked, with `scripts/check-core-standalone.sh`
-  (see [CONTRIBUTING.md](../../CONTRIBUTING.md)).
+- The complete workspace is contained in this repository.
 
 ```bash
 rustup toolchain install 1.100.0 --profile minimal \
@@ -111,9 +104,6 @@ cargo audit
 cargo deny check advisories
 ```
 
-`cargo fmt --all` would also reformat the sibling premium repository: format per
-package.
-
 When dependencies change, regenerate the SBOM and commit it (the `check-sbom` CI
 job fails otherwise):
 
@@ -136,10 +126,6 @@ tag: see [RELEASING.en.md](RELEASING.en.md). Windows-specific details:
 
 Linux comes first, followed by Windows 11. The macOS DMG workflow is retained
 but disabled, including manual runs, while the platform is paused.
-
-Premium license during development: on Linux, a binary run from `target/debug`
-or `target/release` reads `~/.config/heelonvault/license.hvl` instead of
-`/etc/heelonvault/license.hvl`.
 
 ## Troubleshooting
 

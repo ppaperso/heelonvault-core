@@ -137,29 +137,7 @@ Everything stays on your computer, in an encrypted SQLite database:
 To back up your secrets, prefer the encrypted `.hvb` export in **Profile &
 Security** over a raw copy of the database file.
 
-## 7. Professional license (optional)
-
-Without a license, HeelonVault runs as the **Community** edition, with no time
-limit and no cap on the number of secrets. A **Professional** license also
-enables user administration, teams and shared vaults, and signed audit reports:
-see [HeelonVault Premium](https://doc.heelonvault.heelonys.fr/en/premium/).
-
-To activate it, copy the `license.hvl` file you received to this location, then
-restart the application:
-
-| System | Location |
-| ------ | -------- |
-| Windows | `C:\ProgramData\HeelonVault\license.hvl` |
-| macOS | `~/Library/Application Support/heelonvault/license.hvl` |
-| Linux | `/etc/heelonvault/license.hvl` (administrator rights required) |
-
-On the sign-in screen, the "Free license" badge is replaced by a "Certified by
-Heelonys" pill (your organization's name appears in its tooltip). In the main
-window header, the **Free** pill becomes **Premium**: hover it for the holder
-and validity date, click it to open the license diagnostics. An invalid or
-expired file is ignored: the application stays on the Community edition.
-
-## 8. Uninstall
+## 7. Uninstall
 
 - **Windows**: Settings > Apps > HeelonVault > Uninstall.
 - **macOS**: drag HeelonVault from Applications to the Trash.

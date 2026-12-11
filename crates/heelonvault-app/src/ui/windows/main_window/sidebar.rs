@@ -97,18 +97,6 @@ pub(super) fn build_sidebar_panel() -> SidebarWidgets {
     audit_list.select_row(Some(&audit_all_row));
     sidebar_box.append(&audit_list);
 
-    let certification_menu_button = gtk4::MenuButton::new();
-    certification_menu_button.add_css_class("flat");
-    certification_menu_button.add_css_class("sidebar-profile-entry");
-    certification_menu_button.set_halign(Align::Fill);
-    certification_menu_button.set_hexpand(true);
-    certification_menu_button.set_icon_name("hv-shield-ok-symbolic");
-    certification_menu_button.set_label(heelonvault_core::tr!("certification-menu-label").as_str());
-    certification_menu_button.set_tooltip_text(Some(
-        heelonvault_core::tr!("certification-menu-label").as_str(),
-    ));
-    sidebar_box.append(&certification_menu_button);
-
     let sidebar_title = gtk4::Label::new(Some(
         heelonvault_core::tr!("main-categories-title").as_str(),
     ));
@@ -252,56 +240,6 @@ pub(super) fn build_sidebar_panel() -> SidebarWidgets {
     backups_button.set_visible(false);
     sidebar_box.append(&backups_button);
 
-    let teams_button = gtk4::Button::new();
-    teams_button.add_css_class("flat");
-    teams_button.add_css_class("sidebar-profile-entry");
-    teams_button.set_halign(Align::Fill);
-    let teams_inner = gtk4::Box::builder()
-        .orientation(Orientation::Horizontal)
-        .spacing(10)
-        .margin_top(8)
-        .margin_bottom(8)
-        .margin_start(10)
-        .margin_end(10)
-        .build();
-    let teams_icon = gtk4::Image::from_icon_name("hv-team-symbolic");
-    teams_icon.set_pixel_size(18);
-    teams_icon.add_css_class("main-sidebar-icon");
-    let teams_label = gtk4::Label::new(Some(heelonvault_core::tr!("main-teams-nav").as_str()));
-    teams_label.add_css_class("main-sidebar-label");
-    teams_label.set_halign(Align::Start);
-    teams_label.set_hexpand(true);
-    teams_inner.append(&teams_icon);
-    teams_inner.append(&teams_label);
-    teams_button.set_child(Some(&teams_inner));
-    sidebar_box.append(&teams_button);
-
-    let administration_button = gtk4::Button::new();
-    administration_button.add_css_class("flat");
-    administration_button.add_css_class("sidebar-profile-entry");
-    administration_button.set_halign(Align::Fill);
-    let administration_inner = gtk4::Box::builder()
-        .orientation(Orientation::Horizontal)
-        .spacing(10)
-        .margin_top(8)
-        .margin_bottom(8)
-        .margin_start(10)
-        .margin_end(10)
-        .build();
-    let administration_icon = gtk4::Image::from_icon_name("hv-user-symbolic");
-    administration_icon.set_pixel_size(18);
-    administration_icon.add_css_class("main-sidebar-icon");
-    let administration_label =
-        gtk4::Label::new(Some(heelonvault_core::tr!("main-user-nav").as_str()));
-    administration_label.add_css_class("main-sidebar-label");
-    administration_label.set_halign(Align::Start);
-    administration_label.set_hexpand(true);
-    administration_inner.append(&administration_icon);
-    administration_inner.append(&administration_label);
-    administration_button.set_child(Some(&administration_inner));
-    sidebar_box.append(&administration_button);
-    administration_button.set_visible(false);
-
     sidebar_frame.set_child(Some(&sidebar_box));
     SidebarWidgets {
         frame: sidebar_frame,
@@ -328,7 +266,6 @@ pub(super) fn build_sidebar_panel() -> SidebarWidgets {
         audit_all_badge,
         audit_weak_badge,
         audit_duplicate_badge,
-        certification_menu_button,
         profile_security_label,
         profile_security_button,
         backups_label,
@@ -337,10 +274,6 @@ pub(super) fn build_sidebar_panel() -> SidebarWidgets {
         trash_label,
         trash_button,
         trash_count,
-        teams_label,
-        teams_button,
-        administration_label,
-        administration_button,
     }
 }
 
@@ -410,18 +343,6 @@ pub(super) fn refresh_i18n(sidebar: &SidebarWidgets) {
         .set_text(heelonvault_core::tr!("main-shared-with-me-title").as_str());
     sidebar.create_vault_button.set_tooltip_text(Some(
         heelonvault_core::tr!("main-create-vault-button").as_str(),
-    ));
-    sidebar
-        .teams_label
-        .set_text(heelonvault_core::tr!("main-teams-nav").as_str());
-    sidebar
-        .administration_label
-        .set_text(heelonvault_core::tr!("main-user-nav").as_str());
-    sidebar
-        .certification_menu_button
-        .set_label(heelonvault_core::tr!("certification-menu-label").as_str());
-    sidebar.certification_menu_button.set_tooltip_text(Some(
-        heelonvault_core::tr!("certification-menu-label").as_str(),
     ));
 }
 

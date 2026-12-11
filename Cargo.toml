@@ -7,21 +7,6 @@ members = [
 ]
 resolver = "2"
 
-[patch.crates-io]
-# Force heelonvault-core (référencé depuis premium via crates.io) à pointer
-# sur la copie locale du workspace, pour éviter la duplication de traits.
-heelonvault-core = { path = "crates/heelonvault-core" }
-
-# Patch pour heelonvault-premium (dépôt local adjacent)
-# Permet de builder le workspace sans avoir à cloner le repo premium séparément
-# si on utilise --no-default-features (mode community)
-[patch.'ssh://git@github.com/ppaperso/heelonvault-premium.git']
-heelonvault-premium = { path = "../heelonvault-premium" }
-
-[patch."git+ssh://git@github.com/ppaperso/heelonvault-premium.git?branch=main"]
-heelonvault-premium = { path = "../heelonvault-premium" }
-
-
 # Optimize only the crypto and password-strength crates in dev/test builds.
 # Unoptimized Argon2id key derivation dominated `cargo test` (about 83 s of test
 # execution locally, 15 s with this override); cold compile time is unchanged.

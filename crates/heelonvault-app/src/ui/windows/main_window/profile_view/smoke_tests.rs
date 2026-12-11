@@ -1,4 +1,4 @@
-//! Native GTK check of the real profile page: Community/Professional separation for each kind
+//! Native GTK check of the real profile page for each kind
 //! of account, plus optional snapshots (`HEELONVAULT_UI_SNAPSHOT_DIR`).
 
 use std::cell::{Cell, RefCell};
@@ -11,7 +11,6 @@ use gtk4::prelude::*;
 use heelonvault_core::i18n::tr;
 use heelonvault_core::models::UserRole;
 use heelonvault_core::repositories::secret_repository::SqlxSecretRepository;
-use heelonvault_core::repositories::team_repository::SqlxTeamRepository;
 use heelonvault_core::repositories::user_repository::{SqlxUserRepository, UserRepository};
 use heelonvault_core::repositories::vault_repository::SqlxVaultRepository;
 use heelonvault_core::services::audit_log_service::NoOpAuditLogService;
@@ -31,7 +30,7 @@ use libadwaita::prelude::*;
 use uuid::Uuid;
 
 use super::build_profile_view;
-use crate::ui::entitlements::{Edition, Entitlements};
+use crate::ui::entitlements::Entitlements;
 use crate::ui::windows::main_window::window::{events, pin_badge, views};
 
 fn widgets(root: &gtk4::Widget) -> Vec<gtk4::Widget> {
@@ -226,25 +225,14 @@ pub(in crate::ui::windows::main_window) fn native_profile_scenario()
         SqlxVaultRepository::new(pool.clone()),
         SqlxVaultRepository::new(pool.clone()),
         SqlxUserRepository::new(pool.clone()),
-        SqlxTeamRepository::new(pool.clone()),
         Arc::clone(&audit),
         CryptoServiceImpl::default(),
     ));
 
     let context = glib::MainContext::default();
     let cases = [
-        (
-            "community-admin",
-            Entitlements::new(Edition::Community, true),
-        ),
-        (
-            "professional-admin",
-            Entitlements::new(Edition::Professional, true),
-        ),
-        (
-            "community-user",
-            Entitlements::new(Edition::Community, false),
-        ),
+        ("admin", Entitlements::new(true)),
+        ("user", Entitlements::new(false)),
     ];
     for (name, entitlements) in cases {
         let window = adw::ApplicationWindow::builder()
@@ -255,8 +243,6 @@ pub(in crate::ui::windows::main_window) fn native_profile_scenario()
                 1500
             })
             .build();
-        let opened = Rc::new(Cell::new(0));
-        let opened_users = Rc::clone(&opened);
         let pin_cache = Rc::new(RefCell::new(None));
         let session_key = Rc::new(RefCell::new(vec![1; 32]));
         let on_pin_state: Rc<RefCell<Option<Rc<dyn Fn(bool)>>>> = Rc::new(RefCell::new(None));
@@ -277,8 +263,6 @@ pub(in crate::ui::windows::main_window) fn native_profile_scenario()
             std::path::PathBuf::from("unused.db"),
             user_id,
             entitlements,
-            Rc::new(move || opened_users.set(opened_users.get() + 1)),
-            Rc::new(|| {}),
             gtk4::MenuButton::new(),
             Rc::new(Cell::new(0)),
             Rc::new(Cell::new(300)),
@@ -329,26 +313,8 @@ pub(in crate::ui::windows::main_window) fn native_profile_scenario()
             found.contains(&"Camille Martin".to_string()),
             "{name}: profile loaded"
         );
-        match name {
-            "professional-admin" => {
-                assert!(has("profile-admin-users-subtitle"), "{name}");
-                assert!(!has("profile-admin-offer-title"), "{name}");
-            }
-            "community-admin" => {
-                // Community: an informative row only, with no entry to the Pro pages.
-                assert!(has("profile-admin-offer-title"), "{name}");
-                assert!(!has("profile-admin-users-subtitle"), "{name}");
-                assert!(!has("profile-admin-teams-subtitle"), "{name}");
-            }
-            _ => {
-                assert!(!has("profile-admin-offer-title"), "{name}");
-                assert!(!has("profile-admin-users-subtitle"), "{name}");
-            }
-        }
-        assert_eq!(opened.get(), 0);
         let capture_name = match name {
-            "community-admin" => "profile-community",
-            "professional-admin" => "profile-professional",
+            "admin" => "profile-admin",
             _ => "profile-user",
         };
         crate::ui::doc_screenshots::capture(&window, capture_name)?;

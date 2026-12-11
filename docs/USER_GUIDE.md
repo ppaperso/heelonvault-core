@@ -3,8 +3,8 @@
 Langue : FR | [EN](USER_GUIDE.en.md)
 
 HeelonVault conserve vos secrets dans une base locale. Ce guide suit les tâches
-du quotidien ; les actions visibles dépendent de votre rôle, des droits sur le
-coffre et de l'édition activée.
+du quotidien ; les actions visibles dépendent de votre rôle et des droits sur
+le coffre.
 
 **Linux est la plateforme prioritaire, suivie de Windows 11.** Le développement
 et la diffusion macOS sont temporairement en pause en raison de problèmes de
@@ -12,9 +12,11 @@ contrôles de fenêtres et de presse-papiers. Aucun nouveau DMG n'est publié ; 
 anciens ne sont pas recommandés en production. Voir le [statut des
 plateformes](QUICKSTART.fr.md).
 
-Les captures montrent les **vrais composants de production sous Linux**, montés
+Les captures montrent des composants de production d'une interface antérieure
+sous Linux, montés
 dans des scénarios de test avec une base de démonstration et des données
-fictives, pas dans une session utilisateur réelle. Les vues de coffre et
+fictives, pas dans une session utilisateur réelle. Les indicateurs d'édition et
+de licence visibles sur ces images ne sont plus présents. Les vues de coffre et
 d'édition illustrent leurs composants, sans reproduire nécessairement toute la
 fenêtre ni tous les éléments de son en-tête. L'apparence, les sélecteurs de
 fichiers et certaines intégrations peuvent différer sous Windows et macOS : ces
@@ -44,14 +46,11 @@ de votre application d'authentification.
 
 ## Se repérer dans l'interface
 
-- **En-tête de la fenêtre :** la pastille d'édition (**Free** ou **Premium**,
-  détails de la licence au survol ; un clic sur **Premium** ouvre le diagnostic
-  de licence), l'indicateur du presse-papiers, l'aide, le bouton d'urgence et
-  l'utilisateur connecté.
+- **En-tête de la fenêtre :** l'indicateur du presse-papiers, l'aide, le bouton
+  d'urgence et l'utilisateur connecté.
 - **Barre latérale :** sélectionner un coffre, filtrer par **type** de secret
   (mots de passe, tokens API, clés SSH, documents) ou par catégorie, ouvrir la
-  **Corbeille**, le centre de sécurité et le profil ; les entrées
-  d'administration dépendent de vos droits.
+  **Corbeille**, le centre de sécurité et le profil.
 - **Panneau des secrets :** en tête, la recherche, sa portée (**Ce coffre** ou
   **Tous les coffres**) et le bouton **Nouveau secret** ; dessous, les filtres
   d'état, le tri, le choix cartes ou liste, puis les secrets du périmètre
@@ -299,8 +298,7 @@ le mot de passe maître, choisir la langue et régler les protections.
 L'identifiant de connexion n'est pas modifiable. La langue s'applique
 immédiatement à l'interface.
 
-![Profil Community et protections de
-session](images/user-guide/fr/profile-community.png)
+![Profil et protections de session](images/user-guide/fr/profile-community.png)
 
 Pour changer le mot de passe maître, saisissez le mot de passe actuel, le
 nouveau et sa confirmation. Après réussite, vérifiez le statut du PIN : il reste
@@ -403,11 +401,11 @@ supprimez les copies inutiles et tenez compte des sauvegardes du système.
 
 ### Exporter une sauvegarde chiffrée
 
-L'export `.hvb` est réservé au rôle **administrateur**, en Community comme en
-Professional. Il couvre **toute la base**, pas seulement le coffre actif ni les
+L'export `.hvb` est réservé au rôle **administrateur**. Il couvre **toute la
+base**, pas seulement le coffre actif ni les
 seules entrées affichées.
 
-![Section Données du profil Community : import CSV et sauvegarde
+![Section Données du profil : import CSV et sauvegarde
 chiffrée](images/user-guide/fr/profile-community-data.png)
 
 1. Dans le profil, ouvrez **Sauvegarde chiffrée (.hvb)**.
@@ -451,55 +449,6 @@ La restauration est préparée dans une base distincte avant remplacement. Une
 phrase incorrecte, un fichier altéré ou un format incompatible provoque une
 erreur : ne supprimez pas l'original et ne multipliez pas les essais sur des
 données irremplaçables.
-
-## Administrer avec Professional
-
-L'édition **Professional** et le rôle **administrateur** sont deux conditions
-distinctes. Une licence Professional ne transforme pas un utilisateur standard
-en administrateur.
-
-![Profil Professional avec accès à
-l'administration](images/user-guide/fr/profile-professional.png)
-
-Depuis les entrées d'administration du profil ou de la navigation :
-
-![Section d'administration du profil Professional dans un scénario de
-démonstration](images/user-guide/fr/profile-professional-data.png)
-
-- **Utilisateurs :** gérer les comptes et leurs rôles, et utiliser les actions
-  de mot de passe proposées.
-- **Équipes :** organiser les membres et les accès partagés.
-- **Audit et rapports :** consulter les fonctions disponibles pour votre licence
-  et vos droits.
-
-Le menu **Certifier & Exporter** génère un rapport d'audit PDF signé sur 24
-heures, 7 jours ou 30 jours. Il est enregistré dans votre dossier
-Téléchargements (`HeelonVault_Audit_<jours>j_<date>.pdf`) et s'ouvre avec le mot
-de passe **`heelonvault`**, rappelé à la fin de la génération. Ce mot de passe
-n'est pas un secret : il ouvre le rapport dans n'importe quel lecteur PDF, qui
-en autorise l'impression et la copie du texte mais en refuse la modification et
-les annotations. L'intégrité du rapport repose sur sa signature Ed25519, dont
-l'empreinte SHA-256 et la clé publique figurent en bas du document.
-
-Ne confondez pas les niveaux d'autorisation :
-
-<!-- markdownlint-disable MD013 -->
-
-| Niveau | Portée |
-| --- | --- |
-| **Utilisateur / Administrateur** du compte | Administration globale ; l'export complet de la base est réservé à l'administrateur. |
-| **Responsable / Membre** d'équipe | Gestion des membres pour le responsable ; cela ne donne pas le rôle administrateur global. |
-| **Lecture / Écriture / Administration** du partage de coffre | Consulter ; consulter et modifier ; administrer notamment les partages et opérations du coffre. Le propriétaire conserve ses droits. |
-
-<!-- markdownlint-enable MD013 -->
-
-Les droits de partage supposent un accès réel au coffre, direct ou par équipe.
-Un rôle global ne signifie pas qu'une clé cryptographique manquante peut être
-recréée. Si une action est absente ou refusée, vérifiez à la fois l'édition
-activée, le rôle du compte et les droits sur la ressource.
-
-En Community, l'administrateur peut voir une présentation verrouillée de
-Professional : ce n'est pas un accès actif aux fonctions multi-utilisateurs.
 
 ## Gérer les mises à jour et le réseau facultatif
 
@@ -557,8 +506,7 @@ Un certificat TLS valide ne garantit ni la réputation du site, ni l'existence d
 la page. Une erreur réseau ne prouve pas que le domaine est malveillant. Le
 centre de sécurité n'effectue pas ces connexions.
 
-Les liens externes, l'ouverture d'une URL et les fonctions d'authentification
-fédérée éventuellement configurées constituent d'autres actions réseau
+Les liens externes et l'ouverture d'une URL constituent d'autres actions réseau
 explicites. Les tâches locales sur vos secrets ne nécessitent pas d'activer les
 contrôles d'URL ou de mises à jour.
 

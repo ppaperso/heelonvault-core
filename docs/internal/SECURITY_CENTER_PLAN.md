@@ -1,5 +1,9 @@
 # Security center implementation and validation
 
+> Historical record. It was written while the private `heelonvault-premium`
+> repository existed; that repository is gone, so the Premium steps, checks and
+> merge order below no longer apply. Current gates: [AGENTS.md](../../AGENTS.md).
+
 ## Scope and sequence
 
 Approved product scope: local diagnostics first, native GTK integration second,

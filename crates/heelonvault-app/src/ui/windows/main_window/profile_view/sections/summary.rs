@@ -1,4 +1,4 @@
-//! Page header: who is signed in, with which role and edition, and how well the account is
+//! Page header: who is signed in, with which role, and how well the account is
 //! protected. The protection checklist only states facts the app controls (2FA, PIN,
 //! auto-lock); it never claims the account is "safe".
 
@@ -7,7 +7,7 @@ use gtk4::{Align, Orientation};
 use heelonvault_core::i18n::{I18nArg, tr, tr_args};
 use libadwaita as adw;
 
-use crate::ui::entitlements::{Edition, Entitlements};
+use crate::ui::entitlements::Entitlements;
 
 const PROTECTIONS: [&str; 3] = [
     "profile-protection-2fa",
@@ -28,7 +28,6 @@ pub struct SummarySection {
     name: gtk4::Label,
     account: gtk4::Label,
     role: gtk4::Label,
-    edition: gtk4::Label,
     entitlements: Entitlements,
     protection_title: gtk4::Label,
     protection_hint: gtk4::Label,
@@ -71,12 +70,7 @@ pub fn build(entitlements: Entitlements) -> SummarySection {
     } else {
         "profile-pill-user"
     });
-    let edition = pill(match entitlements.edition {
-        Edition::Professional => "profile-pill-professional",
-        Edition::Community => "profile-pill-community",
-    });
     identity.append(&role);
-    identity.append(&edition);
     frame.append(&identity);
 
     let protection = gtk4::Box::new(Orientation::Vertical, 8);
@@ -130,7 +124,6 @@ pub fn build(entitlements: Entitlements) -> SummarySection {
         name,
         account,
         role,
-        edition,
         entitlements,
         protection_title,
         protection_hint,
@@ -199,10 +192,6 @@ impl SummarySection {
             "profile-role-admin"
         } else {
             "profile-role-user"
-        }));
-        self.edition.set_text(&tr(match self.entitlements.edition {
-            Edition::Professional => "license-status-professional",
-            Edition::Community => "license-status-community",
         }));
         for (item, key) in self.items.iter().zip(PROTECTIONS) {
             item.label.set_text(&tr(key));

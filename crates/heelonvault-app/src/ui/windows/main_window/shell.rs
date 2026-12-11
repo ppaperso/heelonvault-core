@@ -106,7 +106,7 @@ pub(super) fn build_content_shell(
     }
     // ─────────────────────────────────────────────────────────────────────
 
-    // ── Search help button (premium popover) ─────────────────────────────
+    // ── Search help popover ────────────────────────────────────────────────
     let help_popover = gtk4::Popover::new();
     help_popover.set_position(gtk4::PositionType::Bottom);
     help_popover.set_has_arrow(true);

@@ -41,68 +41,37 @@ use crate::ui::dialogs::login_dialog::{
 use crate::ui::dialogs::pin_unlock_dialog::{
     PIN_HARD_TIMEOUT as DIALOG_PIN_HARD_TIMEOUT, PinUnlockDialog,
 };
-use crate::ui::license_badge::LicenseDisplay;
 use crate::ui::windows::main_window::MainWindow;
 use heelonvault_core::config::constants::APP_ID;
 use heelonvault_core::errors::AppError;
 use heelonvault_core::models::UserRole;
-#[cfg(feature = "premium")]
-use heelonvault_core::repositories::audit_log_repository::SqlxAuditLogRepository;
 use heelonvault_core::repositories::secret_repository::SqlxSecretRepository;
-use heelonvault_core::repositories::team_repository::SqlxTeamRepository;
 use heelonvault_core::repositories::user_repository::{SqlxUserRepository, UserRepository};
 use heelonvault_core::repositories::vault_repository::SqlxVaultRepository;
-#[cfg(not(feature = "premium"))]
-use heelonvault_core::services::admin_service::CommunityAdminService;
 use heelonvault_core::services::admin_service::bootstrap_first_admin_with_recovery;
-#[cfg(not(feature = "premium"))]
 use heelonvault_core::services::audit_log_service::NoOpAuditLogService;
-#[cfg(feature = "premium")]
-#[cfg(feature = "premium")]
-use heelonvault_core::services::audit_service::AuditAction;
-#[cfg(feature = "premium")]
-use heelonvault_core::services::audit_service::AuditService;
 use heelonvault_core::services::auth_policy_service::{AuthPolicyService, SqlxAuthPolicyService};
 use heelonvault_core::services::auth_service::{AuthService, AuthServiceImpl};
 use heelonvault_core::services::auto_backup::{self, BackupCredential, BackupTrigger};
 use heelonvault_core::services::backup_application_service::BackupApplicationServiceImpl;
 use heelonvault_core::services::backup_service::{BackupService, BackupServiceImpl};
 use heelonvault_core::services::crypto_service::CryptoServiceImpl;
-#[cfg(not(feature = "premium"))]
-use heelonvault_core::services::federated_auth_service::CommunityFederatedAuthService;
 use heelonvault_core::services::import_service::ImportServiceImpl;
 use heelonvault_core::services::login_history_service::record_successful_login;
 use heelonvault_core::services::password_service::PasswordServiceImpl;
 use heelonvault_core::services::recovery_service::reset_master_password_from_backup;
 use heelonvault_core::services::rekey_service::RekeyReport;
 use heelonvault_core::services::secret_service::SecretServiceImpl;
-#[cfg(not(feature = "premium"))]
-use heelonvault_core::services::team_service::CommunityTeamService;
 use heelonvault_core::services::totp_service::SqliteTotpService;
 use heelonvault_core::services::user_service::{UserService, UserServiceImpl};
 use heelonvault_core::services::vault_service::VaultServiceImpl;
 use heelonvault_core::utils::private_fs;
-#[cfg(feature = "premium")]
-use heelonvault_premium::services::admin_service_impl::AdminServiceImpl;
-#[cfg(feature = "premium")]
-use heelonvault_premium::services::audit_log_service_impl::AuditLogServiceImpl;
-#[cfg(feature = "premium")]
-use heelonvault_premium::services::license_service::LicenseService;
-#[cfg(feature = "premium")]
-use heelonvault_premium::services::professional_gate::ProfessionalGate;
-#[cfg(feature = "premium")]
-use heelonvault_premium::services::psc_auth_service_impl::PscAuthServiceImpl;
-#[cfg(feature = "premium")]
-use heelonvault_premium::services::psc_config::PscConfig;
-#[cfg(feature = "premium")]
-use heelonvault_premium::services::team_service_impl::TeamServiceImpl;
 use uuid::Uuid;
 
 type VaultServiceHandle = VaultServiceImpl<
     SqlxVaultRepository,
     SqlxVaultRepository,
     SqlxUserRepository,
-    SqlxTeamRepository,
     AuditLogServiceHandle,
     CryptoServiceImpl,
 >;
@@ -118,35 +87,10 @@ type UserServiceHandle = UserServiceImpl<
 >;
 type TotpServiceHandle = SqliteTotpService<AuthServiceImpl<CryptoServiceImpl>, CryptoServiceImpl>;
 
-#[cfg(not(feature = "premium"))]
 type AuditLogServiceHandle = NoOpAuditLogService;
-#[cfg(feature = "premium")]
-type AuditLogServiceHandle = AuditLogServiceImpl<SqlxUserRepository, SqlxAuditLogRepository>;
-
-#[cfg(not(feature = "premium"))]
-type AdminServiceHandle = CommunityAdminService;
-#[cfg(feature = "premium")]
-type AdminServiceHandle =
-    AdminServiceImpl<SqlxUserRepository, AuthServiceImpl<CryptoServiceImpl>, AuditLogServiceHandle>;
-
-#[cfg(not(feature = "premium"))]
-type TeamServiceHandle = CommunityTeamService;
-#[cfg(feature = "premium")]
-type TeamServiceHandle = TeamServiceImpl<
-    SqlxTeamRepository,
-    SqlxUserRepository,
-    SqlxVaultRepository,
-    CryptoServiceImpl,
-    AuditLogServiceHandle,
->;
 
 type BackupApplicationServiceHandle =
     BackupApplicationServiceImpl<SqlxUserRepository, BackupServiceImpl>;
-
-#[cfg(not(feature = "premium"))]
-type FederatedAuthServiceHandle = CommunityFederatedAuthService;
-#[cfg(feature = "premium")]
-type FederatedAuthServiceHandle = PscAuthServiceImpl;
 
 struct AppContext {
     database_path: PathBuf,
@@ -160,13 +104,8 @@ struct AppContext {
     import_service: Arc<ImportServiceImpl>,
     user_service: Arc<UserServiceHandle>,
     totp_service: Arc<TotpServiceHandle>,
-    federated_auth_service: Arc<FederatedAuthServiceHandle>,
     _audit_log_service: Arc<AuditLogServiceHandle>,
-    admin_service: Arc<AdminServiceHandle>,
-    team_service: Arc<TeamServiceHandle>,
     _backup_app_service: Arc<BackupApplicationServiceHandle>,
-    #[cfg(feature = "premium")]
-    _license_service: Arc<LicenseService>,
     _password_service: PasswordServiceImpl,
 }
 
@@ -184,12 +123,6 @@ struct PrimaryServices {
     vault_service: Arc<VaultServiceHandle>,
     secret_service: Arc<SecretServiceHandle>,
     user_service: Arc<UserServiceHandle>,
-    federated_auth_service: Arc<FederatedAuthServiceHandle>,
-    admin_service: Arc<AdminServiceHandle>,
-    team_service: Arc<TeamServiceHandle>,
-    /// Closed until the verified license is known (see `initialize_app_context`).
-    #[cfg(feature = "premium")]
-    professional_gate: ProfessionalGate,
 }
 
 struct SecondaryServices {
@@ -198,8 +131,6 @@ struct SecondaryServices {
     backup_app_service: Arc<BackupApplicationServiceHandle>,
     import_service: Arc<ImportServiceImpl>,
     totp_service: Arc<TotpServiceHandle>,
-    #[cfg(feature = "premium")]
-    license_service: Arc<LicenseService>,
 }
 
 struct DailyLogFileWriter {
@@ -379,18 +310,12 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
-    run_application(
-        runtime,
-        app_context,
-        start_needs_bootstrap,
-        startup_flags.psc_callback_artifact,
-    )
+    run_application(runtime, app_context, start_needs_bootstrap)
 }
 
 struct StartupFlags {
     show_version: bool,
     startup_check_only: bool,
-    psc_callback_artifact: Option<String>,
 }
 
 impl StartupFlags {
@@ -398,38 +323,14 @@ impl StartupFlags {
         Self {
             show_version: args.iter().any(|arg| arg == "--version"),
             startup_check_only: args.iter().any(|arg| arg == "--startup-check"),
-            psc_callback_artifact: find_psc_artifact(args),
         }
     }
-}
-
-fn find_psc_artifact(args: &[String]) -> Option<String> {
-    for arg in args {
-        if let Some(value) = arg.strip_prefix("--psc-artifact=")
-            && !value.trim().is_empty()
-        {
-            return Some(value.trim().to_string());
-        }
-
-        if let Some(query) = arg.strip_prefix("heelonvault://auth/callback?") {
-            for pair in query.split('&') {
-                if let Some(value) = pair.strip_prefix("artifact=")
-                    && !value.trim().is_empty()
-                {
-                    return Some(value.trim().to_string());
-                }
-            }
-        }
-    }
-
-    None
 }
 
 fn run_application(
     runtime: Arc<tokio::runtime::Runtime>,
     app_context: Arc<AppContext>,
     start_needs_bootstrap: bool,
-    startup_psc_artifact: Option<String>,
 ) -> Result<()> {
     let application = adw::Application::builder()
         .application_id(APP_ID)
@@ -451,7 +352,6 @@ fn run_application(
     let runtime_for_shutdown = Arc::clone(&runtime);
     let app_context_for_shutdown = Arc::clone(&app_context);
     let needs_bootstrap_for_activate = Rc::new(Cell::new(start_needs_bootstrap));
-    let startup_psc_artifact_for_activate = startup_psc_artifact.clone();
     application.connect_activate(move |app| {
         ui::updates::initialize(runtime_handle.clone());
         let context = Arc::clone(&app_context_for_activate);
@@ -476,7 +376,6 @@ fn run_application(
         let active_main_for_login = Rc::clone(&active_main_window);
         let present_holder_for_login = Rc::clone(&present_login_holder);
         let needs_bootstrap_for_login = Rc::clone(&needs_bootstrap_flag);
-        let startup_psc_artifact_for_login = startup_psc_artifact_for_activate.clone();
         let created_account_for_login = Rc::clone(&created_account_notice);
         let present_login: Rc<dyn Fn()> = Rc::new(move || {
             if let Some(main) = active_main_for_login.borrow().as_ref() {
@@ -498,7 +397,6 @@ fn run_application(
             let created_account_for_bootstrap = Rc::clone(&created_account_for_login);
             let app_for_main_success = app_for_login.clone();
             let login_parent_for_dialog = login_parent.clone();
-            let startup_psc_artifact_for_dialog = startup_psc_artifact_for_login.clone();
             let bootstrap_ctx_for_dialog = if needs_bootstrap_for_dialog.get() {
                 let context_for_bootstrap = Arc::clone(&context_for_login);
                 let backup_for_bootstrap = Arc::clone(&context_for_bootstrap.backup_service);
@@ -558,12 +456,6 @@ fn run_application(
             } else {
                 None
             };
-            #[cfg(feature = "premium")]
-            let login_license = LicenseDisplay::from_license(
-                context_for_login._license_service.get_cached(),
-            );
-            #[cfg(not(feature = "premium"))]
-            let login_license = LicenseDisplay::community();
             let login_dialog = LoginDialog::new(
                 &app_for_login,
                 &login_parent_for_dialog,
@@ -572,10 +464,7 @@ fn run_application(
                 Arc::clone(&context_for_login.auth_policy_service),
                 Arc::clone(&context_for_login.user_service),
                 Arc::clone(&context_for_login.totp_service),
-                Arc::clone(&context_for_login.federated_auth_service),
-                startup_psc_artifact_for_dialog,
                 bootstrap_ctx_for_dialog,
-                login_license,
                 move |backup_file_path, recovery_phrase, new_password| {
                     let staging_path =
                         build_restore_staging_path(&context_for_restore.database_path);
@@ -676,33 +565,22 @@ fn run_application(
                     }
 
                     let main_window_build_started = Instant::now();
-                    #[cfg(feature = "premium")]
-                    let license_display = LicenseDisplay::from_license(
-                        context_for_success._license_service.get_cached(),
-                    );
-                    #[cfg(not(feature = "premium"))]
-                    let license_display = LicenseDisplay::community();
                     let main_for_success = Rc::new(MainWindow::new(
                         &app_for_main_success,
                         runtime_for_success.clone(),
                         Arc::clone(&context_for_success.secret_service),
                         Arc::clone(&context_for_success.vault_service),
                         Arc::clone(&context_for_success.user_service),
-                        Arc::clone(&context_for_success.admin_service),
-                        Arc::clone(&context_for_success.team_service),
                         Arc::clone(&context_for_success.totp_service),
                         Arc::clone(&context_for_success.auth_policy_service),
                         Arc::clone(&context_for_success.backup_service),
                         Arc::clone(&context_for_success._backup_app_service),
                         Arc::clone(&context_for_success.import_service),
-                        #[cfg(feature = "premium")]
-                        Arc::clone(&context_for_success._license_service),
                         context_for_success.pool.clone(),
                         context_for_success.database_path.clone(),
                         session_user_id,
                         session_master_key,
                         session_identity_label,
-                        license_display,
                         is_admin,
                     ));
                     info!(
@@ -1088,19 +966,12 @@ fn init_logging() -> Result<WorkerGuard> {
 fn build_primary_services(pool: &SqlitePool) -> PrimaryServices {
     let crypto_service = CryptoServiceImpl::default();
     let auth_service = Arc::new(AuthServiceImpl::new(CryptoServiceImpl::default()));
-    #[cfg(not(feature = "premium"))]
     let audit_log_service = Arc::new(NoOpAuditLogService);
-    #[cfg(feature = "premium")]
-    let audit_log_service = Arc::new(AuditLogServiceImpl::new(
-        SqlxUserRepository::new(pool.clone()),
-        SqlxAuditLogRepository::new(pool.clone()),
-    ));
     let auth_policy_service = Arc::new(SqlxAuthPolicyService::new(pool.clone()));
     let vault_service = Arc::new(VaultServiceImpl::new(
         SqlxVaultRepository::new(pool.clone()),
         SqlxVaultRepository::new(pool.clone()),
         SqlxUserRepository::new(pool.clone()),
-        SqlxTeamRepository::new(pool.clone()),
         Arc::clone(&audit_log_service),
         CryptoServiceImpl::default(),
     ));
@@ -1117,54 +988,6 @@ fn build_primary_services(pool: &SqlitePool) -> PrimaryServices {
         Arc::clone(&auth_service),
         CryptoServiceImpl::default(),
     ));
-    #[cfg(not(feature = "premium"))]
-    let federated_auth_service = Arc::new(CommunityFederatedAuthService);
-    #[cfg(feature = "premium")]
-    let federated_auth_service = Arc::new(
-        PscConfig::from_env()
-            .map(PscAuthServiceImpl::with_config)
-            .unwrap_or_else(|error| {
-                warn!(
-                    error = %error,
-                    "PSC configuration not available; using non-operational premium placeholder"
-                );
-                PscAuthServiceImpl::with_config(PscConfig {
-                    client_id: "psc-missing-client-id".to_string(),
-                    client_secret: "psc-missing-client-secret".to_string(),
-                    authorization_url: "https://auth.bas.psc.esante.gouv.fr/disabled".to_string(),
-                    token_url: "https://auth.bas.psc.esante.gouv.fr/disabled".to_string(),
-                    userinfo_url: "https://auth.bas.psc.esante.gouv.fr/disabled".to_string(),
-                    callback_exchange_url: "https://sandbox.heelonys.fr/oidc/artefact".to_string(),
-                    redirect_uri: "https://sandbox.heelonys.fr/oidc/callback/default".to_string(),
-                    scope: "openid profile rpps".to_string(),
-                })
-            }),
-    );
-    // Premium services are built before the license is loaded: they share a gate that stays
-    // closed (granting operations refused) until a verified Professional license opens it.
-    #[cfg(feature = "premium")]
-    let professional_gate = ProfessionalGate::new();
-    #[cfg(not(feature = "premium"))]
-    let admin_service = Arc::new(CommunityAdminService);
-    #[cfg(feature = "premium")]
-    let admin_service = Arc::new(AdminServiceImpl::new(
-        SqlxUserRepository::new(pool.clone()),
-        Arc::clone(&auth_service),
-        Arc::clone(&audit_log_service),
-        professional_gate.clone(),
-    ));
-    #[cfg(not(feature = "premium"))]
-    let team_service = Arc::new(CommunityTeamService);
-    #[cfg(feature = "premium")]
-    let team_service = Arc::new(TeamServiceImpl::new(
-        SqlxTeamRepository::new(pool.clone()),
-        SqlxUserRepository::new(pool.clone()),
-        SqlxVaultRepository::new(pool.clone()),
-        CryptoServiceImpl::default(),
-        Arc::clone(&audit_log_service),
-        professional_gate.clone(),
-    ));
-
     PrimaryServices {
         crypto_service,
         auth_service,
@@ -1173,11 +996,6 @@ fn build_primary_services(pool: &SqlitePool) -> PrimaryServices {
         vault_service,
         secret_service,
         user_service,
-        federated_auth_service,
-        admin_service,
-        team_service,
-        #[cfg(feature = "premium")]
-        professional_gate,
     }
 }
 
@@ -1199,43 +1017,12 @@ async fn build_secondary_services(
         CryptoServiceImpl::default(),
         "HeelonVault",
     ));
-    #[cfg(feature = "premium")]
-    let license_service = {
-        let audit_service = Arc::new(AuditService::new(pool.clone()));
-        let mut ls = LicenseService::new();
-        match ls.load_license().await {
-            Ok(license) => {
-                info!(customer = license.customer_name, tier = %license.tier, "license loaded successfully");
-                audit_service.log_async(
-                    None,
-                    AuditAction::LicenseCheckSuccess,
-                    Some("license"),
-                    None,
-                    Some(&format!("{}({})", license.tier, license.customer_name)),
-                );
-            }
-            Err(e) => {
-                warn!(error = %e, "failed to load license, defaulting to community edition");
-                audit_service.log_async(
-                    None,
-                    AuditAction::LicenseCheckFailure,
-                    Some("license"),
-                    None,
-                    Some(&format!("license verification failed: {}", e)),
-                );
-            }
-        }
-        Arc::new(ls)
-    };
-
     SecondaryServices {
         password_service,
         backup_service,
         backup_app_service,
         import_service,
         totp_service,
-        #[cfg(feature = "premium")]
-        license_service,
     }
 }
 
@@ -1288,10 +1075,6 @@ async fn initialize_app_context() -> Result<AppStartMode> {
     }
 
     let secondary = build_secondary_services(&pool, Arc::clone(&primary.auth_service)).await;
-    #[cfg(feature = "premium")]
-    primary
-        .professional_gate
-        .apply_license(secondary.license_service.get_cached());
 
     info!("all services are initialized and ready");
 
@@ -1307,13 +1090,8 @@ async fn initialize_app_context() -> Result<AppStartMode> {
         import_service: secondary.import_service,
         user_service: primary.user_service,
         totp_service: secondary.totp_service,
-        federated_auth_service: primary.federated_auth_service,
         _audit_log_service: primary.audit_log_service,
-        admin_service: primary.admin_service,
-        team_service: primary.team_service,
         _backup_app_service: secondary.backup_app_service,
-        #[cfg(feature = "premium")]
-        _license_service: secondary.license_service,
         _password_service: secondary.password_service,
     };
     if needs_bootstrap {

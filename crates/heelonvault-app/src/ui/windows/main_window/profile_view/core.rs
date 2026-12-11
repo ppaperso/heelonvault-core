@@ -27,8 +27,6 @@ pub(crate) fn build_profile_view<
     database_path: PathBuf,
     user_id: Uuid,
     entitlements: crate::ui::entitlements::Entitlements,
-    on_open_users_view: Rc<dyn Fn()>,
-    on_open_teams_view: Rc<dyn Fn()>,
     profile_badge: gtk4::MenuButton,
     critical_ops_in_flight: Rc<Cell<u32>>,
     auto_lock_timeout_secs: Rc<Cell<u64>>,
@@ -59,7 +57,7 @@ where
         .build();
 
     // One centred column read top to bottom: identity, protection, session, preferences,
-    // data, administration. Each setting is one row; complex actions expand in place.
+    // data. Each setting is one row; complex actions expand in place.
     let content = gtk4::Box::builder()
         .orientation(Orientation::Vertical)
         .spacing(24)
@@ -124,16 +122,6 @@ where
     let data_section = sections::data::build(entitlements.can_export_backup());
     content.append(&data_section.frame);
 
-    let admin_section = sections::admin::build(
-        entitlements,
-        Rc::clone(&on_open_users_view),
-        Rc::clone(&on_open_teams_view),
-    );
-    if let Some(section) = admin_section.as_ref() {
-        content.append(&section.frame);
-    }
-
-    let admin_section_for_i18n = admin_section.clone();
     let back_for_i18n = back.clone();
     let title_for_i18n = title.clone();
     let protection_group_for_i18n = protection_group.clone();
@@ -161,9 +149,6 @@ where
         twofa_section_for_i18n.refresh_i18n();
         preferences_section_for_i18n.refresh_i18n();
         data_section_for_i18n.refresh_i18n();
-        if let Some(admin_section) = admin_section_for_i18n.as_ref() {
-            admin_section.refresh_i18n();
-        }
 
         on_language_changed_for_i18n();
     });

@@ -48,14 +48,15 @@ diff <(jq -r '.images[].path | select(contains("/fr/")) | sub("/fr/";"/LANG/")' 
 
 if [[ "${1:-}" == --release ]]; then
     version="$(sed -n 's/^version = "\(.*\)"/\1/p' crates/heelonvault-app/Cargo.toml | head -1)"
-    jq -e --arg version "$version" '.app_version == $version and .source_dirty == false' "$manifest" >/dev/null
+    if ! jq -e --arg version "$version" '.app_version == $version and .source_dirty == false' "$manifest" >/dev/null; then
+        echo "Screenshot manifest is stale or was captured from dirty sources; regenerate and review the images." >&2
+        exit 1
+    fi
     source_commit="$(jq -r .source_commit "$manifest")"
     git cat-file -e "$source_commit^{commit}"
     # The release check requires re-capture after UI, translations or dependency changes.
     git diff --exit-code "$source_commit" -- crates/heelonvault-app/src/ui \
         crates/heelonvault-app/assets crates/heelonvault-core/locales \
         crates/heelonvault-app/Cargo.toml Cargo.lock
-    premium_commit="$(jq -r .premium_commit "$manifest")"
-    test "$(git -C ../heelonvault-premium rev-parse HEAD)" = "$premium_commit"
 fi
 echo "User-guide images: hashes, PNG format, language pairing and references verified."

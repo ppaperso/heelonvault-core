@@ -24,16 +24,13 @@ pub struct I18nTargets {
     pub clipboard_indicator: ClipboardIndicator,
     pub profile_container: gtk4::ScrolledWindow,
     pub editor_host: gtk4::Box,
-    /// Widgets that own their translation logic (license badge, certification menu…),
-    /// applied after the sidebar so they can override its defaults.
+    /// Widgets that own their translation logic, applied after the sidebar so they
+    /// can override its defaults.
     pub extra_refreshers: Vec<Rc<dyn Fn()>>,
 }
 
 /// Build the callback that re-applies every translation of the main window.
-pub fn build_refresh(
-    targets: I18nTargets,
-    #[cfg(feature = "premium")] admin_pages: Option<super::navigation::AdminPages>,
-) -> Rc<dyn Fn()> {
+pub fn build_refresh(targets: I18nTargets) -> Rc<dyn Fn()> {
     Rc::new(move || {
         sidebar::refresh_i18n(&targets.sidebar_panel);
         (targets.shell_refresh)();
@@ -115,10 +112,5 @@ pub fn build_refresh(
             .main_stack
             .page(&targets.editor_host)
             .set_title(heelonvault_core::tr!("main-stack-editor").as_str());
-
-        #[cfg(feature = "premium")]
-        if let Some(pages) = admin_pages.as_ref() {
-            pages.refresh_i18n(&center.main_stack);
-        }
     })
 }

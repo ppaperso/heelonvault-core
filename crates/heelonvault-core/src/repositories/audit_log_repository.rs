@@ -228,9 +228,9 @@ mod tests {
         let append_a = repo
             .append(
                 Some(actor_a),
-                &AuditAction::TeamCreated,
-                Some("team"),
-                Some("t1"),
+                &AuditAction::VaultCreated,
+                Some("vault"),
+                Some("v0"),
                 None,
             )
             .await;
@@ -260,7 +260,7 @@ mod tests {
             Err(_) => return,
         };
         assert_eq!(for_a.len(), 1);
-        assert_eq!(for_a[0].action, "team.created");
+        assert_eq!(for_a[0].action, "vault.created");
     }
 
     #[tokio::test]
@@ -276,7 +276,7 @@ mod tests {
         let append_a = repo
             .append(
                 None,
-                &AuditAction::VaultSharedWithTeam,
+                &AuditAction::VaultSharedWithUser,
                 Some("vault"),
                 Some(&vault_id),
                 None,

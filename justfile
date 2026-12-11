@@ -47,11 +47,7 @@ REMOTE_CORE := REMOTE_ROOT + "/heelonvault-core"
         --exclude='heelonvault-core/.git' \
         --exclude='heelonvault-core/logs' \
         --exclude='heelonvault-core/data' \
-        --exclude='heelonvault-premium/target' \
-        --exclude='heelonvault-premium/.git' \
-        --exclude='heelonvault-premium/logs' \
-        --exclude='heelonvault-premium/data' \
-        heelonvault-core heelonvault-premium
+        heelonvault-core
     
     # Transfert vers la VM
     echo "   → Transfert vers la VM..."

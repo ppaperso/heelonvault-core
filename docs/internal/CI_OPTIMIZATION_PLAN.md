@@ -2,14 +2,14 @@
 
 ## Current implementation
 
-The PR/main workflow in [ci.yml](../../.github/workflows/ci.yml) runs five
-independent suites in parallel: quality and Community assembly, workspace and
-native GTK tests, standalone Premium, minimum supported Rust, and public API /
-publish dry-run. The historical analysis below describes an older packaging
-pipeline, not the current PR workflow.
+The PR/main workflow in [ci.yml](../../.github/workflows/ci.yml) runs four
+independent suites in parallel: quality and assembly without default features,
+workspace and native GTK tests, minimum supported Rust, and public API /
+publish dry-run. Pull requests from forks also run the standalone
+`heelonvault-core` gates. The historical analysis below describes an older
+packaging pipeline, not the current PR workflow.
 
-All suites check out the same Premium commit, resolved once at the start of the
-run. Matrix fail-fast is disabled so one failure does not hide other results.
+Matrix fail-fast is disabled so one failure does not hide other results.
 The final `check, clippy, fmt, test` status keeps its existing name and succeeds
 only if every suite succeeds; failed, cancelled or skipped prerequisites cannot
 produce a green aggregate status.
@@ -20,10 +20,8 @@ command was removed. Supply-chain checks and platform packaging workflows keep
 their existing triggers.
 
 Only public crates.io downloads are cached, keyed by suite, operating system,
-toolchain file and both lockfiles. The previous root-level `target` cache path
-did not match the nested checkouts. Do not replace it with a cache of the real
-build directories: those can contain private Premium artifacts. Private Git
-sources and build outputs must not be cached in this public repository.
+toolchain file and lockfile. The previous root-level `target` cache path did not
+match the nested checkout. Build outputs are not cached.
 
 ### Test execution time
 
@@ -41,8 +39,8 @@ parameters.
    (`gh pr merge <n> --squash --auto`, or **Enable auto-merge** on the PR). The
    `main` ruleset still requires the `check, clippy, fmt, test` status and
    resolved review threads; GitHub squash-merges as soon as they pass. Disable
-   auto-merge to hold a PR (for example a core PR waiting for its premium
-   counterpart, which must be merged first).
+   auto-merge to hold a PR (for example one that depends on another PR being
+   merged first).
 2. Do not wait for the post-merge run on `main`: refresh local `main` and start
    the next PR immediately. That run is a safety net for PRs combined without a
    rebase (the required check is not strict, so a PR does not have to be rebased

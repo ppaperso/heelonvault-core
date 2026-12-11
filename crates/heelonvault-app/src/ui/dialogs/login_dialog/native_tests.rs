@@ -7,7 +7,6 @@ use libadwaita::prelude::*;
 use super::views::{
     LoginDialogWidgets, build_login_view, setup_bootstrap_gates, setup_language_toggle,
 };
-use crate::ui::license_badge::LicenseDisplay;
 use crate::ui::theme_tests::{assert_mapped_text_contrast, settle, snapshot_widget};
 
 /// Surface, subtle surface, primary-action and banner colours of the 3.0 tokens
@@ -33,10 +32,8 @@ fn present(widgets: &LoginDialogWidgets, (width, height): (i32, i32)) -> gtk4::W
 pub(crate) fn native_login_scenario() -> Result<(), Box<dyn std::error::Error>> {
     let initial_language = heelonvault_core::i18n::current_language();
     assert!(heelonvault_core::i18n::set_language("fr"));
-    let license = LicenseDisplay::community();
-
     // ─── Sign-in ─────────────────────────────────────────────────────────────────
-    let widgets = build_login_view(&license, false);
+    let widgets = build_login_view(false);
     setup_language_toggle(&widgets, false);
     let window = present(&widgets, (440, 650));
 
@@ -92,7 +89,7 @@ pub(crate) fn native_login_scenario() -> Result<(), Box<dyn std::error::Error>> 
     window.close();
 
     // ─── First-run wizard ────────────────────────────────────────────────────────
-    let wizard = build_login_view(&license, true);
+    let wizard = build_login_view(true);
     setup_language_toggle(&wizard, true);
     setup_bootstrap_gates(&wizard);
     let wizard_window = present(&wizard, (480, 680));

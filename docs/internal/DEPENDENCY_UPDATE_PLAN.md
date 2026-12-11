@@ -1,5 +1,10 @@
 # Plan de mise a jour des dependances
 
+> Compte rendu historique, rédigé quand le dépôt privé `heelonvault-premium`
+> existait encore. Ce dépôt est retiré : les étapes, contrôles et ordres de
+> fusion Premium ci-dessous ne s'appliquent plus. Contrôles actuels :
+> [AGENTS.md](../../AGENTS.md).
+
 ## Objectif et perimetre
 
 Actualiser les graphes Cargo de Core/App et Premium, corriger le controle

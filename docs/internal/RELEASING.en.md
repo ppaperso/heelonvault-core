@@ -8,8 +8,7 @@ Language: EN | [FR](RELEASING.md)
 
 - the product (`heelonvault-app`, `vX.Y.Z` tags, GitHub releases, changelog);
 - the `heelonvault-core` crate, published on
-  [crates.io](https://crates.io/crates/heelonvault-core);
-- `heelonvault-premium`, which depends on `heelonvault-core = "X.Y"`.
+  [crates.io](https://crates.io/crates/heelonvault-core).
 
 The number follows [semver](https://semver.org/), applied to the **public API of
 `heelonvault-core`**:
@@ -58,9 +57,8 @@ published on crates.io.
   not cover the breaks.
 - **CI — `cargo publish --dry-run -p heelonvault-core`**: the crate must build
   on its own, with its crates.io dependencies, outside the workspace.
-- **Test `crates/heelonvault-app/tests/release_consistency.rs`**: core, app and
-  premium carry the same version; premium depends on that core version; the four
-  changelogs (core and premium, FR and EN) have a section for it.
+- **Test `crates/heelonvault-app/tests/release_consistency.rs`**: core and app
+  carry the same version; both changelogs have a section for it.
 
 ## Release checklist
 
@@ -92,14 +90,13 @@ and deployment on other machines. It requires fixing window controls and the
 clipboard, validating the DMG on a Mac, then explicitly restoring the job,
 trigger and documentation.
 
-1. **Versions** — in `crates/heelonvault-core/Cargo.toml`,
-   `crates/heelonvault-app/Cargo.toml` and `heelonvault-premium/Cargo.toml`
-   (`version` and `heelonvault-core = "X.Y"`).
-2. **Lockfiles** — `git diff Cargo.lock` (in both repositories) must only show
+1. **Versions** — in `crates/heelonvault-core/Cargo.toml` and
+   `crates/heelonvault-app/Cargo.toml`.
+2. **Lockfile** — `git diff Cargo.lock` must only show
    the version lines of our crates. If Cargo also changed other dependencies,
    restore the file, edit those lines by hand, then check with
    `cargo check --workspace --locked`.
-3. **Documentation** — FR/EN changelogs of both repositories, README titles
+3. **Documentation** — FR/EN changelogs, README titles
    (`# HeelonVault X.Y.Z`), `crates/heelonvault-core/README.md` (the
    `heelonvault-core = "X.Y"` line). Other documents deliberately carry no
    version number: don't add one back. If user-visible behaviour changed, update
@@ -112,7 +109,6 @@ trigger and documentation.
    cargo fmt -p heelonvault-core -p heelonvault-app -p sqlx -- --check
    cargo clippy --workspace --all-targets --all-features -- -D warnings
    cargo test --workspace --locked
-   cargo check -p heelonvault-app --features licensing
    cargo semver-checks -p heelonvault-core
    cargo publish --dry-run -p heelonvault-core --locked
    ```
@@ -125,9 +121,7 @@ trigger and documentation.
    maintainer has validated the package. See
    [RUNBOOK_WINDOWS_PACKAGING.md](RUNBOOK_WINDOWS_PACKAGING.md), section 4.
 
-6. **Merge premium first.** Core's CI checks out premium's `main` branch: as
-   long as it requires the previous core version, the core PR does not compile.
-   Merge the premium PR, re-run the core PR's CI, then merge it.
+6. **Merge the release PR** after all required checks and approvals.
 7. **Publish the crate** from an up-to-date `main`:
    `cargo publish -p heelonvault-core`. Publishing is permanent (a version can
    only be withdrawn with `cargo yank`, never deleted).

@@ -73,7 +73,7 @@ UI (gtk4/libadwaita)
       -> SQLite + migrations
 ```
 
-## Code Layout (Open Core model)
+## Code Layout
 
 ```text
 heelonvault-core/
@@ -81,13 +81,13 @@ heelonvault-core/
 │   ├── heelonvault-core/        # Public library (crates.io): models, repositories,
 │   │                            # services, i18n, errors — no UI, no licensing
 │   ├── heelonvault-url-check/   # Unpublished, isolated consent-based DNS/TLS checker
-│   ├── heelonvault-app/         # GTK4 binary: assembles core + premium
+│   ├── heelonvault-app/         # GTK4 binary
 │   │   ├── src/                 # main.rs (composition root), ui/ (windows,
 │   │   │                        # dialogs, widgets)
 │   │   ├── migrations/          # SQL migrations applied at startup
 │   │   ├── assets/              # Embedded CSS, icons, images (GResource)
 │   │   └── wix/                 # Windows installer definition (MSI)
-│   └── sqlx-shim/               # Local SQLx shim (publish = false)
+│   └── sqlx-shim/               # Local SQLx shim
 ├── linux/  macos/               # AppImage launcher and macOS bundle files
 ├── scripts/                     # Dev launcher, Linux system install, SBOM
 ├── docs/                        # Published documentation (docs/internal/: maintainers)
@@ -98,14 +98,7 @@ heelonvault-core/
 
 - `heelonvault-core` holds everything that depends neither on the UI nor on
   licensing. It never initializes a `tracing` subscriber.
-- `heelonvault-app` is the **Open Core assembler**: the `premium` Cargo feature
-  (on by default) is the only place that chooses between community
-  implementations and `heelonvault-premium` ones.
-- `heelonvault-premium` is a **proprietary** component in a separate private
-  repository (multi-user administration, teams, audit report, license
-  verification). Its code ships in the binary; it is activated at runtime by a
-  verified signed license. Its source can be opened for audit under a
-  non-disclosure agreement (see [SECURITY.md](../SECURITY.md)).
+- `heelonvault-app` assembles the local services and the GTK interface.
 
 ## Startup Flow
 
@@ -118,8 +111,7 @@ heelonvault-core/
    `HEELONVAULT_MIGRATIONS_DIR`, next to the executable, then the current
    directory. The AppImage, DMG and MSI packages point this variable at their
    bundled migrations.
-5. Repositories and services are built (premium implementations when the feature
-   is on).
+5. Repositories and services are built.
 6. First run: setup wizard. Otherwise: sign-in screen, then main window.
 
 ### End of the setup wizard
@@ -161,8 +153,7 @@ frequent flows:
 
 - `entries_view`: main secret list;
 - `secret_editor_view`: inline create / edit;
-- `profile_view`: `Profile & Security` page;
-- `users_view` / `teams_view`: administration (premium).
+- `profile_view`: `Profile & Security` page.
 
 The sidebar stays visible during profile and edit operations. The profile badge
 opens a read-only popover with recent sign-in history.
@@ -329,9 +320,6 @@ itself.
 
 - **Zero-warning** policy: `cargo audit` and `cargo deny check` must be clean
   before any merge, with no permanent exception.
-- The former PDF chain (`genpdf`) was removed: the premium audit report uses a
-  minimal internal PDF writer that keeps the SHA-256 digest and the Ed25519
-  signature.
 - CycloneDX SBOM of the shipped binary, published and attested with every
   release: see [SECURITY.md](../SECURITY.md#13-supply-chain-security-and-sbom).
 - The `heelonvault-core` crate follows semver: `cargo semver-checks` in CI

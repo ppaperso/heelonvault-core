@@ -11,13 +11,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "heelonvault.gresource",
     );
 
-    // Injection de l'édition compilée (community ou professional).
-    if std::env::var_os("CARGO_FEATURE_PREMIUM").is_some() {
-        println!("cargo:rustc-env=HEELONVAULT_EDITION=professional");
-    } else {
-        println!("cargo:rustc-env=HEELONVAULT_EDITION=community");
-    }
-
     // Icône de heelonvault.exe (Explorer, barre des tâches, raccourci Start
     // Menu) — embarquée en ressource PE.
     embed_windows_icon(&manifest_dir)

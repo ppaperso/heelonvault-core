@@ -1,4 +1,4 @@
-// The product, the heelonvault-core crate published on crates.io and heelonvault-premium share one
+// The product and the heelonvault-core crate published on crates.io share one
 // version number (see docs/internal/RELEASING.md). These tests fail as soon as a bump forgets one of them.
 
 use std::path::{Path, PathBuf};
@@ -113,37 +113,10 @@ fn app_and_core_share_the_product_version() -> anyhow::Result<()> {
 }
 
 #[test]
-fn premium_shares_the_version_and_depends_on_this_core() -> anyhow::Result<()> {
-    let core = package_version(&workspace_root().join("crates/heelonvault-core/Cargo.toml"))?;
-    let premium_manifest_path = workspace_root().join("../heelonvault-premium/Cargo.toml");
-    let premium_manifest = read(&premium_manifest_path)?;
-
-    assert_eq!(
-        manifest_value(&premium_manifest, "package", "version").as_deref(),
-        Some(core.as_str()),
-        "heelonvault-premium must carry the product version"
-    );
-    let Some(requirement) = manifest_value(&premium_manifest, "dependencies", "heelonvault-core")
-    else {
-        anyhow::bail!("heelonvault-premium does not depend on heelonvault-core");
-    };
-    assert!(
-        caret_matches(&requirement, &core),
-        "heelonvault-premium requires heelonvault-core {requirement}, which excludes {core}"
-    );
-    Ok(())
-}
-
-#[test]
 fn the_changelogs_document_the_current_version() -> anyhow::Result<()> {
     let core = package_version(&workspace_root().join("crates/heelonvault-core/Cargo.toml"))?;
     let heading = format!("## [{core}]");
-    for changelog in [
-        "docs/CHANGELOG.md",
-        "docs/CHANGELOG.en.md",
-        "../heelonvault-premium/CHANGELOG.md",
-        "../heelonvault-premium/CHANGELOG.en.md",
-    ] {
+    for changelog in ["docs/CHANGELOG.md", "docs/CHANGELOG.en.md"] {
         assert!(
             read(&workspace_root().join(changelog))?.contains(&heading),
             "{changelog} has no `{heading}` section"

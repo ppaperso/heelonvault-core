@@ -1,41 +1,21 @@
 [package]
 name = "heelonvault-app"
-version = "3.0.0"
+version = "4.0.0"
 edition = "2024"
 rust-version = "1.98"
 authors = ["ppaperso <ppaperso@users.noreply.github.com>"]
 license = "Apache-2.0"
-description = "HeelonVault — Binaire GTK4/Libadwaita (assembleur Open Core)"
+description = "HeelonVault — Binaire GTK4/Libadwaita"
 repository = "https://github.com/ppaperso/heelonvault-core"
 
 [[bin]]
 name = "heelonvault"
 path = "src/main.rs"
 
-# Les features sont activées ici par l'assembleur et propagées vers heelonvault-core.
-# C'est le SEUL endroit où l'édition compilée est décidée.
-# 
-# Note: Activation premium se fait au RUNTIME via licence, mais le code premium
-# est toujours inclus dans le livrable (default = ["premium"]).
-# IMPORTANT: le default doit lister "premium", pas juste "heelonvault-premium".
-# "heelonvault-premium" est le nom implicite de la dépendance optionnelle : le
-# lister seul fait compiler la crate premium mais n'active PAS le flag "premium"
-# que vérifient tous les #[cfg(feature = "premium")] de main.rs (licence, audit,
-# admin, teams, PSC auth) — ceux-ci restent alors silencieusement exclus du
-# binaire même si heelonvault-premium a bien été compilée. Un `cargo build
-# --release` sans flag doit produire le même binaire que la production.
-[features]
-default = ["premium"]
-premium = ["heelonvault-premium"]
-licensing = ["premium"]
-
 [dependencies]
 # Core library locale (aucun cycle possible : core ne dépend pas d'app)
 heelonvault-core = { path = "../heelonvault-core" }
 heelonvault-url-check = { path = "../heelonvault-url-check" }
-# Dépendance optionnelle (pour le dev) mais TOUJOURS incluse dans le livrable final
-# Chemin: ../../../heelonvault-premium (depuis heelonvault-core/crates/heelonvault-app/)
-heelonvault-premium = { path = "../../../heelonvault-premium", optional = true }
 
 # Dépendances directes de main.rs (wiring des services, assembly layer)
 # Ces crates sont aussi dans heelonvault-core mais Cargo n'exporte pas
@@ -54,7 +34,6 @@ serde      = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 time       = { version = "0.3", features = ["serde", "formatting", "parsing"] }
 url        = "2.5"
-webbrowser = "1.0"
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 semver = "1.0"
 

@@ -5,7 +5,6 @@ use uuid::Uuid;
 
 use crate::errors::{AccessDeniedReason, AppError};
 use crate::models::{AccessibleVault, AuditAction, Vault};
-use crate::repositories::team_repository::TeamRepository;
 use crate::repositories::user_repository::UserRepository;
 use crate::repositories::vault_repository::VaultRepository;
 use crate::services::access_control::{Action, Resource, check_permission};
@@ -85,31 +84,27 @@ pub trait LocalVaultService {
     ) -> Result<(), AppError>;
 }
 
-pub struct VaultServiceImpl<TVaultRepo, TEnvelopeRepo, TUserRepo, TTeamRepo, TAuditSvc, TCrypto>
+pub struct VaultServiceImpl<TVaultRepo, TEnvelopeRepo, TUserRepo, TAuditSvc, TCrypto>
 where
     TVaultRepo: VaultRepository + Send + Sync,
     TEnvelopeRepo: VaultKeyEnvelopeRepository + Send + Sync,
     TUserRepo: UserRepository + Send + Sync,
-    TTeamRepo: TeamRepository + Send + Sync,
     TAuditSvc: AuditLogService + Send + Sync,
     TCrypto: CryptoService + Send + Sync,
 {
     vault_repo: TVaultRepo,
     envelope_repo: TEnvelopeRepo,
     user_repo: TUserRepo,
-    #[allow(dead_code)]
-    team_repo: TTeamRepo,
     audit_service: Arc<TAuditSvc>,
     crypto_service: TCrypto,
 }
 
-impl<TVaultRepo, TEnvelopeRepo, TUserRepo, TTeamRepo, TAuditSvc, TCrypto>
-    VaultServiceImpl<TVaultRepo, TEnvelopeRepo, TUserRepo, TTeamRepo, TAuditSvc, TCrypto>
+impl<TVaultRepo, TEnvelopeRepo, TUserRepo, TAuditSvc, TCrypto>
+    VaultServiceImpl<TVaultRepo, TEnvelopeRepo, TUserRepo, TAuditSvc, TCrypto>
 where
     TVaultRepo: VaultRepository + Send + Sync,
     TEnvelopeRepo: VaultKeyEnvelopeRepository + Send + Sync,
     TUserRepo: UserRepository + Send + Sync,
-    TTeamRepo: TeamRepository + Send + Sync,
     TAuditSvc: AuditLogService + Send + Sync,
     TCrypto: CryptoService + Send + Sync,
 {
@@ -117,7 +112,6 @@ where
         vault_repo: TVaultRepo,
         envelope_repo: TEnvelopeRepo,
         user_repo: TUserRepo,
-        team_repo: TTeamRepo,
         audit_service: Arc<TAuditSvc>,
         crypto_service: TCrypto,
     ) -> Self {
@@ -125,7 +119,6 @@ where
             vault_repo,
             envelope_repo,
             user_repo,
-            team_repo,
             audit_service,
             crypto_service,
         }
@@ -160,13 +153,12 @@ pub fn deserialize_vault_key_envelope(
     })
 }
 
-impl<TVaultRepo, TEnvelopeRepo, TUserRepo, TTeamRepo, TAuditSvc, TCrypto>
-    VaultServiceImpl<TVaultRepo, TEnvelopeRepo, TUserRepo, TTeamRepo, TAuditSvc, TCrypto>
+impl<TVaultRepo, TEnvelopeRepo, TUserRepo, TAuditSvc, TCrypto>
+    VaultServiceImpl<TVaultRepo, TEnvelopeRepo, TUserRepo, TAuditSvc, TCrypto>
 where
     TVaultRepo: VaultRepository + Send + Sync,
     TEnvelopeRepo: VaultKeyEnvelopeRepository + Send + Sync,
     TUserRepo: UserRepository + Send + Sync,
-    TTeamRepo: TeamRepository + Send + Sync,
     TAuditSvc: AuditLogService + Send + Sync,
     TCrypto: CryptoService + Send + Sync,
 {
@@ -185,13 +177,12 @@ where
     }
 }
 
-impl<TVaultRepo, TEnvelopeRepo, TUserRepo, TTeamRepo, TAuditSvc, TCrypto> VaultService
-    for VaultServiceImpl<TVaultRepo, TEnvelopeRepo, TUserRepo, TTeamRepo, TAuditSvc, TCrypto>
+impl<TVaultRepo, TEnvelopeRepo, TUserRepo, TAuditSvc, TCrypto> VaultService
+    for VaultServiceImpl<TVaultRepo, TEnvelopeRepo, TUserRepo, TAuditSvc, TCrypto>
 where
     TVaultRepo: VaultRepository + Send + Sync,
     TEnvelopeRepo: VaultKeyEnvelopeRepository + Send + Sync,
     TUserRepo: UserRepository + Send + Sync,
-    TTeamRepo: TeamRepository + Send + Sync,
     TAuditSvc: AuditLogService + Send + Sync,
     TCrypto: CryptoService + Send + Sync,
 {
@@ -280,10 +271,6 @@ where
             permission.access_kind,
             crate::models::VaultAccessKind::DirectShare
         );
-        let has_team_share = matches!(
-            permission.access_kind,
-            crate::models::VaultAccessKind::TeamShare
-        );
 
         check_permission(
             &requester,
@@ -291,7 +278,6 @@ where
             &Resource::Vault {
                 is_owner,
                 has_direct_share,
-                has_team_share,
                 share_role: Some(permission.role),
             },
         )?;
@@ -443,10 +429,6 @@ where
             permission.access_kind,
             crate::models::VaultAccessKind::DirectShare
         );
-        let has_team_share = matches!(
-            permission.access_kind,
-            crate::models::VaultAccessKind::TeamShare
-        );
 
         check_permission(
             &requester,
@@ -454,7 +436,6 @@ where
             &Resource::Vault {
                 is_owner,
                 has_direct_share,
-                has_team_share,
                 share_role: Some(permission.role),
             },
         )?;
@@ -515,12 +496,11 @@ mod tests {
 
     use crate::errors::AppError;
     use crate::models::{
-        AccessibleVault, AuditAction, AuditLogEntry, Team, TeamMember, TeamMemberRole, User,
-        UserRole, Vault, VaultAccessKind, VaultShareRole,
+        AccessibleVault, AuditAction, AuditLogEntry, User, UserRole, Vault, VaultAccessKind,
+        VaultShareRole,
     };
-    use crate::repositories::team_repository::TeamRepository;
     use crate::repositories::user_repository::UserRepository;
-    use crate::repositories::vault_repository::{VaultKeyShareEnvelope, VaultRepository};
+    use crate::repositories::vault_repository::VaultRepository;
     use crate::services::audit_log_service::AuditLogService;
     use crate::services::crypto_service::{CryptoService, EncryptedPayload, NONCE_LEN};
 
@@ -655,7 +635,6 @@ mod tests {
             _: Uuid,
             _: SecretBox<Vec<u8>>,
             _: Option<Uuid>,
-            _: Option<Uuid>,
             _: VaultShareRole,
         ) -> Result<(), AppError> {
             Ok(())
@@ -688,23 +667,6 @@ mod tests {
 
         async fn list_key_share_user_ids(&self, _: Uuid) -> Result<Vec<Uuid>, AppError> {
             Ok(vec![])
-        }
-
-        async fn replace_all_key_shares(
-            &self,
-            _: Uuid,
-            _: &[VaultKeyShareEnvelope],
-            _: Option<Uuid>,
-        ) -> Result<(), AppError> {
-            Ok(())
-        }
-
-        async fn delete_key_shares_for_user_via_team(
-            &self,
-            _: Uuid,
-            _: Uuid,
-        ) -> Result<u64, AppError> {
-            Ok(0)
         }
 
         async fn update_vault_sort_order(
@@ -880,49 +842,6 @@ mod tests {
         }
     }
 
-    #[derive(Default, Clone)]
-    struct StubTeamRepository;
-
-    impl TeamRepository for StubTeamRepository {
-        async fn create_team(&self, _: Uuid, _: &str, _: Option<Uuid>) -> Result<Team, AppError> {
-            Err(AppError::Internal)
-        }
-        async fn get_by_id(&self, _: Uuid) -> Result<Option<Team>, AppError> {
-            Ok(None)
-        }
-        async fn list_all(&self) -> Result<Vec<Team>, AppError> {
-            Ok(vec![])
-        }
-        async fn list_for_user(&self, _: Uuid) -> Result<Vec<Team>, AppError> {
-            Ok(vec![])
-        }
-        async fn delete_team(&self, _: Uuid) -> Result<(), AppError> {
-            Ok(())
-        }
-        async fn add_member(&self, _: Uuid, _: Uuid, _: &TeamMemberRole) -> Result<(), AppError> {
-            Ok(())
-        }
-        async fn remove_member(&self, _: Uuid, _: Uuid) -> Result<(), AppError> {
-            Ok(())
-        }
-        async fn list_members(&self, _: Uuid) -> Result<Vec<TeamMember>, AppError> {
-            Ok(vec![])
-        }
-        async fn get_member_role(
-            &self,
-            _: Uuid,
-            _: Uuid,
-        ) -> Result<Option<TeamMemberRole>, AppError> {
-            Ok(None)
-        }
-        async fn list_member_user_ids(&self, _: Uuid) -> Result<Vec<Uuid>, AppError> {
-            Ok(vec![])
-        }
-        async fn list_team_ids_for_user(&self, _: Uuid) -> Result<Vec<Uuid>, AppError> {
-            Ok(vec![])
-        }
-    }
-
     #[derive(Default)]
     struct StubAuditLogService;
 
@@ -967,7 +886,6 @@ mod tests {
         StubVaultRepository,
         StubVaultRepository,
         StubUserRepository,
-        StubTeamRepository,
         StubAuditLogService,
         StubCryptoService,
     > {
@@ -992,7 +910,6 @@ mod tests {
             repo.clone(),
             repo,
             user_repo,
-            StubTeamRepository,
             Arc::new(StubAuditLogService),
             StubCryptoService,
         )

@@ -26,18 +26,20 @@ for language in fr en; do
         -- --ignored --exact --nocapture
 done
 
-names=(profile-community profile-professional security-center updates-available updates-consent
-    profile-community-data profile-professional-data
+names=(profile-community security-center updates-available updates-consent
+    profile-community-data
     dashboard-grid dashboard-list search editor-password editor-api editor-ssh editor-document)
 for language in fr en; do
     for name in "${names[@]}"; do
-        test -s "$WORK/images/$language/$name.png"
+        capture_name="${name/profile-community/profile-admin}"
+        test -s "$WORK/images/$language/$capture_name.png"
     done
 done
 for language in fr en; do
     mkdir -p "docs/images/user-guide/$language"
     for name in "${names[@]}"; do
-        cp "$WORK/images/$language/$name.png" "docs/images/user-guide/$language/$name.png"
+        capture_name="${name/profile-community/profile-admin}"
+        cp "$WORK/images/$language/$capture_name.png" "docs/images/user-guide/$language/$name.png"
     done
 done
 
@@ -54,11 +56,10 @@ sha256sum "${files[@]}" | jq -Rn \
     --arg generated "$(date -u +%FT%TZ)" \
     --arg gtk "$(pkg-config --modversion gtk4)" \
     --arg adwaita "$(pkg-config --modversion libadwaita-1)" \
-    --arg premium "$(git -C ../heelonvault-premium rev-parse HEAD)" \
     --arg dirty "$(test -z "$(git status --porcelain -- crates scripts)" && echo false || echo true)" \
     '{source_commit:$commit, source_dirty:($dirty == "true"), app_version:$version,
       generated_utc:$generated, platform:"Linux", renderer:"cairo", scale:1,
-      gtk:$gtk, libadwaita:$adwaita, premium_commit:$premium, font:"DejaVu Sans 10",
+      gtk:$gtk, libadwaita:$adwaita, font:"DejaVu Sans 10",
       theme:"light", fixture:"synthetic in-memory SQLite; simulated releases; no real secrets",
       images:[inputs | capture("^(?<sha256>[a-f0-9]+)  (?<path>.+)$")]}' \
     > docs/images/user-guide/manifest.json
