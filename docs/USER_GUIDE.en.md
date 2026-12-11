@@ -91,7 +91,7 @@ search them directly with `category:` and `tag:`.
 | **Password** | Password or passphrase, login and account information | Use the generator and strength indicator; prefer a unique value for each service. |
 | **API token** | Token and provider | Changing a token in HeelonVault does not renew it with the provider. |
 | **SSH key** | Private key; public key and passphrase if needed | Do not confuse the public key you distribute with the private key you must protect. |
-| **Secure document** | Document path and optional MIME type | The current form stores the **path as the secret value**, not the file's contents. It is not an encrypted attachment or a document backup. |
+| **Secure document** | File chosen with **Browse…** (or a pasted path); MIME type suggested automatically | The file content is **encrypted in the vault** (10 MB maximum). Executables, scripts, macro-enabled Office files, shortcuts and disk images are refused, even when renamed. **Export…** writes a decrypted copy: delete it after use. |
 
 <!-- markdownlint-enable MD013 -->
 
@@ -148,8 +148,11 @@ weak.
 
 ![Editing a fictitious SSH key](images/user-guide/en/editor-ssh.png)
 
-![Secure document: a path reference, without importing the
-file](images/user-guide/en/editor-document.png)
+![Secure document: a file chosen, then encrypted in the
+vault](images/user-guide/en/editor-document.png)
+
+A **Secure document** entry created before encrypted import only holds the file
+path. Open it and choose the file to encrypt it in the vault.
 
 ### View, copy and edit
 
@@ -400,8 +403,9 @@ If a new phrase is generated, do not assume an old one will open future exports.
 Keep the old file/phrase associations for backups already created.
 
 Copying, printing or saving the phrase as TXT creates another sensitive copy:
-the TXT file is not an encrypted backup. An `.hvb` export does not include files
-merely referenced by **Secure document** entries.
+the TXT file is not an encrypted backup. An `.hvb` export includes documents
+encrypted in the vault, but not files merely referenced by a path in older
+**Secure document** entries.
 
 ### Restore and choose a new password
 

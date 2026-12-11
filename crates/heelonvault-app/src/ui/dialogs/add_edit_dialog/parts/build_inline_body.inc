@@ -204,13 +204,16 @@
             Self::build_ssh_key_panel();
         dynamic_stack.add_titled(&ssh_key_panel, Some("ssh_key"), "ssh_key");
 
-        let (secure_doc_panel, secure_doc_path_entry, secure_doc_mime_entry) =
-            Self::build_secure_document_panel();
+        let document_panel = document::DocumentPanel::new();
         dynamic_stack.add_titled(
-            &secure_doc_panel,
+            &document_panel.frame,
             Some("secure_document"),
             "secure_document",
         );
+        {
+            let document_panel = document_panel.clone();
+            lifecycle.on_refresh_i18n(move || document_panel.refresh_i18n());
+        }
         dynamic_stack.set_visible_child_name(Self::stack_name_for_secret_type(SecretType::Password));
 
         let stack_for_type = dynamic_stack.clone();
@@ -514,8 +517,7 @@
         let ssh_private_for_save = ssh_private_text.clone();
         let ssh_public_for_save = ssh_public_entry.clone();
         let ssh_passphrase_for_save = ssh_passphrase_entry.clone();
-        let secure_doc_for_save = secure_doc_path_entry.clone();
-        let secure_doc_mime_for_save = secure_doc_mime_entry.clone();
+        let document_for_save = document_panel.clone();
         let error_for_save = error_label.clone();
         let operation_for_save = operation.clone();
         let secret_for_save = Arc::clone(&secret_service);
@@ -636,9 +638,13 @@
                     }
                     SecretType::SecureDocument => {
                         metadata.insert(
-                            "document_mime".to_string(),
-                            Value::String(secure_doc_mime_for_save.text().trim().to_string()),
+                            heelonvault_core::services::document_policy::METADATA_MIME.to_string(),
+                            Value::String(document_for_save.mime_entry.text().trim().to_string()),
                         );
+                        // Replaced by the imported file description when a new file is chosen.
+                        for (key, value) in document_for_save.kept_metadata() {
+                            metadata.insert(key, value);
+                        }
                     }
                     SecretType::Password => {
                         let entered = password_for_save.text();
@@ -670,8 +676,22 @@
                         .text(&buffer.start_iter(), &buffer.end_iter(), false)
                         .to_string()
                 }
-                SecretType::SecureDocument => secure_doc_for_save.text().to_string(),
+                // The file is read and checked on the worker thread.
+                SecretType::SecureDocument => String::new(),
             };
+            let document_path = if matches!(selected_type, SecretType::SecureDocument) {
+                document_for_save.chosen_path()
+            } else {
+                None
+            };
+            if matches!(selected_type, SecretType::SecureDocument)
+                && document_path.is_none()
+                && !document_for_save.has_stored_document()
+            {
+                error_for_save.set_text(heelonvault_core::tr!("add-edit-error-document-required").as_str());
+                error_for_save.set_visible(true);
+                return;
+            }
             let secret_type = selected_type;
 
             if matches!(mode_for_save, DialogMode::Edit(_))
@@ -685,7 +705,8 @@
             if matches!(
                 mode_for_save,
                 DialogMode::Create | DialogMode::CreateInVault(_)
-            ) && secret_text.trim().is_empty()
+            ) && !matches!(selected_type, SecretType::SecureDocument)
+                && secret_text.trim().is_empty()
             {
                 error_for_save.set_text(heelonvault_core::tr!("add-edit-error-secret-required").as_str());
                 error_for_save.set_visible(true);
@@ -728,6 +749,18 @@
             };
             std::thread::spawn(move || {
                 let result = runtime_for_task.block_on(async move {
+                    // Read and check the chosen file first: nothing is written if it is refused.
+                    let (metadata_for_task, document_content) = match document_path {
+                        Some(path) => {
+                            let imported =
+                                heelonvault_core::services::document_policy::read_file(&path)?;
+                            (
+                                document::with_imported_metadata(metadata_for_task, &imported),
+                                Some(imported.content),
+                            )
+                        }
+                        None => (metadata_for_task, None),
+                    };
                     let target_vault_id = match mode_for_save {
                         DialogMode::CreateInVault(vid) => vid,
                         DialogMode::Create => {
@@ -833,14 +866,19 @@
                                     metadata_for_task,
                                     tags_for_task,
                                     expires_for_task,
-                                    SecretBox::new(Box::new(secret_payload)),
+                                    match document_content {
+                                        Some(content) => content,
+                                        None => SecretBox::new(Box::new(secret_payload)),
+                                    },
                                     vault_key,
                                 )
                                 .await
                                 .map(|_| ())
                         }
                         DialogMode::Edit(secret_id) => {
-                            let secret_to_update = if secret_payload.is_empty() {
+                            let secret_to_update = if document_content.is_some() {
+                                document_content
+                            } else if secret_payload.is_empty() {
                                 None
                             } else {
                                 Some(SecretBox::new(Box::new(secret_payload)))
@@ -880,12 +918,14 @@
                     }
                     Ok(Err(error)) => {
                         error!(error = %error, "secret save failed");
-                        let key = if matches!(error, heelonvault_core::errors::AppError::PasswordReused) {
-                            "add-edit-error-password-reused"
+                        let message = if matches!(error, heelonvault_core::errors::AppError::PasswordReused) {
+                            heelonvault_core::tr!("add-edit-error-password-reused")
+                        } else if let Some(message) = document::save_error_message(&error) {
+                            message
                         } else {
-                            "add-edit-error-save-failed"
+                            heelonvault_core::tr!("add-edit-error-save-failed")
                         };
-                        error_for_result.set_text(&heelonvault_core::i18n::tr(key));
+                        error_for_result.set_text(&message);
                         error_for_result.set_visible(true);
                     }
                     Err(_) => {
@@ -897,6 +937,50 @@
                 }
             });
         });
+
+        if let DialogMode::Edit(secret_id_for_export) = mode {
+            let operation = operation.clone();
+            let panel = document_panel.clone();
+            let secret_service = Arc::clone(&secret_service);
+            let vault_service = Arc::clone(&vault_service);
+            let runtime = runtime_handle.clone();
+            let master_key = Rc::clone(&editor_master_key);
+            let source_vault = Rc::clone(&source_vault_id_state);
+            let title_entry = title_entry.clone();
+            let lifecycle = lifecycle.clone();
+            document_panel.connect_export(move |destination| {
+                if !lifecycle.ready() {
+                    return;
+                }
+                let Some(vault_id) = *source_vault.borrow() else {
+                    return;
+                };
+                let Some(pending) = operation.begin() else {
+                    return;
+                };
+                let receiver = document::export_document(
+                    runtime.clone(),
+                    Arc::clone(&secret_service),
+                    Arc::clone(&vault_service),
+                    admin_user_id,
+                    master_key.borrow().clone(),
+                    vault_id,
+                    secret_id_for_export,
+                    title_entry.text().to_string(),
+                    destination,
+                );
+                let panel = panel.clone();
+                let lifecycle = lifecycle.clone();
+                glib::MainContext::default().spawn_local(async move {
+                    let result = pending.wait(receiver).await;
+                    if !lifecycle.active() {
+                        return;
+                    }
+                    let result = result.unwrap_or(Err(heelonvault_core::errors::AppError::Internal));
+                    panel.show_export_result(&result);
+                });
+            });
+        }
 
         if let DialogMode::Edit(secret_id_for_delete) = mode {
             let operation_for_delete = operation;
@@ -1159,7 +1243,7 @@
                 api_provider_entry.clone(),
                 ssh_public_entry.clone(),
                 ssh_passphrase_entry.clone(),
-                secure_doc_mime_entry.clone(),
+                document_panel.clone(),
                 health_access_check.clone(),
                 error_label.clone(),
                             Rc::clone(&source_vault_id_state),

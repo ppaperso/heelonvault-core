@@ -9,6 +9,7 @@ pub mod auto_backup;
 pub mod backup_application_service;
 pub mod backup_service;
 pub mod crypto_service;
+pub mod document_policy;
 pub mod import_service;
 pub mod ip_rate_limit_service;
 pub mod local_time_zone;

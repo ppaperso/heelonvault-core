@@ -242,6 +242,7 @@ mod native_gtk_tests {
         gtk4::gio::resources_register_include!("heelonvault.gresource")?;
         crate::ui::dialogs::add_edit_dialog::native_password_hint_scenario();
         crate::ui::dialogs::add_edit_dialog::native_password_panel_scenario()?;
+        crate::ui::dialogs::add_edit_dialog::native_document_panel_scenario()?;
         crate::ui::widgets::password_generator::native_generator_scenario()?;
         crate::ui::widgets::back_button::native_back_button_scenario()?;
         crate::ui::dialogs::add_edit_dialog::native_operation_scenario()?;

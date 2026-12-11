@@ -23,6 +23,9 @@ use heelonvault_core::models::{PasswordKind, SecretType};
 use heelonvault_core::services::secret_service::SecretService;
 use heelonvault_core::services::vault_service::VaultService;
 
+mod document;
+#[cfg(test)]
+pub(crate) use document::native_document_panel_scenario;
 mod lifecycle;
 mod operation;
 #[cfg(test)]
@@ -520,44 +523,6 @@ impl AddEditDialog {
         (frame, private_key_text, public_entry, passphrase_entry)
     }
 
-    fn build_secure_document_panel() -> (gtk4::Frame, gtk4::Entry, gtk4::Entry) {
-        let frame = gtk4::Frame::new(None);
-        frame.add_css_class("dialog-type-frame");
-
-        let box_widget = gtk4::Box::builder()
-            .orientation(Orientation::Vertical)
-            .spacing(8)
-            .margin_top(12)
-            .margin_bottom(12)
-            .margin_start(12)
-            .margin_end(12)
-            .build();
-
-        let (path_row, path_entry) = Self::build_labeled_entry(
-            heelonvault_core::tr!("add-edit-document-path-label").as_str(),
-            heelonvault_core::tr!("add-edit-document-path-placeholder").as_str(),
-            "dialog-document-path-entry",
-        );
-        let (mime_row, mime_entry) = Self::build_labeled_entry(
-            heelonvault_core::tr!("add-edit-document-mime-label").as_str(),
-            heelonvault_core::tr!("add-edit-document-mime-placeholder").as_str(),
-            "dialog-document-mime-entry",
-        );
-
-        let import_hint = gtk4::Label::new(Some(
-            heelonvault_core::tr!("add-edit-document-import-hint").as_str(),
-        ));
-        import_hint.add_css_class("field-hint");
-        import_hint.set_wrap(true);
-        import_hint.set_halign(Align::Start);
-
-        box_widget.append(&path_row);
-        box_widget.append(&mime_row);
-        box_widget.append(&import_hint);
-        frame.set_child(Some(&box_widget));
-        (frame, path_entry, mime_entry)
-    }
-
     #[allow(clippy::too_many_arguments)]
     fn setup_for_edit<TSecret, TVault>(
         runtime_handle: Handle,
@@ -582,7 +547,7 @@ impl AddEditDialog {
         api_provider_entry: gtk4::Entry,
         ssh_public_entry: gtk4::Entry,
         ssh_passphrase_entry: gtk4::Entry,
-        secure_doc_mime_entry: gtk4::Entry,
+        document_panel: document::DocumentPanel,
         health_access_check: gtk4::CheckButton,
         error_label: gtk4::Label,
         source_vault_id_state: Rc<std::cell::RefCell<Option<Uuid>>>,
@@ -756,12 +721,9 @@ impl AddEditDialog {
                                     .and_then(Value::as_str)
                                     .unwrap_or_default(),
                             );
-                            secure_doc_mime_entry.set_text(
-                                value
-                                    .get("document_mime")
-                                    .and_then(Value::as_str)
-                                    .unwrap_or_default(),
-                            );
+                            if matches!(item.secret_type, SecretType::SecureDocument) {
+                                document_panel.set_loaded(Some(&value));
+                            }
 
                             if matches!(item.secret_type, SecretType::Password) {
                                 password_panel.set_loaded_kind(PasswordKind::from_metadata(&value));
@@ -797,6 +759,9 @@ impl AddEditDialog {
                         }
                     } else {
                         validity_unlimited.set_active(item.expires_at.is_none());
+                        if matches!(item.secret_type, SecretType::SecureDocument) {
+                            document_panel.set_loaded(None);
+                        }
                     }
 
                     if let Some(value) = existing_password {
