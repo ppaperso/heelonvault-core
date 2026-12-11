@@ -11,6 +11,9 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changes
 
+- When editing, a secret's type can no longer be changed: only the button of
+  the current type stays visible and the row is disabled (the type is immutable
+  in the database). Creation still offers all four types.
 - Creating or editing a secret that is not a password (API token, SSH key,
   secure document) no longer shows the Username and URL fields, which only
   make sense for passwords. The "Incomplete" badge on a card no longer flags a

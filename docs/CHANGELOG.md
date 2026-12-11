@@ -11,6 +11,9 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 
 ### Modifications
 
+- En modification, le type d'un secret n'est plus changeable : seul le bouton
+  du type actuel reste visible et la rangée est désactivée (le type est
+  immuable en base). En création, les quatre types restent proposés.
 - La création et la modification d'un secret autre qu'un mot de passe (jeton
   API, clé SSH, document sécurisé) n'affichent plus les champs « Nom
   d'utilisateur » et « URL », qui n'ont de sens que pour les mots de passe. Le
