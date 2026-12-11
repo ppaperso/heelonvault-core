@@ -276,6 +276,33 @@
             });
         }
 
+        // In edit mode the type is immutable (`update_secret` takes no type): only
+        // the pill of the loaded type stays visible and the row is insensitive, so a
+        // secret can never appear to change type. Create mode keeps all four pills.
+        let is_edit_mode = matches!(mode, DialogMode::Edit(_));
+        if is_edit_mode {
+            type_pill_row.set_sensitive(false);
+            type_pill_api.set_visible(false);
+            type_pill_ssh.set_visible(false);
+            type_pill_doc.set_visible(false);
+        }
+        {
+            let pill_password = type_pill_password.clone();
+            let pill_api = type_pill_api.clone();
+            let pill_ssh = type_pill_ssh.clone();
+            let pill_doc = type_pill_doc.clone();
+            type_dropdown.connect_selected_notify(move |dropdown| {
+                if !is_edit_mode {
+                    return;
+                }
+                let selected = SecretType::from_dropdown_index(dropdown.selected());
+                pill_password.set_visible(matches!(selected, Some(SecretType::Password)));
+                pill_api.set_visible(matches!(selected, Some(SecretType::ApiToken)));
+                pill_ssh.set_visible(matches!(selected, Some(SecretType::SshKey)));
+                pill_doc.set_visible(matches!(selected, Some(SecretType::SecureDocument)));
+            });
+        }
+
         let (username_row, username_entry) = Self::build_labeled_entry(
             heelonvault_core::tr!("add-edit-field-login-label").as_str(),
             heelonvault_core::tr!("add-edit-field-login-placeholder").as_str(),
@@ -289,6 +316,22 @@
         let url_check =
             crate::ui::widgets::url_security::attach(&url_entry, &url_row, runtime_handle.clone());
         lifecycle.on_refresh_i18n(move || url_check.refresh_i18n());
+
+        // Login and URL only make sense for a password: hide the rows for the other
+        // types so the form never asks for irrelevant data. The entries keep their
+        // loaded values while hidden, so editing an existing item saves them unchanged.
+        {
+            let username_row = username_row.clone();
+            let url_row = url_row.clone();
+            type_dropdown.connect_selected_notify(move |dropdown| {
+                let is_password = matches!(
+                    SecretType::from_dropdown_index(dropdown.selected()),
+                    Some(SecretType::Password)
+                );
+                username_row.set_visible(is_password);
+                url_row.set_visible(is_password);
+            });
+        }
 
         let notes_label = gtk4::Label::new(Some(heelonvault_core::tr!("add-edit-field-notes-label").as_str()));
         notes_label.add_css_class("field-label");

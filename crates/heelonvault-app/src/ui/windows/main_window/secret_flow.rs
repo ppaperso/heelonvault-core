@@ -60,6 +60,18 @@ fn duplicate_flags(fingerprints: &[Option<SecretFingerprint>]) -> Vec<bool> {
         .collect()
 }
 
+/// "Incomplete" badge rule: a row is incomplete when it has no stored value or — for
+/// passwords only — when the login or URL is missing. Other secret types (API token,
+/// SSH key, secure document) have no use for these fields, so leaving them empty is
+/// not a defect and must not show the badge.
+fn is_incomplete_row(item: &SecretRowView) -> bool {
+    if !item.has_secret {
+        return true;
+    }
+    item.kind == SecretKind::Password
+        && (item.login.trim().is_empty() || item.url.trim().is_empty())
+}
+
 /// Mark reused passwords, then drop the fingerprints: they never leave the loader thread.
 fn finalize_rows(analyzed: Vec<(SecretRowView, Option<SecretFingerprint>)>) -> Vec<SecretRowView> {
     let (mut rows, fingerprints): (Vec<_>, Vec<_>) = analyzed.into_iter().unzip();
@@ -985,9 +997,7 @@ fn render_secret_rows<TSecret, TVault>(
             is_health_access: item.is_health_access,
             usage_count: usage_of(item).get(),
             is_duplicate,
-            is_incomplete: !item.has_secret
-                || item.login.trim().is_empty()
-                || item.url.trim().is_empty(),
+            is_incomplete: is_incomplete_row(item),
             is_shared_vault: item_shared,
             can_edit: !item_shared || item_can_write,
             can_delete: !item_shared || item_can_admin,
@@ -1325,9 +1335,7 @@ fn render_secret_rows<TSecret, TVault>(
                 is_weak: item.is_weak,
                 is_duplicate,
                 is_health: item.is_health_access,
-                is_incomplete: !item.has_secret
-                    || item.login.trim().is_empty()
-                    || item.url.trim().is_empty(),
+                is_incomplete: is_incomplete_row(item),
                 is_never_used: usage_count.get() == 0,
             },
         );
@@ -1397,5 +1405,78 @@ mod tests {
     fn an_open_session_copies_only_a_decrypted_secret() {
         assert_eq!(copy_decision(true, true), CopyDecision::Copy);
         assert_eq!(copy_decision(false, true), CopyDecision::Failed);
+    }
+
+    fn row_for_test(kind: SecretKind, has_secret: bool, login: &str, url: &str) -> SecretRowView {
+        SecretRowView {
+            secret_id: Uuid::nil(),
+            vault_id: Uuid::nil(),
+            icon_name: String::new(),
+            type_label: String::new(),
+            title: String::new(),
+            created_at: String::new(),
+            login: login.to_string(),
+            email: String::new(),
+            url: url.to_string(),
+            notes: String::new(),
+            category: String::new(),
+            tags: String::new(),
+            has_secret,
+            kind,
+            is_passphrase: false,
+            color_class: String::new(),
+            is_weak: false,
+            is_duplicate: false,
+            is_health_access: false,
+            usage_count: 0,
+            vault_name: String::new(),
+            vault_access: (false, false, false),
+        }
+    }
+
+    #[test]
+    fn incomplete_badge_requires_login_and_url_only_for_passwords() {
+        // Passwords: login or URL missing means incomplete.
+        assert!(is_incomplete_row(&row_for_test(
+            SecretKind::Password,
+            true,
+            "",
+            "https://example.fr"
+        )));
+        assert!(is_incomplete_row(&row_for_test(
+            SecretKind::Password,
+            true,
+            "user",
+            ""
+        )));
+        assert!(!is_incomplete_row(&row_for_test(
+            SecretKind::Password,
+            true,
+            "user",
+            "https://example.fr"
+        )));
+        // Other types: login and URL are irrelevant, never incomplete because of them.
+        for kind in [
+            SecretKind::ApiToken,
+            SecretKind::SshKey,
+            SecretKind::SecureDocument,
+        ] {
+            assert!(
+                !is_incomplete_row(&row_for_test(kind, true, "", "")),
+                "{kind:?}"
+            );
+        }
+        // A missing value is incomplete for every type.
+        for kind in [
+            SecretKind::Password,
+            SecretKind::ApiToken,
+            SecretKind::SshKey,
+            SecretKind::SecureDocument,
+        ] {
+            assert!(
+                is_incomplete_row(&row_for_test(kind, false, "user", "https://x")),
+                "{kind:?}"
+            );
+        }
     }
 }

@@ -24,6 +24,18 @@ fn find(widget: &gtk4::Widget, class: &str) -> Option<gtk4::Widget> {
     None
 }
 
+fn visible_type_pills(pill_row: &gtk4::Widget) -> usize {
+    let mut count = 0;
+    let mut child = pill_row.first_child();
+    while let Some(current) = child {
+        if current.has_css_class("add-edit-type-pill") && current.is_visible() {
+            count += 1;
+        }
+        child = current.next_sibling();
+    }
+    count
+}
+
 fn wait_until(complete: impl Fn() -> bool) -> Result<(), Box<dyn std::error::Error>> {
     let deadline = Instant::now() + Duration::from_secs(5);
     while !complete() {
@@ -70,6 +82,18 @@ where
     );
     wait_until(|| editor.state.ready())?;
     let root = editor.container.upcast_ref::<gtk4::Widget>();
+    // Edit mode: the type is immutable — the pill row is insensitive and only the
+    // pill of the loaded type stays visible.
+    let pill_row = find(root, "add-edit-type-pill-row").ok_or("missing type pill row")?;
+    assert!(
+        !pill_row.is_sensitive(),
+        "type pills are disabled in edit mode"
+    );
+    assert_eq!(
+        visible_type_pills(&pill_row),
+        1,
+        "only the loaded type's pill stays visible in edit mode"
+    );
     let kind = find(root, "password-kind-passphrase")
         .and_then(|widget| widget.downcast::<gtk4::ToggleButton>().ok())
         .ok_or("missing passphrase selector")?;
@@ -169,6 +193,16 @@ where
         } else {
             assert!(editor.state.ready());
             assert!(!editor.state.dirty());
+            let pill_row = find(root, "add-edit-type-pill-row").ok_or("missing type pill row")?;
+            assert!(
+                pill_row.is_sensitive(),
+                "create mode allows choosing the type"
+            );
+            assert_eq!(
+                visible_type_pills(&pill_row),
+                4,
+                "create mode offers all four types"
+            );
             if matches!(mode, DialogMode::CreateInVault(_)) {
                 let pills =
                     find(root, "add-edit-vault-pills-row").ok_or("missing vault choices")?;

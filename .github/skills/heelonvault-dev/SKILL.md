@@ -16,3 +16,6 @@ Follow its safety rules, architecture invariants and mandatory validation after
 each change. Load the linked development, release or GTK qualification
 reference only when relevant to the task. Keep shared rules in `AGENTS.md`, not
 in this skill.
+
+When the maintainer asks to commit, also sync: push the current branch to
+`origin` after the commit (see "Safe working procedure" in `AGENTS.md`).

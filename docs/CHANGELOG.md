@@ -11,6 +11,15 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 
 ### Modifications
 
+- En modification, le type d'un secret n'est plus changeable : seul le bouton
+  du type actuel reste visible et la rangée est désactivée (le type est
+  immuable en base). En création, les quatre types restent proposés.
+- La création et la modification d'un secret autre qu'un mot de passe (jeton
+  API, clé SSH, document sécurisé) n'affichent plus les champs « Nom
+  d'utilisateur » et « URL », qui n'ont de sens que pour les mots de passe. Le
+  badge « Incomplet » d'une carte ne signale plus l'absence de login ou d'URL
+  pour ces types : il ne concerne que les mots de passe, ou toute entrée sans
+  valeur enregistrée.
 - La modification d'un mot de passe distingue l'aperçu généré de la valeur
   prête à enregistrer. Les anciens mots de passe sont chiffrés et les dix
   derniers ne peuvent pas être réutilisés pour la même entrée. Une migration

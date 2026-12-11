@@ -25,6 +25,10 @@ CI, report the discrepancy rather than silently bypassing a gate.
 - Do not reset, clean, prune, rewrite history, delete branches, commit, push or
   merge unless requested. Never open or migrate a real user database to validate
   a change; use synthetic fixtures and temporary test databases.
+- When the maintainer asks to **commit**, that also means **sync**: push the
+  current branch to `origin` right after the commit (`git push -u origin
+  <branch>`). If the remote rejects the push (protected `main` requires a PR),
+  report it and use the branch + PR flow instead of bypassing the protection.
 - After each change, run checks appropriate to the affected files and behavior.
   Correct errors and warnings caused by or directly related to the change, then
   rerun the checks. Report exact commands/results, pre-existing failures,
