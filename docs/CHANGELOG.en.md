@@ -17,6 +17,15 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
   history starts with the first replacement after upgrading.
 - Custom `SecretRepository` implementations must implement the new history,
   rotation and password-move methods to support password updates and moves.
+- Secure documents are chosen with **Browse…** and their content is encrypted
+  in the vault (10 MB maximum), instead of storing only their path.
+  Executables, scripts, macro-enabled Office files, shortcuts and disk images
+  are refused, even when renamed. **Export…** restores a copy of the document;
+  the export is recorded in the audit log. Older entries keep their path until
+  the file is chosen again.
+- `heelonvault-core` adds `services::document_policy` and the
+  `AppError::DocumentRejected` variant; `SecretService` refuses an executable
+  document or a forbidden file type.
 
 ## [4.0.0] — 2026-12-10
 

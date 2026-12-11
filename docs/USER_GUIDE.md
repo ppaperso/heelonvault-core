@@ -100,7 +100,7 @@ cliquez sur une pastille pour lancer la recherche correspondante, par exemple
 | **Mot de passe** | Mot de passe ou phrase de passe, identifiant et informations du compte | Utilisez le générateur et l'indicateur de robustesse ; préférez une valeur unique par service. |
 | **Token API** | Token et fournisseur | Modifier le token dans HeelonVault ne le renouvelle pas chez le fournisseur. |
 | **Clé SSH** | Clé privée ; clé publique et phrase secrète si nécessaires | Ne confondez pas la clé publique à distribuer avec la clé privée à protéger. |
-| **Document sécurisé** | Chemin du document et type MIME éventuel | Le formulaire actuel enregistre le **chemin comme valeur secrète**, pas le contenu du fichier. Ce n'est pas une pièce jointe chiffrée ni une sauvegarde du document. |
+| **Document sécurisé** | Fichier choisi avec **Parcourir…** (ou chemin collé) ; type MIME proposé automatiquement | Le contenu du fichier est **chiffré dans le coffre** (10 Mo maximum). Les exécutables, scripts, fichiers Office à macros, raccourcis et images disque sont refusés, y compris s'ils sont renommés. **Exporter…** écrit une copie déchiffrée : supprimez-la après usage. |
 
 <!-- markdownlint-enable MD013 -->
 
@@ -160,8 +160,12 @@ quelques mots courants accolés restent signalés comme faibles.
 
 ![Édition d'une clé SSH fictive](images/user-guide/fr/editor-ssh.png)
 
-![Document sécurisé : référence à un chemin, sans import du
-fichier](images/user-guide/fr/editor-document.png)
+![Document sécurisé : fichier choisi puis chiffré dans le
+coffre](images/user-guide/fr/editor-document.png)
+
+Une entrée **Document sécurisé** créée avant l'import chiffré ne contient que
+le chemin du fichier. Ouvrez-la et choisissez le fichier pour le chiffrer dans
+le coffre.
 
 ### Consulter, copier et modifier
 
@@ -434,8 +438,9 @@ futurs exports. Gardez les anciennes associations fichier/phrase pour les
 sauvegardes déjà créées.
 
 Copier, imprimer ou enregistrer la phrase en TXT crée une autre copie sensible :
-le TXT n'est pas une sauvegarde chiffrée. Un export `.hvb` ne contient pas les
-fichiers simplement référencés par les entrées **Document sécurisé**.
+le TXT n'est pas une sauvegarde chiffrée. Un export `.hvb` contient les
+documents chiffrés dans le coffre, mais pas les fichiers simplement référencés
+par un chemin dans les anciennes entrées **Document sécurisé**.
 
 ### Restaurer et choisir un nouveau mot de passe
 

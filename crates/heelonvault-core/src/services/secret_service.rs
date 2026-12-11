@@ -8,6 +8,7 @@ use crate::models::{AuditAction, BlobStorage, SecretItem, SecretType};
 use crate::repositories::secret_repository::{PasswordMove, PasswordRotation, SecretRepository};
 use crate::services::audit_log_service::AuditLogService;
 use crate::services::crypto_service::{CryptoService, EncryptedPayload, NONCE_LEN};
+use crate::services::document_policy;
 
 pub(crate) fn decode_secret_payload(
     bytes: &SecretBox<Vec<u8>>,
@@ -173,6 +174,28 @@ where
 
         Ok(())
     }
+
+    /// Applies the document import policy to a secure document payload: the content must not
+    /// be executable and, when the metadata names the file, the name must be allowed.
+    fn validate_document(
+        secret_type: SecretType,
+        metadata_json: Option<&str>,
+        plaintext_secret: &SecretBox<Vec<u8>>,
+    ) -> Result<(), AppError> {
+        if !matches!(secret_type, SecretType::SecureDocument) {
+            return Ok(());
+        }
+        document_policy::check_content(plaintext_secret.expose_secret())?;
+        if let Some(name) = metadata_json
+            .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw).ok())
+            .as_ref()
+            .and_then(|value| value.get(document_policy::METADATA_NAME))
+            .and_then(serde_json::Value::as_str)
+        {
+            document_policy::check_name(name)?;
+        }
+        Ok(())
+    }
 }
 
 impl<TRepo, TCrypto, TAuditSvc> SecretService for SecretServiceImpl<TRepo, TCrypto, TAuditSvc>
@@ -193,6 +216,7 @@ where
         vault_key: SecretBox<Vec<u8>>,
     ) -> Result<SecretItem, AppError> {
         Self::validate_plaintext_secret(&plaintext_secret)?;
+        Self::validate_document(secret_type, metadata_json.as_deref(), &plaintext_secret)?;
 
         let blob_storage = Self::blob_storage_for_type(secret_type);
         let encrypted_payload = self
@@ -282,6 +306,7 @@ where
                 .get_by_id(secret_id)
                 .await?
                 .ok_or_else(|| AppError::NotFound("secret not found".to_string()))?;
+            Self::validate_document(item.secret_type, metadata_json.as_deref(), &plaintext)?;
             if matches!(item.secret_type, SecretType::Password) {
                 let current = self
                     .crypto_service
@@ -1413,5 +1438,52 @@ mod tests {
             Err(_) => return,
         };
         assert!(trash_b_after.is_empty());
+    }
+
+    #[tokio::test]
+    async fn secure_documents_follow_the_import_policy() {
+        use crate::services::document_policy::DocumentRejection;
+
+        let roundtrip =
+            assert_secret_roundtrip(SecretType::SecureDocument, b"%PDF-1.7 synthetic").await;
+        assert!(roundtrip.is_ok(), "a PDF document must be accepted");
+
+        let executable = assert_secret_roundtrip(SecretType::SecureDocument, b"MZ\x90\x00").await;
+        assert!(matches!(
+            executable,
+            Err(AppError::DocumentRejected(
+                DocumentRejection::ExecutableContent
+            ))
+        ));
+        // Other secret types are not documents: their content is not inspected.
+        assert!(
+            assert_secret_roundtrip(SecretType::ApiToken, b"#!token")
+                .await
+                .is_ok()
+        );
+
+        let service = SecretServiceImpl::new(
+            StubSecretRepository::default(),
+            StubCryptoService,
+            Arc::new(StubAuditLogService),
+        );
+        let named = service
+            .create_secret(
+                Uuid::new_v4(),
+                SecretType::SecureDocument,
+                Some("Outil".to_string()),
+                Some(r#"{"document_name":"setup.exe"}"#.to_string()),
+                None,
+                None,
+                SecretBox::new(Box::new(b"plain bytes".to_vec())),
+                SecretBox::new(Box::new(vec![7_u8; 32])),
+            )
+            .await;
+        assert!(matches!(
+            named,
+            Err(AppError::DocumentRejected(
+                DocumentRejection::BlockedExtension
+            ))
+        ));
     }
 }

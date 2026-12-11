@@ -19,6 +19,15 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 - Les implémentations personnalisées de `SecretRepository` doivent prendre en
   charge les nouvelles méthodes d'historique, de rotation et de déplacement
   pour modifier ou déplacer un mot de passe.
+- Les documents sécurisés se choisissent avec **Parcourir…** et leur contenu
+  est chiffré dans le coffre (10 Mo maximum), au lieu d'enregistrer seulement
+  leur chemin. Les exécutables, scripts, fichiers Office à macros, raccourcis
+  et images disque sont refusés, y compris renommés. **Exporter…** restaure
+  une copie du document ; l'export est journalisé. Les anciennes entrées
+  gardent leur chemin jusqu'à ce que le fichier soit choisi à nouveau.
+- `heelonvault-core` ajoute `services::document_policy` et la variante
+  `AppError::DocumentRejected` ; `SecretService` refuse un document exécutable
+  ou au type interdit.
 
 ## [4.0.0] — 2026-12-10
 

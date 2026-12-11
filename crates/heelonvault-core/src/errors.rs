@@ -121,6 +121,9 @@ pub enum AppError {
     Authorization(AccessDeniedReason),
     #[error("recovery error: {0}")]
     Recovery(RecoveryFailure),
+    /// A file refused by the secure document import policy.
+    #[error("document rejected: {0}")]
+    DocumentRejected(crate::services::document_policy::DocumentRejection),
     /// Accounts of an account-key vault cannot share vaults yet, so it holds a single account.
     #[error("this vault uses an account key and holds a single account")]
     SingleAccountVault,
