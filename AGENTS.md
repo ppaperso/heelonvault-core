@@ -9,7 +9,8 @@ file:
   the repo root is also auto-loaded by Vibe)
 - **Claude Code**: `CLAUDE.md` at the root (auto-loaded) and
   `.claude/skills/heelonvault-dev/SKILL.md`
-- **GitHub Copilot**: `.github/copilot-instructions.md`
+- **GitHub Copilot**: `.github/copilot-instructions.md` and
+  `.github/skills/heelonvault-dev/SKILL.md`
 
 When the project changes, edit **this file**; keep the per-agent files as
 pointers. Read this guide before editing; consult the linked references only as
@@ -24,9 +25,11 @@ CI, report the discrepancy rather than silently bypassing a gate.
 - Do not reset, clean, prune, rewrite history, delete branches, commit, push or
   merge unless requested. Never open or migrate a real user database to validate
   a change; use synthetic fixtures and temporary test databases.
-- Make scoped changes, run the relevant checks, and report exact
-  commands/results, skipped checks and remaining blockers. A passing build is
-  not proof of graphical or package certification.
+- After each change, run checks appropriate to the affected files and behavior.
+  Correct errors and warnings caused by or directly related to the change, then
+  rerun the checks. Report exact commands/results, pre-existing failures,
+  skipped checks and remaining blockers; do not claim success without evidence.
+  A passing build is not proof of graphical or package certification.
 
 ## Project snapshot
 
@@ -85,8 +88,33 @@ intentional dependency change.
 
 Integration tests live under `crates/heelonvault-core/tests/` (plus
 repo-consistency tests in `crates/heelonvault-app/tests/`:
-`release_consistency.rs`, `i18n_usage.rs`, …). Most integration tests spin up a
-real SQLite DB via `crates/heelonvault-core/tests/common/mod.rs`.
+`release_consistency.rs`, `i18n_usage.rs`, …). Reuse the stubs in
+`tests/common/mod.rs` or the migrated temporary SQLite fixtures in
+`tests/support/mod.rs`, as appropriate.
+
+## Rust engineering
+
+- Trace the affected call chain and invariants before changing it. Prefer
+  existing types and helpers, borrowed inputs and explicit ownership; avoid
+  needless clones, especially of sensitive data. Use exhaustive matches and
+  typed errors; propagate failures with context that never contains secrets.
+- Treat cancellation and concurrency as part of correctness. Do not hold
+  mutex or `RefCell` guards across `.await` unless the design requires and
+  documents it. Keep blocking I/O and CPU-heavy work off GTK's main thread
+  and Tokio executor workers; use a suitable worker or `spawn_blocking`.
+  Handle worker failures, cancellation and late results explicitly; dropping
+  a `spawn_blocking` handle does not stop work already running.
+- Use `SecretBox`, `SecretString` and `Zeroizing` where appropriate to limit
+  plaintext lifetime and copies; follow the security invariants below. Never
+  add sensitive values to `Debug` output, tracing fields or error messages.
+- For multi-step storage changes, preserve atomicity and reject stale writes
+  when concurrent updates can conflict. Add new SQLx migrations rather than
+  modifying applied ones. Test failures, rollback, concurrency, upgrades and
+  backup/restore where relevant, using synthetic data and temporary databases.
+- For public API changes, consider downstream implementations and behavior as
+  well as source compatibility. Check the baseline and number of checks
+  reported by `cargo semver-checks`: a successful run with zero applicable
+  checks is not evidence of compatibility. Report missing coverage explicitly.
 
 ## Non-negotiable rules
 
