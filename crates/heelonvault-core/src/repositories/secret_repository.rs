@@ -5,6 +5,28 @@ use secrecy::SecretBox;
 use sqlx::{Row, SqlitePool};
 use uuid::Uuid;
 
+/// An encrypted password rotation, guarded by the previously read ciphertext.
+pub struct PasswordRotation {
+    pub secret_id: Uuid,
+    pub vault_id: Uuid,
+    pub title: Option<String>,
+    pub metadata_json: Option<String>,
+    pub tags: Option<String>,
+    pub expires_at: Option<String>,
+    pub previous_blob: SecretBox<Vec<u8>>,
+    pub new_blob: SecretBox<Vec<u8>>,
+}
+
+/// Re-encryption of a password and its history for a vault move.
+pub struct PasswordMove {
+    pub secret_id: Uuid,
+    pub source_vault_id: Uuid,
+    pub target_vault_id: Uuid,
+    pub previous_blob: SecretBox<Vec<u8>>,
+    pub new_blob: SecretBox<Vec<u8>>,
+    pub history: Vec<SecretBox<Vec<u8>>>,
+}
+
 #[trait_variant::make(SecretRepository: Send)]
 pub trait LocalSecretRepository {
     async fn get_by_id(&self, secret_id: Uuid) -> Result<Option<SecretItem>, AppError>;
@@ -19,6 +41,8 @@ pub trait LocalSecretRepository {
         item: &SecretItem,
         encrypted_secret_blob: SecretBox<Vec<u8>>,
     ) -> Result<(), AppError>;
+    /// Updates ordinary metadata. Password kind and recipe follow the current value and
+    /// can only change as part of an atomic password rotation.
     async fn update_secret_metadata(
         &self,
         secret_id: Uuid,
@@ -43,6 +67,39 @@ pub trait LocalSecretRepository {
     async fn restore_secret(&self, secret_id: Uuid, vault_id: Uuid) -> Result<(), AppError>;
     async fn permanent_delete(&self, secret_id: Uuid, vault_id: Uuid) -> Result<(), AppError>;
     async fn empty_trash(&self, vault_id: Uuid) -> Result<usize, AppError>;
+    /// Returns encrypted previous passwords, newest first.
+    fn password_history(
+        &self,
+        _secret_id: Uuid,
+    ) -> impl std::future::Future<Output = Result<Vec<SecretBox<Vec<u8>>>, AppError>> + Send {
+        async {
+            Err(AppError::Storage(
+                "password history is not supported".to_string(),
+            ))
+        }
+    }
+    /// Replaces the current value and metadata, retaining the previous ciphertext atomically.
+    fn rotate_password(
+        &self,
+        _rotation: PasswordRotation,
+    ) -> impl std::future::Future<Output = Result<(), AppError>> + Send {
+        async {
+            Err(AppError::Storage(
+                "password rotation is not supported".to_string(),
+            ))
+        }
+    }
+    /// Moves a password and its encrypted history atomically.
+    fn move_password(
+        &self,
+        _movement: PasswordMove,
+    ) -> impl std::future::Future<Output = Result<(), AppError>> + Send {
+        async {
+            Err(AppError::Storage(
+                "password moves are not supported".to_string(),
+            ))
+        }
+    }
 }
 
 pub struct SqlxSecretRepository {
@@ -148,6 +205,101 @@ impl SqlxSecretRepository {
 }
 
 impl SecretRepository for SqlxSecretRepository {
+    async fn password_history(&self, secret_id: Uuid) -> Result<Vec<SecretBox<Vec<u8>>>, AppError> {
+        let rows = sqlx::query(
+            "SELECT encrypted_secret_blob FROM password_history WHERE secret_id = ?1 ORDER BY id DESC",
+        )
+        .bind(secret_id.to_string())
+        .fetch_all(&self.pool)
+        .await?;
+        rows.into_iter()
+            .map(|row| {
+                row.try_get("encrypted_secret_blob")
+                    .map(|blob| SecretBox::new(Box::new(blob)))
+                    .map_err(AppError::from)
+            })
+            .collect()
+    }
+
+    async fn rotate_password(&self, rotation: PasswordRotation) -> Result<(), AppError> {
+        let mut tx = self.pool.begin().await?;
+        let id = rotation.secret_id.to_string();
+        let result = sqlx::query(
+            "UPDATE secret_items SET title = ?1, metadata_json = ?2, tags = ?3,
+             expires_at = ?4, secret_blob = ?5, modified_at = CURRENT_TIMESTAMP
+             WHERE id = ?6 AND vault_id = ?7 AND secret_type = 'password'
+             AND deleted_at IS NULL AND secret_blob = ?8",
+        )
+        .bind(rotation.title)
+        .bind(rotation.metadata_json)
+        .bind(rotation.tags)
+        .bind(rotation.expires_at)
+        .bind(sqlx_bind_secret(&rotation.new_blob))
+        .bind(&id)
+        .bind(rotation.vault_id.to_string())
+        .bind(sqlx_bind_secret(&rotation.previous_blob))
+        .execute(&mut *tx)
+        .await?;
+        if result.rows_affected() != 1 {
+            return Err(AppError::Conflict(
+                "secret changed during password rotation".to_string(),
+            ));
+        }
+        sqlx::query(
+            "INSERT INTO password_history (secret_id, encrypted_secret_blob) VALUES (?1, ?2)",
+        )
+        .bind(&id)
+        .bind(sqlx_bind_secret(&rotation.previous_blob))
+        .execute(&mut *tx)
+        .await?;
+        sqlx::query(
+            "DELETE FROM password_history WHERE secret_id = ?1 AND id NOT IN
+             (SELECT id FROM password_history WHERE secret_id = ?1 ORDER BY id DESC LIMIT 10)",
+        )
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(())
+    }
+
+    async fn move_password(&self, movement: PasswordMove) -> Result<(), AppError> {
+        let mut tx = self.pool.begin().await?;
+        let id = movement.secret_id.to_string();
+        let result = sqlx::query(
+            "UPDATE secret_items SET vault_id = ?1, secret_blob = ?2
+             WHERE id = ?3 AND vault_id = ?4 AND secret_type = 'password'
+             AND deleted_at IS NULL AND secret_blob = ?5",
+        )
+        .bind(movement.target_vault_id.to_string())
+        .bind(sqlx_bind_secret(&movement.new_blob))
+        .bind(&id)
+        .bind(movement.source_vault_id.to_string())
+        .bind(sqlx_bind_secret(&movement.previous_blob))
+        .execute(&mut *tx)
+        .await?;
+        if result.rows_affected() != 1 {
+            return Err(AppError::Conflict(
+                "secret changed during vault move".to_string(),
+            ));
+        }
+        sqlx::query("DELETE FROM password_history WHERE secret_id = ?1")
+            .bind(&id)
+            .execute(&mut *tx)
+            .await?;
+        for blob in movement.history.into_iter().rev() {
+            sqlx::query(
+                "INSERT INTO password_history (secret_id, encrypted_secret_blob) VALUES (?1, ?2)",
+            )
+            .bind(&id)
+            .bind(sqlx_bind_secret(&blob))
+            .execute(&mut *tx)
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(())
+    }
+
     async fn get_by_id(&self, secret_id: Uuid) -> Result<Option<SecretItem>, AppError> {
         let row_opt = sqlx::query(
             "SELECT id, vault_id, secret_type, title, metadata_json, tags, expires_at, created_at, modified_at, usage_count, blob_storage, secret_blob, file_blob_ref, deleted_at
@@ -270,7 +422,19 @@ impl SecretRepository for SqlxSecretRepository {
         let result = sqlx::query(
             "UPDATE secret_items
              SET title = ?1,
-                 metadata_json = ?2,
+                 metadata_json = CASE
+                     WHEN secret_type != 'password' THEN ?2
+                     WHEN json_type(metadata_json, '$.password_kind') IS NULL
+                          AND json_type(metadata_json, '$.generator_recipe') IS NULL
+                     THEN json_remove(?2, '$.password_kind', '$.generator_recipe')
+                     ELSE json_patch(
+                         COALESCE(json_remove(?2, '$.password_kind', '$.generator_recipe'), '{}'),
+                         json_object(
+                             'password_kind', json_extract(metadata_json, '$.password_kind'),
+                             'generator_recipe', json_extract(metadata_json, '$.generator_recipe')
+                         )
+                     )
+                 END,
                  tags = ?3,
                  expires_at = ?4
              WHERE id = ?5 AND deleted_at IS NULL",

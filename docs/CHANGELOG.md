@@ -7,6 +7,19 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 
 ---
 
+## Non publié
+
+### Modifications
+
+- La modification d'un mot de passe distingue l'aperçu généré de la valeur
+  prête à enregistrer. Les anciens mots de passe sont chiffrés et les dix
+  derniers ne peuvent pas être réutilisés pour la même entrée. Une migration
+  est appliquée au premier lancement ; l'historique commence au premier
+  remplacement après la mise à jour.
+- Les implémentations personnalisées de `SecretRepository` doivent prendre en
+  charge les nouvelles méthodes d'historique, de rotation et de déplacement
+  pour modifier ou déplacer un mot de passe.
+
 ## [4.0.0] — 2026-12-10
 
 > Le dépôt privé `heelonvault-premium` est retiré : ce dépôt ne contient plus

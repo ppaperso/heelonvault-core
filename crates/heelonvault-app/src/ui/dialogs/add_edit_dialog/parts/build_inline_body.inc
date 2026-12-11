@@ -1,5 +1,5 @@
 {
-        let on_saved: Rc<dyn Fn(String)> = Rc::new(on_saved);
+        let on_saved: Rc<dyn Fn(String, bool)> = Rc::new(on_saved);
     let on_deleted: Rc<dyn Fn(String)> = Rc::new(on_deleted);
         let on_cancel: Rc<dyn Fn()> = Rc::new(on_cancel);
         let editor_master_key = Rc::new(std::cell::RefCell::new(zeroize::Zeroizing::new(admin_master_key)));
@@ -440,7 +440,7 @@
                     initial_password_snapshot_for_check
                         .borrow()
                         .as_ref()
-                        .map(|value| value == &password_raw)
+                        .map(|value| value == password_text.as_str())
                         .unwrap_or(false)
                 } else {
                     false
@@ -526,6 +526,7 @@
         let mode_for_save = mode;
         let admin_master_for_save_seed = Rc::clone(&editor_master_key);
         let initial_password_snapshot_for_save = Rc::clone(&initial_password_snapshot);
+        let source_vault_for_save = Rc::clone(&source_vault_id_state);
         let selected_target_vault_for_save = Rc::clone(&target_vault_id_state);
         let lifecycle_for_save = lifecycle.clone();
         save_button.connect_clicked(move |_| {
@@ -552,6 +553,30 @@
                 error_for_save.set_visible(true);
                 return;
             };
+            if matches!(selected_type, SecretType::Password) {
+                if password_panel_for_save.generator.is_open() {
+                    error_for_save.set_text(heelonvault_core::tr!("generator-error-preview-pending").as_str());
+                    error_for_save.set_visible(true);
+                    return;
+                }
+                let entered = password_for_save.text();
+                let unchanged = matches!(mode_for_save, DialogMode::Edit(_))
+                    && (entered.is_empty()
+                        || initial_password_snapshot_for_save.borrow().as_ref()
+                            .is_some_and(|initial| initial == entered.as_str()));
+                if unchanged && password_panel_for_save.kind() != password_panel_for_save.loaded_kind.get() {
+                    error_for_save.set_text(heelonvault_core::tr!("generator-error-kind-unchanged").as_str());
+                    error_for_save.set_visible(true);
+                    return;
+                }
+                if !unchanged && matches!(mode_for_save, DialogMode::Edit(_))
+                    && *source_vault_for_save.borrow() != *selected_target_vault_for_save.borrow()
+                {
+                    error_for_save.set_text(heelonvault_core::tr!("add-edit-error-move-password").as_str());
+                    error_for_save.set_visible(true);
+                    return;
+                }
+            }
             let category = category_for_save.text().trim().to_string();
             let tags_value = tags_for_save.text().trim().to_string();
             let username = username_for_save.text().trim().to_string();
@@ -622,7 +647,7 @@
                                 || initial_password_snapshot_for_save
                                     .borrow()
                                     .as_ref()
-                                    .is_some_and(|initial| initial.trim() == entered.trim()));
+                                    .is_some_and(|initial| initial == entered.as_str()));
                         for (key, value) in password_panel_for_save.metadata_entries(
                             password_unchanged,
                             loaded_recipe_for_save.borrow().as_ref(),
@@ -652,7 +677,7 @@
             if matches!(mode_for_save, DialogMode::Edit(_))
                 && matches!(selected_type, SecretType::Password)
                 && let Some(initial_value) = initial_password_snapshot_for_save.borrow().as_ref()
-                && secret_text.trim() == initial_value.trim()
+                && secret_text == *initial_value
             {
                 secret_text.clear();
             }
@@ -686,6 +711,8 @@
             };
             let expires_for_task = expires_at.clone();
             let secret_payload = secret_text.into_bytes();
+            let password_changed = matches!(mode_for_save, DialogMode::Edit(_))
+                && matches!(secret_type, SecretType::Password) && !secret_payload.is_empty();
 
             // ── CNIL: build audit detail for update_secret ──────────────
             let audit_detail_for_task = match mode_for_save {
@@ -848,13 +875,17 @@
                 match result {
                     Ok(Ok(_)) => {
                         lifecycle.mark_saved();
-                        on_saved_for_result(title_for_result);
+                        on_saved_for_result(title_for_result, password_changed);
                         on_cancel_for_result();
                     }
                     Ok(Err(error)) => {
                         error!(error = %error, "secret save failed");
-                        error_for_result
-                            .set_text(heelonvault_core::tr!("add-edit-error-save-failed").as_str());
+                        let key = if matches!(error, heelonvault_core::errors::AppError::PasswordReused) {
+                            "add-edit-error-password-reused"
+                        } else {
+                            "add-edit-error-save-failed"
+                        };
+                        error_for_result.set_text(&heelonvault_core::i18n::tr(key));
                         error_for_result.set_visible(true);
                     }
                     Err(_) => {

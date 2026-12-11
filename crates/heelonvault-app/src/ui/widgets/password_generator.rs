@@ -50,6 +50,8 @@ struct Inner {
     target: glib::WeakRef<gtk4::PasswordEntry>,
     kind: Cell<PasswordKind>,
     preview: gtk4::Label,
+    preview_hint: gtk4::Label,
+    applied_status: gtk4::Label,
     entropy: gtk4::Label,
     regenerate: gtk4::Button,
     use_button: gtk4::Button,
@@ -336,8 +338,13 @@ impl PasswordGenerator {
 
         let use_button = gtk4::Button::new();
         use_button.add_css_class("suggested-action");
+        use_button.add_css_class("password-generator-use");
         use_button.set_halign(gtk4::Align::End);
 
+        let preview_hint = hint_label();
+        let applied_status = hint_label();
+        applied_status.set_visible(false);
+        panel.append(&preview_hint);
         panel.append(&preview_row);
         panel.append(&entropy);
         panel.append(&options);
@@ -357,6 +364,8 @@ impl PasswordGenerator {
                 target: target.downgrade(),
                 kind: Cell::new(PasswordKind::Password),
                 preview,
+                preview_hint,
+                applied_status,
                 entropy,
                 regenerate,
                 use_button,
@@ -481,12 +490,17 @@ impl PasswordGenerator {
                 && !inner.applying.get()
             {
                 inner.applied.borrow_mut().take();
+                inner.applied_status.set_visible(false);
             }
         });
     }
 
     pub fn widget(&self) -> &gtk4::Revealer {
         &self.inner.revealer
+    }
+
+    pub fn applied_status(&self) -> &gtk4::Label {
+        &self.inner.applied_status
     }
 
     pub fn is_open(&self) -> bool {
@@ -568,6 +582,7 @@ impl PasswordGenerator {
     pub fn wipe(&self) {
         self.clear_candidate();
         self.inner.applied.borrow_mut().take();
+        self.inner.applied_status.set_visible(false);
         self.inner.revealer.set_reveal_child(false);
     }
 
@@ -735,6 +750,7 @@ impl PasswordGenerator {
         drop(text);
         drop(candidate);
         *inner.applied.borrow_mut() = Some(self.recipe());
+        inner.applied_status.set_visible(true);
         if !cfg!(test) {
             view_preferences::persist_generator_recipes(
                 &self.password_recipe(),
@@ -746,6 +762,12 @@ impl PasswordGenerator {
 
     pub fn refresh_i18n(&self) {
         let inner = &self.inner;
+        inner
+            .preview_hint
+            .set_label(&heelonvault_core::tr!("generator-preview-pending"));
+        inner
+            .applied_status
+            .set_label(&heelonvault_core::tr!("generator-applied-pending"));
         inner
             .regenerate
             .set_label(&heelonvault_core::tr!("generator-regenerate"));
