@@ -128,12 +128,25 @@ par la CNIL pour un mot de passe utilisé seul : la longueur ou le nombre de mot
 minimum s'ajuste aux options choisies. Les réglages par défaut dépassent 100
 bits.
 
-**Régénérer** propose une autre valeur ; **Utiliser** la place dans le champ. Si
-le champ contient déjà une valeur différente, l'application demande confirmation
-avant de la remplacer. Les derniers réglages utilisés sont mémorisés sur cet
-ordinateur (jamais la valeur générée). Quand une valeur générée est enregistrée,
-ses réglages le sont aussi : en modification, le générateur reprend ces réglages
-pour renouveler la valeur à l'identique.
+**Régénérer** propose une autre valeur ; **Utiliser cette valeur** la place dans
+le champ. L'aperçu n'est pas enregistré tant qu'il n'est pas appliqué : utilisez
+la valeur ou fermez le générateur avant d'enregistrer. Si le champ contient déjà
+une valeur différente, l'application demande confirmation avant de la remplacer.
+Les derniers réglages utilisés sont mémorisés sur cet ordinateur (jamais la
+valeur générée). Quand une valeur générée est enregistrée, ses réglages le sont
+aussi : en modification, le générateur les reprend pour renouveler la valeur.
+
+En modification, laissez le champ vide pour conserver la valeur actuelle, ou
+saisissez ou générez une valeur de remplacement. Pour changer de type, une
+nouvelle valeur est également nécessaire. Enregistrez, puis modifiez le mot de
+passe sur le site concerné : HeelonVault ne le fait pas à votre place. Pour
+déplacer une entrée et changer son mot de passe, procédez en deux étapes.
+
+Seule la valeur actuelle est copiée. Les dix valeurs précédentes sont
+conservées chiffrées avec l'entrée et ne peuvent pas être réutilisées pour
+celle-ci. L'historique commence au premier remplacement : les valeurs plus
+anciennes ne peuvent pas être reconstituées. Il suit l'entrée lors d'un
+déplacement et figure dans les sauvegardes chiffrées du coffre.
 
 Vous pouvez toujours saisir ou coller une valeur vous-même, par exemple pour
 respecter les règles d'un site. L'indicateur de robustesse affiche alors les

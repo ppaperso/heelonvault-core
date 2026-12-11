@@ -107,6 +107,8 @@ pub enum AppError {
     NotFound(String),
     #[error("conflict: {0}")]
     Conflict(String),
+    #[error("password was already used for this secret")]
+    PasswordReused,
     #[error("storage error: {0}")]
     Storage(String),
     #[error("database error: {0}")]

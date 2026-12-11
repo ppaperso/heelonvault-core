@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 use crate::errors::AppError;
 use crate::models::{AuditAction, BlobStorage, SecretItem, SecretType};
-use crate::repositories::secret_repository::SecretRepository;
+use crate::repositories::secret_repository::{PasswordMove, PasswordRotation, SecretRepository};
 use crate::services::audit_log_service::AuditLogService;
 use crate::services::crypto_service::{CryptoService, EncryptedPayload, NONCE_LEN};
 
@@ -275,16 +275,55 @@ where
         vault_key: SecretBox<Vec<u8>>,
         audit_detail: Option<String>,
     ) -> Result<(), AppError> {
-        self.secret_repo
-            .update_secret_metadata(secret_id, title, metadata_json, tags, expires_at)
-            .await?;
-
         if let Some(plaintext) = plaintext_secret {
             Self::validate_plaintext_secret(&plaintext)?;
-            let encrypted_payload = self.crypto_service.encrypt(&plaintext, &vault_key).await?;
-            let serialized_payload = Self::serialize_payload(&encrypted_payload);
+            let item = self
+                .secret_repo
+                .get_by_id(secret_id)
+                .await?
+                .ok_or_else(|| AppError::NotFound("secret not found".to_string()))?;
+            if matches!(item.secret_type, SecretType::Password) {
+                let current = self
+                    .crypto_service
+                    .decrypt(&Self::deserialize_payload(&item.secret_blob)?, &vault_key)
+                    .await?;
+                if current.expose_secret() == plaintext.expose_secret() {
+                    return Err(AppError::PasswordReused);
+                }
+                for blob in self.secret_repo.password_history(secret_id).await? {
+                    let previous = self
+                        .crypto_service
+                        .decrypt(&Self::deserialize_payload(&blob)?, &vault_key)
+                        .await?;
+                    if previous.expose_secret() == plaintext.expose_secret() {
+                        return Err(AppError::PasswordReused);
+                    }
+                }
+                let encrypted = self.crypto_service.encrypt(&plaintext, &vault_key).await?;
+                self.secret_repo
+                    .rotate_password(PasswordRotation {
+                        secret_id,
+                        vault_id: item.vault_id,
+                        title,
+                        metadata_json,
+                        tags,
+                        expires_at,
+                        previous_blob: item.secret_blob,
+                        new_blob: Self::serialize_payload(&encrypted),
+                    })
+                    .await?;
+            } else {
+                self.secret_repo
+                    .update_secret_metadata(secret_id, title, metadata_json, tags, expires_at)
+                    .await?;
+                let encrypted_payload = self.crypto_service.encrypt(&plaintext, &vault_key).await?;
+                self.secret_repo
+                    .update_secret_blob(secret_id, Self::serialize_payload(&encrypted_payload))
+                    .await?;
+            }
+        } else {
             self.secret_repo
-                .update_secret_blob(secret_id, serialized_payload)
+                .update_secret_metadata(secret_id, title, metadata_json, tags, expires_at)
                 .await?;
         }
 
@@ -376,9 +415,34 @@ where
             .await?;
         let serialized_payload = Self::serialize_payload(&encrypted_for_target);
 
-        self.secret_repo
-            .move_secret_to_vault(secret_id, target_vault_id, serialized_payload)
-            .await
+        if matches!(item.secret_type, SecretType::Password) {
+            let mut history = Vec::new();
+            for blob in self.secret_repo.password_history(secret_id).await? {
+                let previous = self
+                    .crypto_service
+                    .decrypt(&Self::deserialize_payload(&blob)?, &source_vault_key)
+                    .await?;
+                let encrypted = self
+                    .crypto_service
+                    .encrypt(&previous, &target_vault_key)
+                    .await?;
+                history.push(Self::serialize_payload(&encrypted));
+            }
+            self.secret_repo
+                .move_password(PasswordMove {
+                    secret_id,
+                    source_vault_id: item.vault_id,
+                    target_vault_id,
+                    previous_blob: item.secret_blob,
+                    new_blob: serialized_payload,
+                    history,
+                })
+                .await
+        } else {
+            self.secret_repo
+                .move_secret_to_vault(secret_id, target_vault_id, serialized_payload)
+                .await
+        }
     }
 
     async fn list_by_vault(&self, vault_id: Uuid) -> Result<Vec<SecretItem>, AppError> {
@@ -504,7 +568,7 @@ mod tests {
     use super::{DecryptedSecret, SecretService, SecretServiceImpl};
     use crate::errors::AppError;
     use crate::models::{AuditAction, AuditLogEntry, BlobStorage, SecretItem, SecretType};
-    use crate::repositories::secret_repository::SecretRepository;
+    use crate::repositories::secret_repository::{PasswordMove, SecretRepository};
     use crate::services::audit_log_service::AuditLogService;
     use crate::services::crypto_service::{CryptoService, EncryptedPayload, NONCE_LEN};
     use secrecy::{ExposeSecret, SecretBox, SecretString};
@@ -542,6 +606,36 @@ mod tests {
     }
 
     impl SecretRepository for StubSecretRepository {
+        async fn password_history(
+            &self,
+            _secret_id: Uuid,
+        ) -> Result<Vec<SecretBox<Vec<u8>>>, AppError> {
+            Ok(Vec::new())
+        }
+
+        async fn move_password(&self, movement: PasswordMove) -> Result<(), AppError> {
+            if !movement.history.is_empty() {
+                return Err(AppError::Storage(
+                    "stub does not support history".to_string(),
+                ));
+            }
+            let mut items = self.lock_items()?;
+            let item = items
+                .get_mut(&movement.secret_id)
+                .ok_or_else(|| AppError::Storage("secret not found for move".to_string()))?;
+            if item.deleted
+                || item.vault_id != movement.source_vault_id
+                || item.blob != *movement.previous_blob.expose_secret()
+            {
+                return Err(AppError::Conflict(
+                    "secret changed during vault move".to_string(),
+                ));
+            }
+            item.vault_id = movement.target_vault_id;
+            item.blob = movement.new_blob.expose_secret().clone();
+            Ok(())
+        }
+
         async fn get_by_id(&self, secret_id: Uuid) -> Result<Option<SecretItem>, AppError> {
             let items = self.lock_items()?;
             let item_opt = items.get(&secret_id);

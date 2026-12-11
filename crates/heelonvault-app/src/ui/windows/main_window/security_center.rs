@@ -1524,7 +1524,7 @@ pub(super) mod tests {
                     Rc::new(Cell::new(false)),
                     Rc::new(Cell::new(0)),
                     || {},
-                    |_| {},
+                    |_, _| {},
                     |_| {},
                 );
                 fn choose_type(widget: &gtk4::Widget, index: u32) -> bool {

@@ -112,9 +112,13 @@ where
                 {
                     let refresh_after_save = Rc::clone(&deps.refresh_entries);
                     let toast_overlay = deps.toast_overlay.clone();
-                    move |saved_title: String| {
+                    move |saved_title: String, password_changed: bool| {
                         refresh_after_save();
-                        let message = messages::toast_secret_saved(saved_title.as_str());
+                        let message = if password_changed {
+                            heelonvault_core::tr!("toast-password-updated")
+                        } else {
+                            messages::toast_secret_saved(saved_title.as_str())
+                        };
                         toast_overlay.add_toast(crate::ui::toast::plain(message.as_str()));
                     }
                 },

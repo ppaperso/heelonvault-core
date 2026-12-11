@@ -80,6 +80,7 @@ pub(crate) struct PasswordPanel {
     kind_passphrase: gtk4::ToggleButton,
     generate_button: gtk4::ToggleButton,
     pub(crate) generator: PasswordGenerator,
+    loaded_kind: Rc<std::cell::Cell<PasswordKind>>,
 }
 
 impl PasswordPanel {
@@ -98,6 +99,11 @@ impl PasswordPanel {
         }
     }
 
+    fn set_loaded_kind(&self, kind: PasswordKind) {
+        self.loaded_kind.set(kind);
+        self.set_kind(kind);
+    }
+
     /// Kind and generator recipe to store in the item metadata. The recipe is kept only when
     /// the value comes from the generator (`applied`) or is unchanged (`loaded`).
     pub(crate) fn metadata_entries(
@@ -107,12 +113,22 @@ impl PasswordPanel {
     ) -> Vec<(String, Value)> {
         let mut entries = vec![(
             PasswordKind::METADATA_KEY.to_string(),
-            Value::String(self.kind().as_metadata_value().to_string()),
+            Value::String(
+                if password_unchanged {
+                    self.loaded_kind.get()
+                } else {
+                    self.kind()
+                }
+                .as_metadata_value()
+                .to_string(),
+            ),
         )];
-        let recipe = match self.generator.applied_recipe() {
-            Some(recipe) => serde_json::to_value(recipe).ok(),
-            None if password_unchanged => loaded_recipe.cloned(),
-            None => None,
+        let recipe = if password_unchanged {
+            loaded_recipe.cloned()
+        } else {
+            self.generator
+                .applied_recipe()
+                .and_then(|recipe| serde_json::to_value(recipe).ok())
         };
         if let Some(recipe) = recipe {
             entries.push((PasswordKind::RECIPE_METADATA_KEY.to_string(), recipe));
@@ -237,7 +253,7 @@ impl AddEditDialog {
         operation_busy: Rc<std::cell::Cell<bool>>,
         critical_operations: Rc<std::cell::Cell<u32>>,
         on_cancel: impl Fn() + 'static,
-        on_saved: impl Fn(String) + 'static,
+        on_saved: impl Fn(String, bool) + 'static,
         on_deleted: impl Fn(String) + 'static,
     ) -> AddEditInlineView
     where
@@ -293,6 +309,8 @@ impl AddEditDialog {
         // generator the panel shows.
         let kind_password = gtk4::ToggleButton::new();
         let kind_passphrase = gtk4::ToggleButton::new();
+        kind_password.add_css_class("password-kind-password");
+        kind_passphrase.add_css_class("password-kind-passphrase");
         for button in [&kind_password, &kind_passphrase] {
             button.add_css_class("add-edit-type-pill");
             button.add_css_class("password-kind-pill");
@@ -322,6 +340,7 @@ impl AddEditDialog {
             .show_peek_icon(true)
             .hexpand(true)
             .build();
+        password_entry.add_css_class("password-value-entry");
 
         let generator = PasswordGenerator::new(&password_entry);
         let generate_button = gtk4::ToggleButton::new();
@@ -371,6 +390,7 @@ impl AddEditDialog {
         box_widget.append(&label_row);
         box_widget.append(&password_row);
         box_widget.append(generator.widget());
+        box_widget.append(generator.applied_status());
         if matches!(mode, DialogMode::Edit(_)) && !show_passwords_in_edit {
             let hint_wrap = gtk4::Box::builder()
                 .orientation(Orientation::Horizontal)
@@ -409,6 +429,7 @@ impl AddEditDialog {
             kind_passphrase,
             generate_button,
             generator,
+            loaded_kind: Rc::new(std::cell::Cell::new(PasswordKind::Password)),
         };
         panel.refresh_i18n();
         panel
@@ -743,7 +764,7 @@ impl AddEditDialog {
                             );
 
                             if matches!(item.secret_type, SecretType::Password) {
-                                password_panel.set_kind(PasswordKind::from_metadata(&value));
+                                password_panel.set_loaded_kind(PasswordKind::from_metadata(&value));
                                 if let Some(recipe) = value.get(PasswordKind::RECIPE_METADATA_KEY)
                                 {
                                     if let Ok(parsed) = serde_json::from_value::<

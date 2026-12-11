@@ -117,12 +117,24 @@ bits**, the minimum recommended by the French data protection authority (CNIL)
 for a password used alone: the minimum length or number of words adapts to the
 selected options. The defaults exceed 100 bits.
 
-**Regenerate** proposes another value; **Use** puts it in the field. If the
-field already holds a different value, the application asks for confirmation
-before replacing it. The last settings used are remembered on this computer
-(never the generated value). When a generated value is saved, its settings are
-saved too: when editing, the generator reuses them so you can renew the value
-the same way.
+**Regenerate** proposes another value; **Use this value** puts it in the field.
+The preview is not saved until it is applied: use it or close the generator
+before saving. If the field already holds a different value, the application
+asks for confirmation before replacing it. The last settings used are
+remembered on this computer (never the generated value). When a generated value
+is saved, its settings are saved too: when editing, the generator reuses them
+so you can renew the value the same way.
+
+When editing, leave the password field empty to keep the current value, or
+enter or generate a replacement. A change of kind also requires a replacement
+value. Save the change, then change the password on the associated website:
+HeelonVault does not do that for you. To move an entry and change its password,
+perform these operations separately.
+
+Only the current value is copied. The previous ten values are kept encrypted
+with the entry and cannot be reused for it. The history starts when a password
+is first replaced; older values cannot be recovered retroactively. It follows
+the entry when moved and is included in encrypted vault backups.
 
 You can still type or paste a value yourself, for example to meet a site's
 rules. The strength indicator then shows the character classes present, or the

@@ -7,6 +7,17 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ---
 
+## Unreleased
+
+### Changes
+
+- Password editing now distinguishes a generated preview from the value ready
+  to save. Previous passwords are encrypted and the latest ten cannot be
+  reused for the same entry. A database migration is applied on first launch;
+  history starts with the first replacement after upgrading.
+- Custom `SecretRepository` implementations must implement the new history,
+  rotation and password-move methods to support password updates and moves.
+
 ## [4.0.0] — 2026-12-10
 
 > The private `heelonvault-premium` repository is removed: this repository now

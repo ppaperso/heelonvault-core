@@ -52,6 +52,92 @@ where
         "Second editor test vault",
         secrecy::SecretBox::new(Box::new(vec![1; 32])),
     ))?;
+    let saved = Rc::new(Cell::new(false));
+    let saved_callback = Rc::clone(&saved);
+    let editor = AddEditDialog::build_inline(
+        runtime.handle().clone(),
+        Arc::clone(&secrets),
+        Arc::clone(&vaults),
+        user_id,
+        vec![1; 32],
+        false,
+        DialogMode::Edit(secret_id),
+        Rc::new(Cell::new(false)),
+        Rc::new(Cell::new(0)),
+        || {},
+        move |_, changed| saved_callback.set(changed),
+        |_| {},
+    );
+    wait_until(|| editor.state.ready())?;
+    let root = editor.container.upcast_ref::<gtk4::Widget>();
+    let kind = find(root, "password-kind-passphrase")
+        .and_then(|widget| widget.downcast::<gtk4::ToggleButton>().ok())
+        .ok_or("missing passphrase selector")?;
+    let generate = find(root, "password-generator-toggle")
+        .and_then(|widget| widget.downcast::<gtk4::ToggleButton>().ok())
+        .ok_or("missing generator")?;
+    let use_value = find(root, "password-generator-use")
+        .and_then(|widget| widget.downcast::<gtk4::Button>().ok())
+        .ok_or("missing use button")?;
+    let entry = find(root, "password-value-entry")
+        .and_then(|widget| widget.downcast::<gtk4::PasswordEntry>().ok())
+        .ok_or("missing password entry")?;
+    let save = find(root, "primary-pill")
+        .and_then(|widget| widget.downcast::<gtk4::Button>().ok())
+        .ok_or("missing save button")?;
+    let error = find(root, "form-error")
+        .and_then(|widget| widget.downcast::<gtk4::Label>().ok())
+        .ok_or("missing error label")?;
+    kind.set_active(true);
+    save.emit_clicked();
+    assert_eq!(
+        error.label().as_str(),
+        heelonvault_core::tr!("generator-error-kind-unchanged")
+    );
+    generate.set_active(true);
+    save.emit_clicked();
+    assert_eq!(
+        error.label().as_str(),
+        heelonvault_core::tr!("generator-error-preview-pending")
+    );
+    assert!(entry.text().is_empty());
+    generate.set_active(false);
+    assert!(entry.text().is_empty());
+    generate.set_active(true);
+    use_value.emit_clicked();
+    let generated = entry.text().to_string();
+    assert!(!generated.is_empty());
+    assert!(!generate.is_active());
+    save.emit_clicked();
+    wait_until(|| saved.get())?;
+    editor.state.discard();
+
+    let reopened = AddEditDialog::build_inline(
+        runtime.handle().clone(),
+        Arc::clone(&secrets),
+        Arc::clone(&vaults),
+        user_id,
+        vec![1; 32],
+        true,
+        DialogMode::Edit(secret_id),
+        Rc::new(Cell::new(false)),
+        Rc::new(Cell::new(0)),
+        || {},
+        |_, _| {},
+        |_| {},
+    );
+    wait_until(|| reopened.state.ready())?;
+    let root = reopened.container.upcast_ref::<gtk4::Widget>();
+    let entry = find(root, "password-value-entry")
+        .and_then(|widget| widget.downcast::<gtk4::PasswordEntry>().ok())
+        .ok_or("missing reopened password")?;
+    let kind = find(root, "password-kind-passphrase")
+        .and_then(|widget| widget.downcast::<gtk4::ToggleButton>().ok())
+        .ok_or("missing reopened passphrase selector")?;
+    assert_eq!(entry.text().as_str(), generated);
+    assert!(kind.is_active());
+    reopened.state.discard();
+
     for mode in [
         DialogMode::Create,
         DialogMode::CreateInVault(second_vault.id),
@@ -68,7 +154,7 @@ where
             Rc::new(Cell::new(false)),
             Rc::new(Cell::new(0)),
             || {},
-            |_| {},
+            |_, _| {},
             |_| {},
         );
         let root = editor.container.upcast_ref::<gtk4::Widget>();
@@ -119,7 +205,7 @@ where
             Rc::clone(&busy),
             Rc::clone(&critical),
             move || on_cancel.set(on_cancel.get() + 1),
-            move |_| on_saved.set(on_saved.get() + 1),
+            move |_, _| on_saved.set(on_saved.get() + 1),
             |_| {},
         );
         assert!(!editor.state.ready());
@@ -185,7 +271,7 @@ where
         Rc::new(Cell::new(false)),
         Rc::new(Cell::new(0)),
         || {},
-        |_| {},
+        |_, _| {},
         |_| {},
     );
     editor.state.discard();
