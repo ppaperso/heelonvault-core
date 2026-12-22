@@ -619,10 +619,15 @@ impl AddEditDialog {
                             SecretBox::new(Box::new(vault_key.expose_secret().clone())),
                         )
                         .await?;
-                    Some(zeroize::Zeroizing::new(
-                        String::from_utf8(decrypted.secret_value.expose_secret().clone())
-                            .unwrap_or_default(),
-                    ))
+                    // A value that is not UTF-8 is not pre-filled (the empty field keeps
+                    // the stored ciphertext on save); its bytes are wiped, not dropped.
+                    match String::from_utf8(decrypted.secret_value.expose_secret().clone()) {
+                        Ok(text) => Some(zeroize::Zeroizing::new(text)),
+                        Err(error) => {
+                            zeroize::Zeroize::zeroize(&mut error.into_bytes());
+                            None
+                        }
+                    }
                 } else {
                     None
                 };

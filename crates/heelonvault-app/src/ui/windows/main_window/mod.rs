@@ -252,6 +252,7 @@ mod native_gtk_tests {
         crate::ui::widgets::secret_card::native_card_classification_scenario()?;
         super::editor_navigation::EditorNavigation::native_navigation_scenario()?;
         super::window::keyboard_tests::native_keyboard_scenario()?;
+        super::window::views::native_identity_box_scenario()?;
         super::security_center::tests::native_security_center_scenario()?;
         super::backups_page::native_backups_scenario()?;
         super::trash_page::tests::native_trash_scenario()?;

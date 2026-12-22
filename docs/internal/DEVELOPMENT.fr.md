@@ -78,7 +78,23 @@ un compositeur Wayland répondant, muni d'un siège d'entrée et d'une sortie
 1920×1600. Aucun serveur X n'est requis. `G_DEBUG=fatal-warnings` est
 obligatoire ; les assertions de largeur compacte restent actives. Le module de
 saisie simple isole les tests de routage clavier du démon IBus de la machine ;
-il ne valide pas l'intégration IBus. Pour tester Wayland et le moteur de rendu
+il ne valide pas l'intégration IBus.
+
+Sous Fedora avec SELinux en mode enforcing, le `dbus-daemon` privé lancé par
+`dbus-run-session` (`unconfined_dbusd_t`) peut se voir refuser l'exécution de
+`at-spi-bus-launcher` (`gnome_atspi_exec_t`). GTK échoue alors sur
+l'avertissement fatal `Unable to acquire the address of the accessibility bus`
+avant tout scénario. Lancer le script sans `dbus-run-session` pour que GTK
+utilise le bus de session, dont le `dbus-broker` démarre le bus
+d'accessibilité via systemd. L'affichage reste privé et l'accessibilité reste
+active ; ne pas définir `GTK_A11Y=none` :
+
+```bash
+bash scripts/run-wayland-tests.sh \
+  cargo test --locked --workspace --all-features native_ -- --ignored --nocapture
+```
+
+Pour tester Wayland et le moteur de rendu
 par défaut dans une session graphique, lancer :
 
 ```bash

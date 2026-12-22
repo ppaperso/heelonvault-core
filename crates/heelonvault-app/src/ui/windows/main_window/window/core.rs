@@ -117,7 +117,7 @@ where
     let (header_pin_btn, header_pin_label) = views::build_pin_status_badge();
     let (panic_button, panic_label) = views::build_panic_button();
     let (user_identity_box, admin_badge) =
-        views::build_user_identity_box(&profile_button, is_admin);
+        views::build_user_identity_box(&profile_button, &header_pin_btn, is_admin);
 
     let view_mode = crate::ui::view_preferences::load_secret_view_mode();
     let center_panel = center::build_center_panel(view_mode);
@@ -617,6 +617,10 @@ where
                 Rc::new(move || navigation.refresh_i18n()) as Rc<dyn Fn()>
             }))
             .chain(std::iter::once(updates.refresh_i18n))
+            .chain(std::iter::once({
+                let badge = admin_badge.clone();
+                Rc::new(move || views::refresh_admin_badge_i18n(&badge)) as Rc<dyn Fn()>
+            }))
             .collect(),
     });
     *i18n_refresh_holder.borrow_mut() = Some(Rc::clone(&refresh_i18n));
@@ -635,11 +639,7 @@ where
     );
 
     // ── 7. Assemble ───────────────────────────────────────────────────────────
-    user_identity_box.append(&header_pin_btn);
-    if is_admin {
-        user_identity_box.append(&admin_badge);
-    }
-
+    // The identity box was assembled by `build_user_identity_box`.
     header_bar.pack_end(&user_identity_box);
     header_bar.pack_end(&panic_button);
     header_bar.pack_end(&help_button);

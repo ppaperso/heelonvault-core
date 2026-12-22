@@ -73,7 +73,23 @@ for this headless runner. CI uses the same command, a private runtime directory
 and a responsive Wayland compositor with a seat and a 1920×1600 output. No X
 server is needed. `G_DEBUG=fatal-warnings` is mandatory; compact-width
 assertions remain enabled. The simple input module isolates keyboard-routing
-tests from the host IBus daemon; it does not validate IBus integration. To check
+tests from the host IBus daemon; it does not validate IBus integration.
+
+On Fedora with SELinux enforcing, the private `dbus-daemon` started by
+`dbus-run-session` (`unconfined_dbusd_t`) can be denied running
+`at-spi-bus-launcher` (`gnome_atspi_exec_t`). GTK then fails on the fatal
+warning `Unable to acquire the address of the accessibility bus` before any
+scenario runs. Run the script without `dbus-run-session` so GTK uses the
+session bus, whose `dbus-broker` starts the accessibility bus through systemd.
+The display stays private and accessibility stays enabled; do not set
+`GTK_A11Y=none`:
+
+```bash
+bash scripts/run-wayland-tests.sh \
+  cargo test --locked --workspace --all-features native_ -- --ignored --nocapture
+```
+
+To check
 Wayland and the default renderer on a graphical session, run:
 
 ```bash

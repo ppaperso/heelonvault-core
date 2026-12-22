@@ -154,9 +154,12 @@ pub fn build_profile_button(
     )
 }
 
-/// Build the user identity box with profile button and admin badge
+/// Build the header identity box: profile button, PIN badge, then the admin badge
+/// for an administrator. Each child is appended here exactly once; callers must not
+/// re-append them (GTK rejects a child that already has a parent).
 pub fn build_user_identity_box(
     profile_button: &gtk4::MenuButton,
+    pin_badge: &gtk4::Button,
     is_admin: bool,
 ) -> (gtk4::Box, gtk4::Label) {
     let user_identity_box = gtk4::Box::builder()
@@ -164,20 +167,62 @@ pub fn build_user_identity_box(
         .spacing(6)
         .build();
     user_identity_box.append(profile_button);
+    user_identity_box.append(pin_badge);
 
-    // Admin badge
-    let admin_badge = gtk4::Label::new(Some(heelonvault_core::tr!("main-admin-badge").as_str()));
+    let admin_badge = gtk4::Label::new(None);
+    refresh_admin_badge_i18n(&admin_badge);
     if is_admin {
         admin_badge.add_css_class("header-badge");
         admin_badge.add_css_class("admin-badge");
         admin_badge.add_css_class("warning");
-        admin_badge.set_tooltip_text(Some(
-            heelonvault_core::tr!("main-admin-badge-tooltip").as_str(),
-        ));
         user_identity_box.append(&admin_badge);
     }
 
     (user_identity_box, admin_badge)
+}
+
+/// Re-apply the admin badge text and tooltip from the active locale.
+pub fn refresh_admin_badge_i18n(admin_badge: &gtk4::Label) {
+    admin_badge.set_text(heelonvault_core::tr!("main-admin-badge").as_str());
+    admin_badge.set_tooltip_text(Some(
+        heelonvault_core::tr!("main-admin-badge-tooltip").as_str(),
+    ));
+}
+
+/// Native check: the identity box holds each header child once, in order, so the
+/// startup assembly never hits `gtk_box_append: gtk_widget_get_parent (child) == NULL`.
+#[cfg(test)]
+pub(in crate::ui::windows::main_window) fn native_identity_box_scenario()
+-> Result<(), Box<dyn std::error::Error>> {
+    for is_admin in [true, false] {
+        let (profile_button, _, _, _) = build_profile_button("Synthetic user");
+        let (pin_badge, _) = build_pin_status_badge();
+        let (identity, admin_badge) =
+            build_user_identity_box(&profile_button, &pin_badge, is_admin);
+
+        let mut children = Vec::new();
+        let mut child = identity.first_child();
+        while let Some(widget) = child {
+            child = widget.next_sibling();
+            children.push(widget);
+        }
+        let mut expected: Vec<gtk4::Widget> =
+            vec![profile_button.clone().upcast(), pin_badge.clone().upcast()];
+        if is_admin {
+            expected.push(admin_badge.clone().upcast());
+        }
+        assert_eq!(
+            children, expected,
+            "identity box children (admin: {is_admin})"
+        );
+        assert_eq!(
+            admin_badge.parent().is_some(),
+            is_admin,
+            "the admin badge is shown only for an administrator"
+        );
+        assert!(!admin_badge.text().is_empty());
+    }
+    Ok(())
 }
 
 /// Build the PIN status badge button
