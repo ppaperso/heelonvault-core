@@ -45,6 +45,18 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Security and dependencies
 
+- An SSH key's passphrase is no longer stored in clear in the database (#154):
+  it is encrypted with the vault key, like the private key. Existing
+  passphrases are encrypted on the first unlock, before the automatic backup;
+  earlier backups still contain them in clear (see the update guide). In the
+  editor the field is masked (eye icon) and only pre-filled when "Show the
+  current secret in the editor" is on; left empty without pre-fill, it keeps
+  the stored value.
+- `heelonvault-core` adds `services::ssh_passphrase` and the
+  `SecretRepository::{move_secret_with_metadata, replace_metadata}` methods
+  (default "not supported", to implement in custom repositories).
+  `SecretService::create_secret` / `update_secret` refuse metadata holding a
+  clear `ssh_passphrase` (`AppError::Validation`).
 - Routine dependency refresh: 119 semver-compatible updates, including
   `tokio` 1.55, `rustls` 0.23.49 and `libsqlite3-sys` 0.40 (bundled SQLite
   stays 3.54.1). `cargo audit` reports no advisory; SBOM regenerated.

@@ -205,6 +205,12 @@ Login and URL are not encrypted (`metadata_json`) and can therefore be copied
 directly. The per-copy overhead (a few SQLite queries + one AES decryption) is
 imperceptible.
 
+The only secret value kept in `metadata_json` is an SSH key passphrase, and only
+**sealed** (AES-256-GCM under the vault key, key `ssh_passphrase_sealed`, module
+`services::ssh_passphrase`). `SecretService` refuses any write of the legacy
+clear key `ssh_passphrase`, a move between vaults re-seals it in the same
+transaction as the value, and legacy clear values are sealed right after unlock.
+
 Known limitation: `get_secret()` re-reads each secret from the database although
 `list_by_vault()` just loaded it (N+1 queries). Fixing it needs a new method on
 the public `SecretService` trait of `heelonvault-core`: deferred to a dedicated

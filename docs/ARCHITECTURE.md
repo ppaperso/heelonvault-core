@@ -218,6 +218,13 @@ valeur secrète. Le login et l'URL ne sont pas chiffrés (`metadata_json`) et
 restent donc copiables directement. Le surcoût par copie (quelques requêtes
 SQLite + un déchiffrement AES) est imperceptible.
 
+Seule valeur secrète rangée dans `metadata_json` : la phrase secrète d'une clé
+SSH, uniquement **scellée** (AES-256-GCM sous la clé du coffre, clé
+`ssh_passphrase_sealed`, module `services::ssh_passphrase`). `SecretService`
+refuse toute écriture de l'ancienne clé en clair `ssh_passphrase`, un
+déplacement entre coffres la rescelle dans la même transaction que la valeur,
+et les valeurs en clair héritées sont scellées juste après le déverrouillage.
+
 Limite connue : `get_secret()` relit chaque secret en base alors que
 `list_by_vault()` vient de le charger (N+1 requêtes). La corriger demande une
 nouvelle méthode sur le trait public `SecretService` de `heelonvault-core` :

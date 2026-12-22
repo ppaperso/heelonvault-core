@@ -66,6 +66,19 @@ file does not exist yet, the AppImage automatically **copies** the old database
 found in the launch folder or in the home folder. The old file is left in place:
 delete it yourself once you have checked your secrets.
 
+### SSH key passphrases
+
+Earlier versions stored an SSH key's passphrase unencrypted in the database. On
+the first unlock after updating, HeelonVault encrypts it with the vault key,
+before the unlock automatic backup. Vaults shared with you read-only are handled
+when their owner signs in.
+
+- Backups made **before** the update still contain these passphrases in clear:
+  keep them protected, or delete them once you have checked your keys.
+- An earlier version no longer shows these passphrases, and loses them if you
+  save the key with it. To go back, restore the backup made before the update
+  (see [Roll back](#roll-back)).
+
 ## Linux system install
 
 For administrators who want an install in `/opt/heelonvault` with

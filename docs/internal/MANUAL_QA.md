@@ -367,6 +367,19 @@ n'est requis par cette finition.
   zone de texte, affichée en clair) : valeur visible à l'ouverture quand
   l'option est active, champ vide sinon. Enregistrer sans modifier la valeur
   ne doit pas la re-chiffrer.
+- Clé SSH avec phrase secrète (#154) : le champ est masqué (icône œil),
+  prérempli seulement quand l'option est active. Option inactive : champ vide,
+  enregistrer sans le toucher conserve la phrase secrète (la rouvrir option
+  active pour vérifier). Vider un champ prérempli supprime la phrase secrète.
+  Déplacer la clé vers un autre coffre puis la rouvrir : phrase secrète
+  intacte. Sur une base de test créée avec une version antérieure (données
+  synthétiques uniquement), se connecter puis vérifier qu'aucune clé
+  `ssh_passphrase` en clair ne subsiste, seulement `ssh_passphrase_sealed` :
+
+  ```bash
+  sqlite3 <base-de-test> \
+    "SELECT metadata_json FROM secret_items WHERE secret_type = 'ssh_key'"
+  ```
 
 1. **Compte non admin** : pas d'export `.hvb`, ni de section Administration.
 2. Changer le mot de passe maître pour une valeur se terminant par une espace,

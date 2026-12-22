@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use super::{AddEditDialog, DialogMode};
 use heelonvault_core::models::SecretType;
+use heelonvault_core::services::ssh_passphrase;
 use heelonvault_core::services::{secret_service::SecretService, vault_service::VaultService};
 
 fn find(widget: &gtk4::Widget, class: &str) -> Option<gtk4::Widget> {
@@ -289,6 +290,115 @@ where
             blob_before, blob_after,
             "an unchanged save keeps the stored ciphertext"
         );
+        editor.state.discard();
+    }
+
+    // ── SSH key passphrase: sealed, never in clear metadata (#154) ────
+    // Opened only when the preference is on; an untouched save keeps the sealed value;
+    // a passphrase typed with the preference off is sealed under the vault key.
+    let crypto = heelonvault_core::services::crypto_service::CryptoServiceImpl::default();
+    let stored_metadata = |id: Uuid| -> Result<String, Box<dyn std::error::Error>> {
+        Ok(runtime
+            .block_on(secrets.list_by_vault(second_vault.id))?
+            .into_iter()
+            .find(|item| item.id == id)
+            .and_then(|item| item.metadata_json)
+            .ok_or("missing SSH metadata")?)
+    };
+    let sealed_metadata = runtime.block_on(ssh_passphrase::apply_change(
+        &crypto,
+        &vault_key,
+        Some(r#"{"ssh_public_key":"pub"}"#.to_string()),
+        None,
+        ssh_passphrase::PassphraseChange::Set(zeroize::Zeroizing::new(
+            "ssh-passphrase-prefill-2026".to_string(),
+        )),
+    ))?;
+    let ssh_with_passphrase = runtime.block_on(secrets.create_secret(
+        second_vault.id,
+        SecretType::SshKey,
+        Some("Prefill SSH passphrase".to_string()),
+        sealed_metadata,
+        None,
+        None,
+        secrecy::SecretBox::new(Box::new(ssh_value.as_bytes().to_vec())),
+        secrecy::SecretBox::new(Box::new(vault_key.expose_secret().clone())),
+    ))?;
+    for (show, typed, expected_field, expected_stored) in [
+        (
+            true,
+            None,
+            "ssh-passphrase-prefill-2026",
+            "ssh-passphrase-prefill-2026",
+        ),
+        (
+            false,
+            Some("ssh-passphrase-typed-2026"),
+            "",
+            "ssh-passphrase-typed-2026",
+        ),
+        (false, None, "", "ssh-passphrase-typed-2026"),
+    ] {
+        let before = stored_metadata(ssh_with_passphrase.id)?;
+        let saved = Rc::new(Cell::new(false));
+        let saved_callback = Rc::clone(&saved);
+        let editor = AddEditDialog::build_inline(
+            runtime.handle().clone(),
+            Arc::clone(&secrets),
+            Arc::clone(&vaults),
+            user_id,
+            vec![1; 32],
+            show,
+            DialogMode::Edit(ssh_with_passphrase.id),
+            Rc::new(Cell::new(false)),
+            Rc::new(Cell::new(0)),
+            || {},
+            move |_, _| saved_callback.set(true),
+            |_| {},
+        );
+        wait_until(|| editor.state.ready())?;
+        let root = editor.container.upcast_ref::<gtk4::Widget>();
+        let passphrase = find(root, "dialog-ssh-passphrase-entry")
+            .and_then(|widget| widget.downcast::<gtk4::PasswordEntry>().ok())
+            .ok_or("missing masked SSH passphrase entry")?;
+        assert_eq!(
+            passphrase.text().as_str(),
+            expected_field,
+            "the passphrase is shown only with the preference on (show: {show})"
+        );
+        if let Some(typed) = typed {
+            passphrase.set_text(typed);
+        }
+        let save = find(root, "primary-pill")
+            .and_then(|widget| widget.downcast::<gtk4::Button>().ok())
+            .ok_or("missing save button")?;
+        save.emit_clicked();
+        wait_until(|| saved.get())?;
+        let after = stored_metadata(ssh_with_passphrase.id)?;
+        assert!(
+            !after.contains(r#""ssh_passphrase""#) && !after.contains(expected_stored),
+            "no clear passphrase in stored metadata"
+        );
+        let opened = runtime.block_on(ssh_passphrase::open_from_metadata(
+            &crypto,
+            &vault_key,
+            Some(&after),
+        ))?;
+        assert_eq!(opened.as_deref().map(String::as_str), Some(expected_stored));
+        if typed.is_none() {
+            let sealed = |raw: &str| -> Option<String> {
+                serde_json::from_str::<serde_json::Value>(raw)
+                    .ok()?
+                    .get(ssh_passphrase::SEALED_METADATA_KEY)?
+                    .as_str()
+                    .map(str::to_string)
+            };
+            assert_eq!(
+                sealed(&before),
+                sealed(&after),
+                "an untouched passphrase keeps its sealed value"
+            );
+        }
         editor.state.discard();
     }
 
