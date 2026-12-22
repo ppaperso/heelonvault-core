@@ -71,6 +71,9 @@ cargo test -p heelonvault-core --test release_2_1_1_compatibility --locked
 # Linux native GTK certification (Wayland only, blocking in CI):
 dbus-run-session -- bash scripts/run-wayland-tests.sh \
   cargo test --locked --workspace --all-features native_ -- --ignored --nocapture
+# Fedora with SELinux enforcing: the private dbus-daemon may not exec the a11y
+# bus (fatal Gtk-WARNING); drop dbus-run-session to use the session bus:
+#   bash scripts/run-wayland-tests.sh cargo test ... (same arguments)
 # Public API vs crates.io (also in CI):
 cargo semver-checks -p heelonvault-core
 # Crate must build standalone (also in CI):
@@ -174,7 +177,7 @@ repo-consistency tests in `crates/heelonvault-app/tests/`:
 ## SQLite advisory (resolved)
 
 - RUSTSEC-2026-0459 is fixed by SQLx 0.9.1 from crates.io (bundled SQLite 3.54.1
-  via `libsqlite3-sys` 0.39.1). The former Git pin is gone (#75) and `deny.toml`
+  via `libsqlite3-sys` 0.40.0). The former Git pin is gone (#75) and `deny.toml`
   allows no Git source. Never restore vulnerable SQLite or reintroduce a Git
   patch without a tracked, dated exception.
   `crates/heelonvault-core/tests/release_2_1_1_compatibility.rs` asserts the
