@@ -8,7 +8,7 @@ use crate::models::{AccessibleVault, AuditAction, Vault};
 use crate::repositories::user_repository::UserRepository;
 use crate::repositories::vault_repository::VaultRepository;
 use crate::services::access_control::{Action, Resource, check_permission};
-use crate::services::audit_log_service::AuditLogService;
+use crate::services::audit_log_service::{AuditLogService, detail_json};
 use crate::services::crypto_service::{CryptoService, EncryptedPayload, NONCE_LEN};
 
 pub const VAULT_KEY_LEN: usize = 32;
@@ -225,7 +225,7 @@ where
                 AuditAction::VaultCreated,
                 Some("vault"),
                 Some(&vault.id.to_string()),
-                Some(&format!(r#"{{"name":"{}"}}"#, vault.name)),
+                Some(&detail_json(&[("name", vault.name.as_str())])),
             )
             .await?;
 

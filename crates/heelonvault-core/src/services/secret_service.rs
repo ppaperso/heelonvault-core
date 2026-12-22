@@ -8,7 +8,7 @@ use crate::models::{AuditAction, BlobStorage, SecretItem, SecretType};
 use crate::repositories::secret_repository::{
     PasswordMove, PasswordRotation, SecretMove, SecretRepository,
 };
-use crate::services::audit_log_service::AuditLogService;
+use crate::services::audit_log_service::{AuditLogService, detail_json};
 use crate::services::crypto_service::{CryptoService, EncryptedPayload, NONCE_LEN};
 use crate::services::document_policy;
 use crate::services::ssh_passphrase;
@@ -251,10 +251,8 @@ where
             .insert_secret_blob(&item, serialized_payload)
             .await?;
 
-        let secret_title_detail = format!(
-            r#"{{"title":"{}"}}"#,
-            item.title.as_deref().unwrap_or("Sans titre")
-        );
+        let secret_title_detail =
+            detail_json(&[("title", item.title.as_deref().unwrap_or("Sans titre"))]);
 
         self.audit_service
             .record_event(
@@ -378,7 +376,7 @@ where
         actor_id: Option<Uuid>,
         title: Option<&str>,
     ) -> Result<(), AppError> {
-        let detail = title.map(|t| format!(r#"{{"title":"{t}"}}"#));
+        let detail = title.map(|title| detail_json(&[("title", title)]));
         self.audit_service
             .record_event(
                 actor_id,
@@ -404,7 +402,7 @@ where
         } else {
             AuditAction::SecretFieldCopied
         };
-        let detail = title.map(|t| format!(r#"{{"title":"{t}","field":"{field}"}}"#));
+        let detail = title.map(|title| detail_json(&[("title", title), ("field", field)]));
         self.audit_service
             .record_event(
                 actor_id,

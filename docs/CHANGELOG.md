@@ -82,6 +82,11 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
   le déplacement d'un mot de passe réécrit ses métadonnées dans la même
   écriture et la refuse si elles ont changé entre-temps. La fonctionnalité
   `zeroize` de `totp-rs` est activée (aucune nouvelle dépendance).
+- Les détails des événements d'audit (création de coffre et de secret,
+  consultation, copie d'un champ, modification) sont construits avec
+  `serde_json` (#161) : un titre ou un nom de coffre contenant des guillemets,
+  une barre oblique inverse ou un caractère de contrôle ne produit plus de
+  JSON invalide.
 - `qrcode` passe de 0.14 à 0.15 (QR code d'activation TOTP, API inchangée,
   toujours sur `image` 0.25) et la dépendance de test `rstest`, inutilisée,
   est retirée avec ses dépendances transitives (#151). SBOM régénéré.

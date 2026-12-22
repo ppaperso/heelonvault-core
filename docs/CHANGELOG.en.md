@@ -76,6 +76,9 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
   password rewrites its metadata in the same write and refuses it if they
   changed in the meantime. The `totp-rs` `zeroize` feature is enabled (no new
   dependency).
+- Audit event details (vault and secret creation, view, field copy, update)
+  are built with `serde_json` (#161): a title or vault name holding quotes, a
+  backslash or a control character no longer produces invalid JSON.
 - `qrcode` moves from 0.14 to 0.15 (TOTP enrolment QR code, unchanged API,
   still on `image` 0.25) and the unused `rstest` test dependency is removed
   with its transitive crates (#151). SBOM regenerated.
