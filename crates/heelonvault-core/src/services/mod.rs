@@ -21,6 +21,7 @@ pub mod recovery_service;
 pub mod rekey_service;
 pub mod secret_service;
 pub mod security_center;
+pub mod ssh_passphrase;
 pub mod totp_service;
 pub mod user_service;
 pub mod vault_service;

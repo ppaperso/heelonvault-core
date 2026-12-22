@@ -49,6 +49,19 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 
 ### Sécurité et dépendances
 
+- La phrase secrète (passphrase) d'une clé SSH n'est plus enregistrée en clair
+  dans la base (#154) : elle est chiffrée avec la clé du coffre, comme la clé
+  privée. Les phrases secrètes existantes sont chiffrées au premier
+  déverrouillage, avant la sauvegarde automatique ; les sauvegardes antérieures
+  les contiennent encore en clair (voir le guide de mise à jour). Dans
+  l'éditeur, le champ est masqué (icône œil) et n'est prérempli que si l'option
+  « Afficher le secret actuel dans l'éditeur » est active ; laissé vide sans
+  préremplissage, il conserve la valeur enregistrée.
+- `heelonvault-core` ajoute `services::ssh_passphrase` et les méthodes
+  `SecretRepository::{move_secret_with_metadata, replace_metadata}` (par défaut
+  « non pris en charge », à implémenter par les dépôts personnalisés).
+  `SecretService::create_secret` / `update_secret` refusent des métadonnées
+  contenant `ssh_passphrase` en clair (`AppError::Validation`).
 - Rafraîchissement courant des dépendances : 119 mises à jour
   semver-compatibles, dont `tokio` 1.55, `rustls` 0.23.49 et
   `libsqlite3-sys` 0.40 (SQLite embarqué inchangé en 3.54.1). `cargo audit`

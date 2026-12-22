@@ -62,6 +62,7 @@ use heelonvault_core::services::password_service::PasswordServiceImpl;
 use heelonvault_core::services::recovery_service::reset_master_password_from_backup;
 use heelonvault_core::services::rekey_service::RekeyReport;
 use heelonvault_core::services::secret_service::SecretServiceImpl;
+use heelonvault_core::services::ssh_passphrase;
 use heelonvault_core::services::totp_service::SqliteTotpService;
 use heelonvault_core::services::user_service::{UserService, UserServiceImpl};
 use heelonvault_core::services::vault_service::VaultServiceImpl;
@@ -759,7 +760,52 @@ fn run_application(
                         );
                     });
                     main_for_success.activate_auto_lock();
-                    main_for_success.request_auto_backup(BackupTrigger::Unlock);
+
+                    // Earlier versions stored SSH key passphrases in clear metadata: seal them
+                    // before the unlock backup, so the new backup no longer carries them. Runs
+                    // off the GTK thread; a failure is logged and retried at the next unlock.
+                    let seal_master_key =
+                        SecretBox::new(Box::new(session.master_key.expose_secret().clone()));
+                    let seal_vaults = Arc::clone(&context_for_success.vault_service);
+                    let seal_pool = context_for_success.pool.clone();
+                    let (seal_sender, seal_receiver) = tokio::sync::oneshot::channel();
+                    runtime_for_success.spawn(async move {
+                        let secrets = SqlxSecretRepository::new(seal_pool);
+                        let report = ssh_passphrase::seal_legacy_passphrases(
+                            seal_vaults.as_ref(),
+                            &secrets,
+                            &CryptoServiceImpl::default(),
+                            session_user_id,
+                            &seal_master_key,
+                        )
+                        .await;
+                        let _ = seal_sender.send(report);
+                    });
+                    let main_for_seal = Rc::downgrade(&main_for_success);
+                    glib::MainContext::default().spawn_local(async move {
+                        match seal_receiver.await {
+                            Ok(Ok(report)) => {
+                                if report != ssh_passphrase::LegacySealReport::default() {
+                                    info!(
+                                        sealed = report.sealed,
+                                        cleared = report.cleared,
+                                        stale = report.stale,
+                                        read_only_vaults = report.read_only_vaults,
+                                        failed_vaults = report.failed_vaults,
+                                        "legacy SSH passphrases sealed"
+                                    );
+                                }
+                            }
+                            Ok(Err(error)) => {
+                                warn!(error = %error, "legacy SSH passphrase sealing failed");
+                            }
+                            Err(_) => warn!("legacy SSH passphrase sealing was interrupted"),
+                        }
+                        // A logout in the meantime zeroed the session key: no backup then.
+                        if let Some(main) = main_for_seal.upgrade() {
+                            main.request_auto_backup(BackupTrigger::Unlock);
+                        }
+                    });
                 },
                 move |created_username: String| {
                     info!("bootstrap completed, presenting login screen");

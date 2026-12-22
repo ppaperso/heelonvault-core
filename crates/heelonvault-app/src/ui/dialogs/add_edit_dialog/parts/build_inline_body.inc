@@ -185,6 +185,11 @@
             std::cell::RefCell<Option<zeroize::Zeroizing<String>>>,
         > = Rc::new(std::cell::RefCell::new(None));
         let snapshot_to_clear = Rc::downgrade(&initial_secret_snapshot);
+        // Decrypted SSH key passphrase, only when the preference pre-filled it.
+        let initial_passphrase_snapshot: Rc<
+            std::cell::RefCell<Option<zeroize::Zeroizing<String>>>,
+        > = Rc::new(std::cell::RefCell::new(None));
+        let passphrase_to_clear = Rc::downgrade(&initial_passphrase_snapshot);
         let key_to_clear = Rc::downgrade(&editor_master_key);
         let generator_to_clear = password.generator.clone();
         lifecycle.set_clear_sensitive(move || {
@@ -194,6 +199,9 @@
             }
             if let Some(snapshot) = snapshot_to_clear.upgrade() {
                 // Zeroizing wipes the taken value on drop.
+                snapshot.borrow_mut().take();
+            }
+            if let Some(snapshot) = passphrase_to_clear.upgrade() {
                 snapshot.borrow_mut().take();
             }
         });
@@ -573,6 +581,7 @@
         let mode_for_save = mode;
         let admin_master_for_save_seed = Rc::clone(&editor_master_key);
         let initial_secret_snapshot_for_save = Rc::clone(&initial_secret_snapshot);
+        let initial_passphrase_for_save = Rc::clone(&initial_passphrase_snapshot);
         let source_vault_for_save = Rc::clone(&source_vault_id_state);
         let selected_target_vault_for_save = Rc::clone(&target_vault_id_state);
         let lifecycle_for_save = lifecycle.clone();
@@ -676,10 +685,6 @@
                             "ssh_public_key".to_string(),
                             Value::String(ssh_public_for_save.text().trim().to_string()),
                         );
-                        metadata.insert(
-                            "ssh_passphrase".to_string(),
-                            Value::String(ssh_passphrase_for_save.text().trim().to_string()),
-                        );
                     }
                     SecretType::SecureDocument => {
                         metadata.insert(
@@ -781,6 +786,21 @@
                 Some(tags_value)
             };
             let expires_for_task = expires_at.clone();
+            // The SSH passphrase never goes into clear metadata: it is sealed under the
+            // vault key on the worker thread (see `ssh_passphrase::apply_change`).
+            let passphrase_change = matches!(secret_type, SecretType::SshKey).then(|| {
+                let entered = zeroize::Zeroizing::new(ssh_passphrase_for_save.text().to_string());
+                match initial_passphrase_for_save.borrow().as_ref() {
+                    // Pre-filled: untouched keeps the value, cleared removes it.
+                    Some(initial) if initial.as_str() == entered.as_str() => {
+                        ssh_passphrase::PassphraseChange::Keep
+                    }
+                    Some(_) if entered.is_empty() => ssh_passphrase::PassphraseChange::Clear,
+                    // Not pre-filled (preference off or none stored): empty keeps it.
+                    None if entered.is_empty() => ssh_passphrase::PassphraseChange::Keep,
+                    _ => ssh_passphrase::PassphraseChange::Set(entered),
+                }
+            });
             let secret_payload = secret_text.into_bytes();
             let password_changed = matches!(mode_for_save, DialogMode::Edit(_))
                 && matches!(secret_type, SecretType::Password) && !secret_payload.is_empty();
@@ -905,6 +925,31 @@
                             SecretBox::new(Box::new(admin_master_for_task.to_vec())),
                         )
                         .await?;
+
+                    // Read after any vault move above, so a kept passphrase is the value
+                    // sealed under `vault_key` now, not the one loaded with the editor.
+                    let metadata_for_task = match passphrase_change {
+                        Some(change) => {
+                            let current = match mode_for_save {
+                                DialogMode::Edit(secret_id) => secret_service_for_task
+                                    .list_by_vault(effective_target_vault_id)
+                                    .await?
+                                    .into_iter()
+                                    .find(|item| item.id == secret_id)
+                                    .and_then(|item| item.metadata_json),
+                                DialogMode::Create | DialogMode::CreateInVault(_) => None,
+                            };
+                            ssh_passphrase::apply_change(
+                                &CryptoServiceImpl::default(),
+                                &vault_key,
+                                metadata_for_task,
+                                current.as_deref(),
+                                change,
+                            )
+                            .await?
+                        }
+                        None => metadata_for_task,
+                    };
 
                     match mode_for_save {
                         DialogMode::Create | DialogMode::CreateInVault(_) => {
@@ -1285,6 +1330,7 @@
                 password.clone(),
                 Rc::clone(&loaded_recipe),
                 Rc::clone(&initial_secret_snapshot),
+                Rc::clone(&initial_passphrase_snapshot),
                 username_entry.clone(),
                 url_entry.clone(),
                 notes_text.buffer(),

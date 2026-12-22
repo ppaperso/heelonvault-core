@@ -27,6 +27,27 @@ pub struct PasswordMove {
     pub history: Vec<SecretBox<Vec<u8>>>,
 }
 
+/// Moves a secret other than a password with its re-encrypted value and its metadata
+/// (e.g. a re-sealed SSH key passphrase) in one atomic, stale-checked write.
+pub struct SecretMove {
+    pub secret_id: Uuid,
+    pub source_vault_id: Uuid,
+    pub target_vault_id: Uuid,
+    pub previous_blob: SecretBox<Vec<u8>>,
+    pub new_blob: SecretBox<Vec<u8>>,
+    pub previous_metadata_json: Option<String>,
+    pub metadata_json: Option<String>,
+}
+
+/// Replaces the metadata of one secret, active or in the trash, only if it still holds
+/// `expected_metadata_json`.
+pub struct MetadataReplacement {
+    pub secret_id: Uuid,
+    pub vault_id: Uuid,
+    pub expected_metadata_json: String,
+    pub metadata_json: String,
+}
+
 #[trait_variant::make(SecretRepository: Send)]
 pub trait LocalSecretRepository {
     async fn get_by_id(&self, secret_id: Uuid) -> Result<Option<SecretItem>, AppError>;
@@ -97,6 +118,29 @@ pub trait LocalSecretRepository {
         async {
             Err(AppError::Storage(
                 "password moves are not supported".to_string(),
+            ))
+        }
+    }
+    /// Moves a secret other than a password with its value and metadata atomically.
+    fn move_secret_with_metadata(
+        &self,
+        _movement: SecretMove,
+    ) -> impl std::future::Future<Output = Result<(), AppError>> + Send {
+        async {
+            Err(AppError::Storage(
+                "moves with metadata are not supported".to_string(),
+            ))
+        }
+    }
+    /// Applies the replacements whose current metadata still matches, in one transaction.
+    /// Returns the ids applied; the others changed concurrently and are left as is.
+    fn replace_metadata(
+        &self,
+        _replacements: Vec<MetadataReplacement>,
+    ) -> impl std::future::Future<Output = Result<Vec<Uuid>, AppError>> + Send {
+        async {
+            Err(AppError::Storage(
+                "metadata replacement is not supported".to_string(),
             ))
         }
     }
@@ -298,6 +342,55 @@ impl SecretRepository for SqlxSecretRepository {
         }
         tx.commit().await?;
         Ok(())
+    }
+
+    async fn move_secret_with_metadata(&self, movement: SecretMove) -> Result<(), AppError> {
+        let result = sqlx::query(
+            "UPDATE secret_items SET vault_id = ?1, secret_blob = ?2, metadata_json = ?3
+             WHERE id = ?4 AND vault_id = ?5 AND secret_type != 'password'
+             AND blob_storage = 'inline' AND deleted_at IS NULL
+             AND secret_blob = ?6 AND metadata_json IS ?7",
+        )
+        .bind(movement.target_vault_id.to_string())
+        .bind(sqlx_bind_secret(&movement.new_blob))
+        .bind(movement.metadata_json)
+        .bind(movement.secret_id.to_string())
+        .bind(movement.source_vault_id.to_string())
+        .bind(sqlx_bind_secret(&movement.previous_blob))
+        .bind(movement.previous_metadata_json)
+        .execute(&self.pool)
+        .await?;
+        if result.rows_affected() != 1 {
+            return Err(AppError::Conflict(
+                "secret changed during vault move".to_string(),
+            ));
+        }
+        Ok(())
+    }
+
+    async fn replace_metadata(
+        &self,
+        replacements: Vec<MetadataReplacement>,
+    ) -> Result<Vec<Uuid>, AppError> {
+        let mut tx = self.pool.begin().await?;
+        let mut applied = Vec::with_capacity(replacements.len());
+        for replacement in replacements {
+            let result = sqlx::query(
+                "UPDATE secret_items SET metadata_json = ?1
+                 WHERE id = ?2 AND vault_id = ?3 AND metadata_json = ?4",
+            )
+            .bind(replacement.metadata_json)
+            .bind(replacement.secret_id.to_string())
+            .bind(replacement.vault_id.to_string())
+            .bind(replacement.expected_metadata_json)
+            .execute(&mut *tx)
+            .await?;
+            if result.rows_affected() == 1 {
+                applied.push(replacement.secret_id);
+            }
+        }
+        tx.commit().await?;
+        Ok(applied)
     }
 
     async fn get_by_id(&self, secret_id: Uuid) -> Result<Option<SecretItem>, AppError> {

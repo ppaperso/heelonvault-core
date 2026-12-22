@@ -75,6 +75,22 @@ l'ancienne base trouvée dans le dossier de lancement ou dans le dossier
 personnel. L'ancien fichier est laissé en place : supprimez-le vous-même une
 fois vos secrets vérifiés.
 
+### Phrases secrètes des clés SSH
+
+Les versions antérieures enregistraient la phrase secrète (passphrase) d'une
+clé SSH sans chiffrement dans la base. Au premier déverrouillage après la mise
+à jour, HeelonVault la chiffre avec la clé du coffre, avant la sauvegarde
+automatique de déverrouillage. Les coffres partagés en lecture seule sont
+traités lors de la connexion de leur propriétaire.
+
+- Les sauvegardes faites **avant** la mise à jour contiennent encore ces
+  phrases secrètes en clair : gardez-les protégées, ou supprimez-les une fois
+  vos clés vérifiées.
+- Une version antérieure n'affiche plus ces phrases secrètes, et les perd si
+  vous enregistrez la clé avec elle. Pour revenir en arrière, restaurez la
+  sauvegarde faite avant la mise à jour (voir
+  [Revenir à la version précédente](#revenir-à-la-version-précédente)).
+
 ## Installation système Linux
 
 Réservée aux administrateurs qui veulent une installation dans

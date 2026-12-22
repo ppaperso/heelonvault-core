@@ -5,10 +5,13 @@ use uuid::Uuid;
 
 use crate::errors::AppError;
 use crate::models::{AuditAction, BlobStorage, SecretItem, SecretType};
-use crate::repositories::secret_repository::{PasswordMove, PasswordRotation, SecretRepository};
+use crate::repositories::secret_repository::{
+    PasswordMove, PasswordRotation, SecretMove, SecretRepository,
+};
 use crate::services::audit_log_service::AuditLogService;
 use crate::services::crypto_service::{CryptoService, EncryptedPayload, NONCE_LEN};
 use crate::services::document_policy;
+use crate::services::ssh_passphrase;
 
 pub(crate) fn decode_secret_payload(
     bytes: &SecretBox<Vec<u8>>,
@@ -217,6 +220,7 @@ where
     ) -> Result<SecretItem, AppError> {
         Self::validate_plaintext_secret(&plaintext_secret)?;
         Self::validate_document(secret_type, metadata_json.as_deref(), &plaintext_secret)?;
+        ssh_passphrase::reject_plaintext(metadata_json.as_deref())?;
 
         let blob_storage = Self::blob_storage_for_type(secret_type);
         let encrypted_payload = self
@@ -299,6 +303,7 @@ where
         vault_key: SecretBox<Vec<u8>>,
         audit_detail: Option<String>,
     ) -> Result<(), AppError> {
+        ssh_passphrase::reject_plaintext(metadata_json.as_deref())?;
         if let Some(plaintext) = plaintext_secret {
             Self::validate_plaintext_secret(&plaintext)?;
             let item = self
@@ -461,6 +466,26 @@ where
                     previous_blob: item.secret_blob,
                     new_blob: serialized_payload,
                     history,
+                })
+                .await
+        } else if let Some(metadata_json) = ssh_passphrase::reseal_for_move(
+            &self.crypto_service,
+            &source_vault_key,
+            &target_vault_key,
+            item.metadata_json.as_deref(),
+        )
+        .await?
+        {
+            // The sealed passphrase is bound to the vault key: it moves with the value.
+            self.secret_repo
+                .move_secret_with_metadata(SecretMove {
+                    secret_id,
+                    source_vault_id: item.vault_id,
+                    target_vault_id,
+                    previous_blob: item.secret_blob,
+                    new_blob: serialized_payload,
+                    previous_metadata_json: item.metadata_json,
+                    metadata_json: Some(metadata_json),
                 })
                 .await
         } else {

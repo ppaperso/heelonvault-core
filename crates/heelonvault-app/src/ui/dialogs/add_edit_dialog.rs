@@ -20,7 +20,9 @@ use uuid::Uuid;
 use crate::ui::widgets::password_generator::{self, PasswordGenerator};
 use crate::ui::widgets::password_strength_bar::PasswordStrengthBar;
 use heelonvault_core::models::{PasswordKind, SecretType};
+use heelonvault_core::services::crypto_service::CryptoServiceImpl;
 use heelonvault_core::services::secret_service::SecretService;
+use heelonvault_core::services::ssh_passphrase;
 use heelonvault_core::services::vault_service::VaultService;
 
 mod document;
@@ -476,7 +478,12 @@ impl AddEditDialog {
         (frame, token_entry, provider_entry)
     }
 
-    fn build_ssh_key_panel() -> (gtk4::Frame, gtk4::TextView, gtk4::Entry, gtk4::Entry) {
+    fn build_ssh_key_panel() -> (
+        gtk4::Frame,
+        gtk4::TextView,
+        gtk4::Entry,
+        gtk4::PasswordEntry,
+    ) {
         let frame = gtk4::Frame::new(None);
         frame.add_css_class("dialog-type-frame");
 
@@ -510,11 +517,23 @@ impl AddEditDialog {
             heelonvault_core::tr!("add-edit-ssh-public-placeholder").as_str(),
             "dialog-ssh-public-entry",
         );
-        let (passphrase_row, passphrase_entry) = Self::build_labeled_entry(
+        // The passphrase is a secret: masked like the API token, with the eye to reveal it.
+        let passphrase_row = gtk4::Box::builder()
+            .orientation(Orientation::Vertical)
+            .spacing(6)
+            .build();
+        let passphrase_label = gtk4::Label::new(Some(
             heelonvault_core::tr!("add-edit-ssh-passphrase-label").as_str(),
-            heelonvault_core::tr!("add-edit-ssh-passphrase-placeholder").as_str(),
-            "dialog-ssh-passphrase-entry",
-        );
+        ));
+        passphrase_label.add_css_class("field-label");
+        passphrase_label.set_halign(Align::Start);
+        let passphrase_entry = gtk4::PasswordEntry::builder()
+            .placeholder_text(heelonvault_core::tr!("add-edit-ssh-passphrase-placeholder").as_str())
+            .show_peek_icon(true)
+            .build();
+        passphrase_entry.add_css_class("dialog-ssh-passphrase-entry");
+        passphrase_row.append(&passphrase_label);
+        passphrase_row.append(&passphrase_entry);
 
         box_widget.append(&private_key_label);
         box_widget.append(&private_key_scrolled);
@@ -540,6 +559,7 @@ impl AddEditDialog {
         password_panel: PasswordPanel,
         loaded_recipe: Rc<std::cell::RefCell<Option<Value>>>,
         initial_secret_snapshot: Rc<std::cell::RefCell<Option<zeroize::Zeroizing<String>>>>,
+        initial_passphrase_snapshot: Rc<std::cell::RefCell<Option<zeroize::Zeroizing<String>>>>,
         username_entry: gtk4::Entry,
         url_entry: gtk4::Entry,
         notes_buffer: gtk4::TextBuffer,
@@ -549,7 +569,7 @@ impl AddEditDialog {
         api_provider_entry: gtk4::Entry,
         ssh_private_text: gtk4::TextView,
         ssh_public_entry: gtk4::Entry,
-        ssh_passphrase_entry: gtk4::Entry,
+        ssh_passphrase_entry: gtk4::PasswordEntry,
         document_panel: document::DocumentPanel,
         health_access_check: gtk4::CheckButton,
         error_label: gtk4::Label,
@@ -568,6 +588,7 @@ impl AddEditDialog {
         type EditLoadResult = Result<
             (
                 heelonvault_core::models::SecretItem,
+                Option<zeroize::Zeroizing<String>>,
                 Option<zeroize::Zeroizing<String>>,
                 Uuid,
                 Vec<(Uuid, String)>,
@@ -600,7 +621,9 @@ impl AddEditDialog {
                     heelonvault_core::errors::AppError::NotFound("secret not found".to_string())
                 })?;
                 // Pre-fill the current value when the user opted in: passwords, API
-                // tokens and SSH private keys. Documents keep their explicit Export… flow.
+                // tokens and SSH private keys with their passphrase. Documents keep their
+                // explicit Export… flow.
+                let mut existing_passphrase = None;
                 let existing_secret = if show_passwords_in_edit
                     && matches!(
                         item.secret_type,
@@ -613,6 +636,20 @@ impl AddEditDialog {
                             SecretBox::new(Box::new(admin_master_key.to_vec())),
                         )
                         .await?;
+                    if matches!(item.secret_type, SecretType::SshKey) {
+                        // A passphrase that no longer opens is left empty: the field then
+                        // keeps the stored value on save instead of blocking the editor.
+                        existing_passphrase = ssh_passphrase::open_from_metadata(
+                            &CryptoServiceImpl::default(),
+                            &vault_key,
+                            item.metadata_json.as_deref(),
+                        )
+                        .await
+                        .unwrap_or_else(|error| {
+                            warn!(error = %error, "SSH passphrase could not be opened");
+                            None
+                        });
+                    }
                     let decrypted = secret_service
                         .get_secret(
                             secret_id,
@@ -632,7 +669,13 @@ impl AddEditDialog {
                     None
                 };
 
-                Ok((item, existing_secret, target_vault_id, vault_choices))
+                Ok((
+                    item,
+                    existing_secret,
+                    existing_passphrase,
+                    target_vault_id,
+                    vault_choices,
+                ))
             });
             let _ = sender.send(result);
         });
@@ -643,7 +686,13 @@ impl AddEditDialog {
                 return;
             }
             match result {
-                Ok(Ok((item, existing_secret, source_vault_id, vault_choices))) => {
+                Ok(Ok((
+                    item,
+                    existing_secret,
+                    existing_passphrase,
+                    source_vault_id,
+                    vault_choices,
+                ))) => {
                     *source_vault_id_state.borrow_mut() = Some(source_vault_id);
                     *target_vault_id_state.borrow_mut() = Some(source_vault_id);
                     *vault_choices_state.borrow_mut() = vault_choices;
@@ -728,12 +777,6 @@ impl AddEditDialog {
                                     .and_then(Value::as_str)
                                     .unwrap_or_default(),
                             );
-                            ssh_passphrase_entry.set_text(
-                                value
-                                    .get("ssh_passphrase")
-                                    .and_then(Value::as_str)
-                                    .unwrap_or_default(),
-                            );
                             if matches!(item.secret_type, SecretType::SecureDocument) {
                                 document_panel.set_loaded(Some(&value));
                             }
@@ -791,6 +834,11 @@ impl AddEditDialog {
                             SecretType::SecureDocument => {}
                         }
                         *initial_secret_snapshot.borrow_mut() = Some(value);
+                    }
+                    // Only opened when the preference allows it; never read from clear metadata.
+                    if let Some(passphrase) = existing_passphrase {
+                        ssh_passphrase_entry.set_text(passphrase.as_str());
+                        *initial_passphrase_snapshot.borrow_mut() = Some(passphrase);
                     }
 
                     validity_days.set_sensitive(!validity_unlimited.is_active());
