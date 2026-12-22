@@ -17,7 +17,8 @@ pub struct PasswordRotation {
     pub new_blob: SecretBox<Vec<u8>>,
 }
 
-/// Re-encryption of a password and its history for a vault move.
+/// Re-encryption of a password, its history and its metadata (e.g. a re-sealed TOTP) for a
+/// vault move. The write is refused if the value or the metadata changed since they were read.
 pub struct PasswordMove {
     pub secret_id: Uuid,
     pub source_vault_id: Uuid,
@@ -25,6 +26,8 @@ pub struct PasswordMove {
     pub previous_blob: SecretBox<Vec<u8>>,
     pub new_blob: SecretBox<Vec<u8>>,
     pub history: Vec<SecretBox<Vec<u8>>>,
+    pub previous_metadata_json: Option<String>,
+    pub metadata_json: Option<String>,
 }
 
 /// Moves a secret other than a password with its re-encrypted value and its metadata
@@ -311,15 +314,17 @@ impl SecretRepository for SqlxSecretRepository {
         let mut tx = self.pool.begin().await?;
         let id = movement.secret_id.to_string();
         let result = sqlx::query(
-            "UPDATE secret_items SET vault_id = ?1, secret_blob = ?2
+            "UPDATE secret_items SET vault_id = ?1, secret_blob = ?2, metadata_json = ?6
              WHERE id = ?3 AND vault_id = ?4 AND secret_type = 'password'
-             AND deleted_at IS NULL AND secret_blob = ?5",
+             AND deleted_at IS NULL AND secret_blob = ?5 AND metadata_json IS ?7",
         )
         .bind(movement.target_vault_id.to_string())
         .bind(sqlx_bind_secret(&movement.new_blob))
         .bind(&id)
         .bind(movement.source_vault_id.to_string())
         .bind(sqlx_bind_secret(&movement.previous_blob))
+        .bind(movement.metadata_json)
+        .bind(movement.previous_metadata_json)
         .execute(&mut *tx)
         .await?;
         if result.rows_affected() != 1 {

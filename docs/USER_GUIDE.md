@@ -201,6 +201,37 @@ Une date de validité aide à repérer les entrées à renouveler : elle ne rév
 pas les identifiants chez le service externe. Changez d'abord le secret sur ce
 service, puis mettez l'entrée à jour.
 
+### Enregistrer le code TOTP d'un site
+
+Quand un site active la double authentification, il affiche un QR code et, le
+plus souvent, un lien « saisir la clé manuellement ». Dans l'éditeur d'un mot de
+passe, collez cette clé secrète (base32, espaces acceptés) ou le lien complet
+`otpauth://totp/…` dans le champ **Code TOTP**. Le code courant s'affiche en
+direct sous le champ, avec son compte à rebours : saisissez-le sur le site pour
+terminer l'activation, puis enregistrez l'entrée.
+
+La carte de l'entrée, en grille comme en liste, affiche alors un cercle qui se
+vide au rythme du code (30 secondes le plus souvent), avec les secondes
+restantes au centre, et le code masqué `••• •••`. Cliquez sur le code pour
+l'afficher : il reste visible jusqu'à son expiration, puis se masque de
+nouveau. Cliquez une seconde fois pour le copier. À 9 secondes ou moins, le
+cercle et le code passent en rouge et le code pulse : mieux vaut attendre le
+suivant. Le bouton horloge copie directement le code du moment. Le
+presse-papiers est effacé après son délai habituel, indépendamment de la
+validité du code. Sont acceptés les codes temporels de 6 à 8 chiffres en SHA-1,
+SHA-256 ou SHA-512 ; les codes à compteur (HOTP) sont refusés.
+
+La clé est chiffrée avec la clé du coffre, comme le mot de passe, et suit
+l'entrée lors d'un déplacement. En modification, elle n'est préremplie que si
+l'option **Afficher le secret actuel dans l'éditeur** est active. Sinon,
+laissez le champ vide pour la conserver, collez une nouvelle clé pour la
+remplacer ou cochez **Supprimer le TOTP**.
+
+Garder le mot de passe et le code TOTP dans le même coffre est pratique, mais
+réduit la séparation des deux facteurs : quiconque ouvre ce coffre dispose des
+deux. Pour les comptes les plus sensibles, gardez le second facteur sur un
+appareil distinct, et conservez les codes de secours fournis par le site.
+
 ### Supprimer ou retrouver une entrée supprimée
 
 Une suppression place le secret dans la **corbeille** ; la notification qui
@@ -253,6 +284,7 @@ pas dans les valeurs secrètes déchiffrées.
 | `tag:travail` | Chercher dans les tags |
 | `type:api` | Chercher un type de secret |
 | `type:passphrase` ou `type:phrase` | Lister les phrases de passe |
+| `type:totp` | Lister les entrées avec un code TOTP |
 | `coffre:équipe` | Restreindre au nom du coffre dans le périmètre chargé |
 | `title:portail login:alice` | Combiner des critères |
 | `#sante` ou `#health` | Retrouver les accès liés à la santé (services médicaux, assurance maladie…), pas les alertes de sécurité |

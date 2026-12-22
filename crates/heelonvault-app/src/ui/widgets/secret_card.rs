@@ -1,9 +1,11 @@
 use gtk4::pango::EllipsizeMode;
 use gtk4::prelude::*;
 use gtk4::{Align, Button, Label, Orientation, Separator};
+use heelonvault_core::services::totp_entry::TotpDisplay;
 use uuid::Uuid;
 
 pub use crate::ui::view_preferences::SecretViewMode;
+use crate::ui::widgets::totp_ticker::TotpTicker;
 
 /// Window action filling the search field with a `category:`/`tag:` query.
 /// Registered as `search-classification` on the main window (`window/core.rs`).
@@ -121,8 +123,8 @@ pub fn strength_label(is_weak: bool) -> String {
 /// Width, in characters, of the title / login / domain columns of the list layout.
 const LIST_TITLE_CHARS: i32 = 24;
 const LIST_INFO_CHARS: i32 = 22;
-/// Fixed width of the actions column, room for the three quick actions.
-const LIST_ACTIONS_WIDTH: i32 = 132;
+/// Fixed width of the actions column, room for the four quick actions.
+const LIST_ACTIONS_WIDTH: i32 = 176;
 
 /// Search run by the passphrase badge (`type:` field, see `search_filter`).
 pub const PASSPHRASE_QUERY: &str = "type:passphrase";
@@ -145,6 +147,9 @@ pub struct SecretRowData {
     pub is_password: bool,
     /// Password item stored as a passphrase (metadata `password_kind`).
     pub is_passphrase: bool,
+    /// Password item with a sealed site TOTP: period and digits for the countdown. The key is
+    /// never handed to the widget; a code only through an explicit reveal.
+    pub totp: Option<TotpDisplay>,
     pub color_class: String,
     // Mock fields for badges (will be linked to DB later)
     /// Password strength verdict; the badge label is translated at display time.
@@ -182,7 +187,8 @@ fn usage_tooltip(count: u32) -> String {
 ///   chips : passphrase? · category · tags
 ///   badges_box : two status badges at most, the most at-risk first, then "+N"
 ///   separator
-///   actions_box: [🔑 copy_password] [👤 copy_login?] [🌐 open_url?] (right-aligned)
+///   actions_box: [🔑 copy_password] [🕒 copy_totp?] [👤 copy_login?] [🌐 open_url?]
+///                (right-aligned)
 ///
 /// List layout (left → right, fixed-width columns so rows line up):
 ///   [type icon] [title] [login] [domain] [copies · health · duplicate? · vault?] [actions]
@@ -191,15 +197,18 @@ pub struct SecretCard {
     card_box: gtk4::Box,
     secret_id: Uuid,
     copy_button: Button,
+    copy_totp_button: Option<Button>,
     copy_login_button: Option<Button>,
     open_url_button: Option<Button>,
     usage_badge: Label,
+    totp_ticker: Option<TotpTicker>,
 }
 
 /// Quick-action buttons shared by both layouts.
 struct CardActions {
     actions_box: gtk4::Box,
     copy_button: Button,
+    copy_totp_button: Option<Button>,
     copy_login_button: Option<Button>,
     open_url_button: Option<Button>,
 }
@@ -215,13 +224,23 @@ impl SecretCard {
         let title_label = Self::build_title(&data.title);
         let (usage_box, usage_badge) = Self::build_usage_badge(data.usage_count);
         let actions = Self::build_actions(&data);
+        let totp_ticker = Self::totp_display(&data).map(TotpTicker::new);
 
         let card_box = match mode {
-            SecretViewMode::Grid => {
-                Self::assemble_grid(&data, &domain, title_label, usage_box, &actions)
-            }
+            SecretViewMode::Grid => Self::assemble_grid(
+                &data,
+                &domain,
+                title_label,
+                usage_box,
+                &actions,
+                totp_ticker.as_ref(),
+            ),
             SecretViewMode::List => {
                 let badges_box = Self::build_row_badges(&data, &usage_box);
+                if let Some(ticker) = totp_ticker.as_ref() {
+                    // Right after the copy counter, so it lines up on every row.
+                    badges_box.insert_child_after(ticker.widget(), Some(&usage_box));
+                }
                 Self::assemble_row(&data, &domain, title_label, badges_box, &actions)
             }
         };
@@ -230,10 +249,17 @@ impl SecretCard {
             card_box,
             secret_id: data.secret_id,
             copy_button: actions.copy_button,
+            copy_totp_button: actions.copy_totp_button,
             copy_login_button: actions.copy_login_button,
             open_url_button: actions.open_url_button,
             usage_badge,
+            totp_ticker,
         }
+    }
+
+    /// TOTP countdown parameters, only for a password entry.
+    fn totp_display(data: &SecretRowData) -> Option<TotpDisplay> {
+        data.totp.filter(|_| data.is_password)
     }
 
     fn build_title(title: &str) -> Label {
@@ -254,6 +280,7 @@ impl SecretCard {
         title_label: Label,
         usage_box: gtk4::Box,
         actions: &CardActions,
+        totp_ticker: Option<&TotpTicker>,
     ) -> gtk4::Box {
         let card_box = gtk4::Box::builder()
             .orientation(Orientation::Vertical)
@@ -343,7 +370,18 @@ impl SecretCard {
             child.set_hexpand(false);
             button = child.next_sibling();
         }
-        card_box.append(actions_box);
+        // Footer: the TOTP countdown on the left, the quick actions on the right.
+        let footer = gtk4::Box::new(Orientation::Horizontal, 6);
+        footer.add_css_class("secret-card-footer");
+        if let Some(ticker) = totp_ticker {
+            ticker.widget().set_hexpand(true);
+            ticker.widget().set_halign(Align::Start);
+            footer.append(ticker.widget());
+        } else {
+            actions_box.set_hexpand(true);
+        }
+        footer.append(actions_box);
+        card_box.append(&footer);
         card_box
     }
 
@@ -642,8 +680,8 @@ impl SecretCard {
         badges_box
     }
 
-    /// Quick actions (daily use): [🔑 copy_password] [👤 copy_login?] [🌐 open_url?].
-    /// copy_login and open_url are conditionally present based on data.
+    /// Quick actions (daily use): [🔑 copy_password] [🕒 copy_totp?] [👤 copy_login?]
+    /// [🌐 open_url?]. copy_totp, copy_login and open_url are present based on data.
     fn build_actions(data: &SecretRowData) -> CardActions {
         let actions_box = gtk4::Box::builder()
             .orientation(Orientation::Horizontal)
@@ -660,6 +698,18 @@ impl SecretCard {
         );
         copy_button.set_sensitive(data.has_secret);
         actions_box.append(&copy_button);
+
+        // 🕒 Copy TOTP code — only for a password entry with a sealed TOTP.
+        let copy_totp_button: Option<Button> = Self::totp_display(data).is_some().then(|| {
+            let btn = build_action_button(
+                &["hv-clock-symbolic", "alarm-symbolic"],
+                "⏱",
+                heelonvault_core::tr!("secret-card-copy-totp-tooltip").as_str(),
+            );
+            btn.add_css_class("secret-card-copy-totp");
+            actions_box.append(&btn);
+            btn
+        });
 
         // 👤 Copy login — visible only when a login is stored.
         let copy_login_button: Option<Button> = if !data.login.is_empty() {
@@ -690,6 +740,7 @@ impl SecretCard {
         CardActions {
             actions_box,
             copy_button,
+            copy_totp_button,
             copy_login_button,
             open_url_button,
         }
@@ -716,6 +767,16 @@ impl SecretCard {
     #[allow(dead_code)]
     pub fn get_copy_button(&self) -> Button {
         self.copy_button.clone()
+    }
+
+    /// TOTP countdown and masked code, present only when the entry has a TOTP.
+    pub fn get_totp_ticker(&self) -> Option<TotpTicker> {
+        self.totp_ticker.clone()
+    }
+
+    /// Copy-TOTP-code action, present only when the entry has a TOTP.
+    pub fn get_copy_totp_button(&self) -> Option<Button> {
+        self.copy_totp_button.clone()
     }
 
     #[allow(dead_code)]
@@ -747,6 +808,7 @@ pub(crate) fn native_card_classification_scenario() -> Result<(), Box<dyn std::e
             has_secret: true,
             is_password: true,
             is_passphrase: false,
+            totp: None,
             color_class: "secret-type-password".into(),
             is_weak: false,
             is_health_access: false,
@@ -789,6 +851,32 @@ pub(crate) fn native_card_classification_scenario() -> Result<(), Box<dyn std::e
     // Rooted like the real cards, so action lookup walks a complete hierarchy.
     let window = gtk4::Window::new();
     window.set_child(Some(&host));
+
+    // TOTP: badge and copy action only on a password entry that has one, in both layouts.
+    for mode in [SecretViewMode::Grid, SecretViewMode::List] {
+        for (is_password, has_totp) in [(true, true), (true, false), (false, true)] {
+            let mut row = data("", "");
+            row.is_password = is_password;
+            row.totp = has_totp.then_some(TotpDisplay {
+                period: 30,
+                digits: 6,
+            });
+            let card = SecretCard::new(row, mode);
+            let shown = is_password && has_totp;
+            let mut badges = Vec::new();
+            collect(card.get_widget().upcast_ref(), "totp-ticker", &mut badges);
+            assert_eq!(card.get_totp_ticker().is_some(), shown);
+            let mut buttons = Vec::new();
+            collect(
+                card.get_widget().upcast_ref(),
+                "secret-card-copy-totp",
+                &mut buttons,
+            );
+            assert_eq!(badges.len(), usize::from(shown), "{mode:?} badge");
+            assert_eq!(buttons.len(), usize::from(shown), "{mode:?} button");
+            assert_eq!(card.get_copy_totp_button().is_some(), shown);
+        }
+    }
 
     let tags = "prod, client a, finance, demo, legacy";
     for (mode, visible) in [

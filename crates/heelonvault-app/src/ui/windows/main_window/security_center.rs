@@ -1442,6 +1442,7 @@ pub(super) mod tests {
                 has_secret: true,
                 is_password: color == "secret-type-password",
                 is_passphrase: false,
+                totp: None,
                 color_class: color.into(),
                 is_weak: false,
                 is_health_access: false,

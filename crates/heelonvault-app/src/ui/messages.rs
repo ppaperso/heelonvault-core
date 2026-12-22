@@ -54,6 +54,20 @@ pub fn toast_password_copied(clear_after: std::time::Duration) -> String {
     )
 }
 
+/// TOTP code copied: how long it stays valid and when the clipboard is cleared.
+pub fn toast_totp_copied(valid_for: u64, clear_after: std::time::Duration) -> String {
+    tr_args(
+        "toast-totp-copied",
+        &[
+            (
+                "valid",
+                I18nArg::Num(i64::try_from(valid_for).unwrap_or(i64::MAX)),
+            ),
+            ("seconds", I18nArg::Num(clear_after.as_secs() as i64)),
+        ],
+    )
+}
+
 #[allow(dead_code)]
 pub fn toast_login_copied(clear_after: std::time::Duration) -> String {
     tr_args(

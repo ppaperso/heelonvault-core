@@ -185,6 +185,35 @@ A validity date helps identify entries that need renewing: it does not revoke
 credentials at the external service. Change the secret on that service first,
 then update the entry.
 
+### Store a site's TOTP code
+
+When a site turns on two-factor authentication, it shows a QR code and, most
+often, an "enter the key manually" link. In a password entry's editor, paste
+that secret key (base32, spaces accepted) or the full `otpauth://totp/…` link
+into the **TOTP code** field. The current code appears live below the field,
+with its countdown: enter it on the site to finish the setup, then save the
+entry.
+
+The entry's card, in the grid and in the list, then shows a ring that empties
+at the code's pace (usually 30 seconds), the seconds left in its centre, and
+the masked code `••• •••`. Click the code to show it: it stays visible until it
+expires, then is masked again. Click a second time to copy it. From 9 seconds
+left, the ring and the code turn red and the code pulses: better wait for the
+next one. The clock button copies the current code directly. The clipboard is
+cleared after its usual delay, independently of the code's validity. Time-based
+codes of 6 to 8 digits with SHA-1, SHA-256 or SHA-512 are accepted;
+counter-based codes (HOTP) are refused.
+
+The key is encrypted with the vault key, like the password, and follows the
+entry when it moves. When editing, it is pre-filled only if the **Show the
+current secret in the editor** option is on. Otherwise, leave the field empty to
+keep it, paste a new key to replace it, or tick **Remove the TOTP**.
+
+Keeping the password and the TOTP code in the same vault is convenient, but
+weakens the separation of the two factors: anyone who opens that vault has
+both. For the most sensitive accounts, keep the second factor on a separate
+device, and keep the backup codes the site provides.
+
 ### Delete or recover a deleted entry
 
 Deleting a secret moves it to the **trash**; the notification that follows
@@ -232,6 +261,7 @@ inspect decrypted secret values.
 | `tag:work` | Search tags |
 | `type:api` | Search a secret type |
 | `type:passphrase` | List passphrases |
+| `type:totp` | List entries with a TOTP code |
 | `vault:team` | Restrict by vault name within the loaded scope |
 | `title:portal login:alice` | Combine criteria |
 | `#health` or `#sante` | Find healthcare-related accounts (medical services, health insurance…), not security findings |

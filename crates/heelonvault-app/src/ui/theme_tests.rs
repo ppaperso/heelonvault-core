@@ -176,6 +176,7 @@ pub(crate) fn native_theme_scenario(
         has_secret: true,
         is_password: true,
         is_passphrase: false,
+        totp: None,
         color_class: "secret-type-password".into(),
         is_weak: false,
         is_health_access: false,

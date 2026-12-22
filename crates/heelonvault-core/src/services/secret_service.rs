@@ -12,6 +12,7 @@ use crate::services::audit_log_service::AuditLogService;
 use crate::services::crypto_service::{CryptoService, EncryptedPayload, NONCE_LEN};
 use crate::services::document_policy;
 use crate::services::ssh_passphrase;
+use crate::services::totp_entry;
 
 pub(crate) fn decode_secret_payload(
     bytes: &SecretBox<Vec<u8>>,
@@ -458,6 +459,15 @@ where
                     .await?;
                 history.push(Self::serialize_payload(&encrypted));
             }
+            // A sealed TOTP is bound to the vault key: it moves with the value.
+            let metadata_json = totp_entry::reseal_for_move(
+                &self.crypto_service,
+                &source_vault_key,
+                &target_vault_key,
+                item.metadata_json.as_deref(),
+            )
+            .await?
+            .or_else(|| item.metadata_json.clone());
             self.secret_repo
                 .move_password(PasswordMove {
                     secret_id,
@@ -466,6 +476,8 @@ where
                     previous_blob: item.secret_blob,
                     new_blob: serialized_payload,
                     history,
+                    previous_metadata_json: item.metadata_json,
+                    metadata_json,
                 })
                 .await
         } else if let Some(metadata_json) = ssh_passphrase::reseal_for_move(
@@ -676,6 +688,7 @@ mod tests {
             if item.deleted
                 || item.vault_id != movement.source_vault_id
                 || item.blob != *movement.previous_blob.expose_secret()
+                || item.metadata_json != movement.previous_metadata_json
             {
                 return Err(AppError::Conflict(
                     "secret changed during vault move".to_string(),
@@ -683,6 +696,7 @@ mod tests {
             }
             item.vault_id = movement.target_vault_id;
             item.blob = movement.new_blob.expose_secret().clone();
+            item.metadata_json = movement.metadata_json;
             Ok(())
         }
 
