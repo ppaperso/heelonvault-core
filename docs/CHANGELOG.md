@@ -42,6 +42,10 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
   l'ouverture de l'éditeur, et plus seulement les mots de passe. Enregistrer
   sans modifier la valeur conserve le chiffré stocké. Les documents sécurisés
   restent derrière le flux « Exporter… ».
+- Connexion d'un compte administrateur : le badge « Admin » n'est plus ajouté
+  deux fois à l'en-tête (avertissement `Gtk-CRITICAL gtk_box_append` au
+  démarrage de la fenêtre principale). Il s'affiche désormais après le badge
+  PIN et son infobulle suit le changement de langue sans redémarrage.
 
 ### Sécurité et dépendances
 

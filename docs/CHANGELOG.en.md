@@ -38,6 +38,10 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
   now also pre-fills API tokens and SSH private keys when the editor opens,
   not just passwords. Saving without editing the value keeps the stored
   ciphertext. Secure documents stay behind the **Export…** flow.
+- Administrator sign-in: the "Admin" badge is no longer appended twice to the
+  header (`Gtk-CRITICAL gtk_box_append` warning when the main window opens).
+  It now sits after the PIN badge and its tooltip follows a language change
+  without restarting.
 
 ### Security and dependencies
 
