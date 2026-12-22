@@ -461,6 +461,7 @@ impl AddEditDialog {
             .placeholder_text(heelonvault_core::tr!("add-edit-api-token-placeholder").as_str())
             .show_peek_icon(true)
             .build();
+        token_entry.add_css_class("api-token-value-entry");
 
         let (provider_row, provider_entry) = Self::build_labeled_entry(
             heelonvault_core::tr!("add-edit-api-provider-label").as_str(),
@@ -538,13 +539,15 @@ impl AddEditDialog {
         type_dropdown: gtk4::DropDown,
         password_panel: PasswordPanel,
         loaded_recipe: Rc<std::cell::RefCell<Option<Value>>>,
-        initial_password_snapshot: Rc<std::cell::RefCell<Option<String>>>,
+        initial_secret_snapshot: Rc<std::cell::RefCell<Option<zeroize::Zeroizing<String>>>>,
         username_entry: gtk4::Entry,
         url_entry: gtk4::Entry,
         notes_buffer: gtk4::TextBuffer,
         validity_unlimited: gtk4::CheckButton,
         validity_days: gtk4::SpinButton,
+        api_token_entry: gtk4::PasswordEntry,
         api_provider_entry: gtk4::Entry,
+        ssh_private_text: gtk4::TextView,
         ssh_public_entry: gtk4::Entry,
         ssh_passphrase_entry: gtk4::Entry,
         document_panel: document::DocumentPanel,
@@ -596,30 +599,35 @@ impl AddEditDialog {
                 let (target_vault_id, item) = found.ok_or_else(|| {
                     heelonvault_core::errors::AppError::NotFound("secret not found".to_string())
                 })?;
-                let existing_password =
-                    if show_passwords_in_edit && matches!(item.secret_type, SecretType::Password) {
-                        let vault_key = vault_service
-                            .open_vault_for_user(
-                                admin_user_id,
-                                target_vault_id,
-                                SecretBox::new(Box::new(admin_master_key.to_vec())),
-                            )
-                            .await?;
-                        let decrypted = secret_service
-                            .get_secret(
-                                secret_id,
-                                SecretBox::new(Box::new(vault_key.expose_secret().clone())),
-                            )
-                            .await?;
-                        Some(zeroize::Zeroizing::new(
-                            String::from_utf8(decrypted.secret_value.expose_secret().clone())
-                                .unwrap_or_default(),
-                        ))
-                    } else {
-                        None
-                    };
+                // Pre-fill the current value when the user opted in: passwords, API
+                // tokens and SSH private keys. Documents keep their explicit Export… flow.
+                let existing_secret = if show_passwords_in_edit
+                    && matches!(
+                        item.secret_type,
+                        SecretType::Password | SecretType::ApiToken | SecretType::SshKey
+                    ) {
+                    let vault_key = vault_service
+                        .open_vault_for_user(
+                            admin_user_id,
+                            target_vault_id,
+                            SecretBox::new(Box::new(admin_master_key.to_vec())),
+                        )
+                        .await?;
+                    let decrypted = secret_service
+                        .get_secret(
+                            secret_id,
+                            SecretBox::new(Box::new(vault_key.expose_secret().clone())),
+                        )
+                        .await?;
+                    Some(zeroize::Zeroizing::new(
+                        String::from_utf8(decrypted.secret_value.expose_secret().clone())
+                            .unwrap_or_default(),
+                    ))
+                } else {
+                    None
+                };
 
-                Ok((item, existing_password, target_vault_id, vault_choices))
+                Ok((item, existing_secret, target_vault_id, vault_choices))
             });
             let _ = sender.send(result);
         });
@@ -630,7 +638,7 @@ impl AddEditDialog {
                 return;
             }
             match result {
-                Ok(Ok((item, existing_password, source_vault_id, vault_choices))) => {
+                Ok(Ok((item, existing_secret, source_vault_id, vault_choices))) => {
                     *source_vault_id_state.borrow_mut() = Some(source_vault_id);
                     *target_vault_id_state.borrow_mut() = Some(source_vault_id);
                     *vault_choices_state.borrow_mut() = vault_choices;
@@ -764,9 +772,20 @@ impl AddEditDialog {
                         }
                     }
 
-                    if let Some(value) = existing_password {
-                        *initial_password_snapshot.borrow_mut() = Some(value.to_string());
-                        password_entry.set_text(value.as_str());
+                    if let Some(value) = existing_secret {
+                        // Route the decrypted value to the panel of the loaded type, then
+                        // store it as the "unchanged" baseline for the save path. Widgets
+                        // are filled first: on_loaded re-runs the save-state refresh once
+                        // the snapshot is in place.
+                        match item.secret_type {
+                            SecretType::Password => password_entry.set_text(value.as_str()),
+                            SecretType::ApiToken => api_token_entry.set_text(value.as_str()),
+                            SecretType::SshKey => {
+                                ssh_private_text.buffer().set_text(value.as_str())
+                            }
+                            SecretType::SecureDocument => {}
+                        }
+                        *initial_secret_snapshot.borrow_mut() = Some(value);
                     }
 
                     validity_days.set_sensitive(!validity_unlimited.is_active());

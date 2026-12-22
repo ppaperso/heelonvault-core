@@ -4,10 +4,12 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gtk4::prelude::*;
+use secrecy::ExposeSecret;
 use tokio::runtime::Runtime;
 use uuid::Uuid;
 
 use super::{AddEditDialog, DialogMode};
+use heelonvault_core::models::SecretType;
 use heelonvault_core::services::{secret_service::SecretService, vault_service::VaultService};
 
 fn find(widget: &gtk4::Widget, class: &str) -> Option<gtk4::Widget> {
@@ -161,6 +163,134 @@ where
     assert_eq!(entry.text().as_str(), generated);
     assert!(kind.is_active());
     reopened.state.discard();
+
+    // ── Current-value pre-fill for API tokens and SSH keys ────────────
+    // With the preference on, the editor decrypts the stored value and routes
+    // it to the panel of the loaded type; with it off the field stays empty.
+    // Saving without edits must keep the stored ciphertext (empty payload).
+    let field_text = |widget: &gtk4::Widget| -> Result<String, Box<dyn std::error::Error>> {
+        if let Some(entry) = widget.downcast_ref::<gtk4::PasswordEntry>() {
+            Ok(entry.text().to_string())
+        } else if let Some(view) = widget.downcast_ref::<gtk4::TextView>() {
+            let buffer = view.buffer();
+            Ok(buffer
+                .text(&buffer.start_iter(), &buffer.end_iter(), false)
+                .to_string())
+        } else {
+            Err("unexpected secret field widget".into())
+        }
+    };
+    let vault_key = runtime.block_on(vaults.open_vault_for_user(
+        user_id,
+        second_vault.id,
+        secrecy::SecretBox::new(Box::new(vec![1; 32])),
+    ))?;
+    let token_value = "api-token-prefill-value-2026";
+    let token = runtime.block_on(secrets.create_secret(
+        second_vault.id,
+        SecretType::ApiToken,
+        Some("Prefill token".to_string()),
+        None,
+        None,
+        None,
+        secrecy::SecretBox::new(Box::new(token_value.as_bytes().to_vec())),
+        secrecy::SecretBox::new(Box::new(vault_key.expose_secret().clone())),
+    ))?;
+    let ssh_value =
+        "-----BEGIN OPENSSH PRIVATE KEY-----\nprefill-test-key\n-----END OPENSSH PRIVATE KEY-----";
+    let ssh = runtime.block_on(secrets.create_secret(
+        second_vault.id,
+        SecretType::SshKey,
+        Some("Prefill SSH key".to_string()),
+        None,
+        None,
+        None,
+        secrecy::SecretBox::new(Box::new(ssh_value.as_bytes().to_vec())),
+        secrecy::SecretBox::new(Box::new(vault_key.expose_secret().clone())),
+    ))?;
+    for (secret_id, class, expected) in [
+        (token.id, "api-token-value-entry", token_value),
+        (ssh.id, "dialog-ssh-private-key-text", ssh_value),
+    ] {
+        let hidden = AddEditDialog::build_inline(
+            runtime.handle().clone(),
+            Arc::clone(&secrets),
+            Arc::clone(&vaults),
+            user_id,
+            vec![1; 32],
+            false,
+            DialogMode::Edit(secret_id),
+            Rc::new(Cell::new(false)),
+            Rc::new(Cell::new(0)),
+            || {},
+            |_, _| {},
+            |_| {},
+        );
+        wait_until(|| hidden.state.ready())?;
+        let root = hidden.container.upcast_ref::<gtk4::Widget>();
+        let field = find(root, class).ok_or("missing secret field")?;
+        assert!(
+            field_text(&field)?.is_empty(),
+            "preference off keeps the secret field empty"
+        );
+        hidden.state.discard();
+
+        let blob_before = runtime
+            .block_on(secrets.list_by_vault(second_vault.id))?
+            .into_iter()
+            .find(|item| item.id == secret_id)
+            .ok_or("missing prefill secret")?
+            .secret_blob
+            .expose_secret()
+            .clone();
+        let saved = Rc::new(Cell::new(false));
+        let saved_callback = Rc::clone(&saved);
+        let editor = AddEditDialog::build_inline(
+            runtime.handle().clone(),
+            Arc::clone(&secrets),
+            Arc::clone(&vaults),
+            user_id,
+            vec![1; 32],
+            true,
+            DialogMode::Edit(secret_id),
+            Rc::new(Cell::new(false)),
+            Rc::new(Cell::new(0)),
+            || {},
+            move |_, _| saved_callback.set(true),
+            |_| {},
+        );
+        wait_until(|| editor.state.ready())?;
+        let root = editor.container.upcast_ref::<gtk4::Widget>();
+        let field = find(root, class).ok_or("missing secret field")?;
+        assert_eq!(
+            field_text(&field)?,
+            expected,
+            "preference on pre-fills the current value"
+        );
+        assert!(
+            !editor.state.dirty(),
+            "the pre-filled value is the clean baseline"
+        );
+        let save = find(root, "primary-pill")
+            .and_then(|widget| widget.downcast::<gtk4::Button>().ok())
+            .ok_or("missing save button")?;
+        assert!(save.is_sensitive());
+        save.emit_clicked();
+        wait_until(|| saved.get())?;
+        let blob_after = runtime
+            .block_on(secrets.list_by_vault(second_vault.id))?
+            .into_iter()
+            .find(|item| item.id == secret_id)
+            .ok_or("missing prefill secret")?
+            .secret_blob
+            .expose_secret()
+            .clone();
+        assert_eq!(
+            blob_before, blob_after,
+            "an unchanged save keeps the stored ciphertext"
+        );
+        editor.state.discard();
+    }
 
     for mode in [
         DialogMode::Create,

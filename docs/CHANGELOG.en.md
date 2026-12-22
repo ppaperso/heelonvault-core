@@ -34,6 +34,10 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 - `heelonvault-core` adds `services::document_policy` and the
   `AppError::DocumentRejected` variant; `SecretService` refuses an executable
   document or a forbidden file type.
+- The "Show the current secret in the editor" option (Profile & Security)
+  now also pre-fills API tokens and SSH private keys when the editor opens,
+  not just passwords. Saving without editing the value keeps the stored
+  ciphertext. Secure documents stay behind the **Export…** flow.
 
 ### Security and dependencies
 
