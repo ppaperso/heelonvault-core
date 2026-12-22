@@ -57,6 +57,9 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
   (default "not supported", to implement in custom repositories).
   `SecretService::create_secret` / `update_secret` refuse metadata holding a
   clear `ssh_passphrase` (`AppError::Validation`).
+- `qrcode` moves from 0.14 to 0.15 (TOTP enrolment QR code, unchanged API,
+  still on `image` 0.25) and the unused `rstest` test dependency is removed
+  with its transitive crates (#151). SBOM regenerated.
 - Routine dependency refresh: 119 semver-compatible updates, including
   `tokio` 1.55, `rustls` 0.23.49 and `libsqlite3-sys` 0.40 (bundled SQLite
   stays 3.54.1). `cargo audit` reports no advisory; SBOM regenerated.

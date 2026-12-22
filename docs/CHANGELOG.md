@@ -62,6 +62,9 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
   « non pris en charge », à implémenter par les dépôts personnalisés).
   `SecretService::create_secret` / `update_secret` refusent des métadonnées
   contenant `ssh_passphrase` en clair (`AppError::Validation`).
+- `qrcode` passe de 0.14 à 0.15 (QR code d'activation TOTP, API inchangée,
+  toujours sur `image` 0.25) et la dépendance de test `rstest`, inutilisée,
+  est retirée avec ses dépendances transitives (#151). SBOM régénéré.
 - Rafraîchissement courant des dépendances : 119 mises à jour
   semver-compatibles, dont `tokio` 1.55, `rustls` 0.23.49 et
   `libsqlite3-sys` 0.40 (SQLite embarqué inchangé en 3.54.1). `cargo audit`
