@@ -35,6 +35,19 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
   `AppError::DocumentRejected` variant; `SecretService` refuses an executable
   document or a forbidden file type.
 
+### Security and dependencies
+
+- Routine dependency refresh: 119 semver-compatible updates, including
+  `tokio` 1.55, `rustls` 0.23.49 and `libsqlite3-sys` 0.40 (bundled SQLite
+  stays 3.54.1). `cargo audit` reports no advisory; SBOM regenerated.
+- `heelonvault-url-check` switches its TLS provider from `ring` to
+  `aws-lc-rs`: rustls 0.23.48 deprecates `ring::default_provider()` (no
+  post-quantum key exchange). `aws-lc-rs` was already shipped via `reqwest`,
+  so the binary gains no new dependency.
+- `deny.toml` gains two documented `multiple-versions` skips (`windows-link`,
+  `windows-sys`): tokio 1.55 and rustix 1.1.7 moved to the 0.101 series
+  while parking_lot_core and errno remain on older series.
+
 ## [4.0.0] — 2026-12-10
 
 > The private `heelonvault-premium` repository is removed: this repository now

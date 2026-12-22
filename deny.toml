@@ -60,6 +60,10 @@ skip = [
   { name = "syn",               reason = "split de versions majeures syn entre les proc-macros upstream" },
   # gtk4-rs 0.11 (gdk4-sys) → system-deps 7 ; cairo/gio/glib/pango-sys 0.22 → system-deps 9
   { name = "system-deps",       reason = "gdk4-sys 0.11 → system-deps 7 ; cairo/gio/glib/pango-sys 0.22 → system-deps 9" },
+  # tokio 1.55 → windows-link 0.101 ; parking_lot_core 0.9 (via sqlx-core) → 0.2.1
+  { name = "windows-link",      reason = "tokio 1.55 → windows-link 0.101 ; parking_lot_core 0.9 (via sqlx-core) → 0.2.1 — séries incompatibles, alignement upstream en attente" },
+  # rustix 1.1.7 et dirs-sys 0.5 → windows-sys 0.101 ; errno 0.3 → 0.61
+  { name = "windows-sys",       reason = "rustix 1.1.7 et dirs-sys 0.5 → windows-sys 0.101 ; errno 0.3 → 0.61 — séries incompatibles, alignement upstream en attente" },
 ]
 
 [sources]
