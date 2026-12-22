@@ -133,11 +133,11 @@ pub trait LocalSecretRepository {
         }
     }
     /// Applies the replacements whose current metadata still matches, in one transaction.
-    /// Returns how many were applied; the others changed concurrently and are left as is.
+    /// Returns the ids applied; the others changed concurrently and are left as is.
     fn replace_metadata(
         &self,
         _replacements: Vec<MetadataReplacement>,
-    ) -> impl std::future::Future<Output = Result<usize, AppError>> + Send {
+    ) -> impl std::future::Future<Output = Result<Vec<Uuid>, AppError>> + Send {
         async {
             Err(AppError::Storage(
                 "metadata replacement is not supported".to_string(),
@@ -371,9 +371,9 @@ impl SecretRepository for SqlxSecretRepository {
     async fn replace_metadata(
         &self,
         replacements: Vec<MetadataReplacement>,
-    ) -> Result<usize, AppError> {
+    ) -> Result<Vec<Uuid>, AppError> {
         let mut tx = self.pool.begin().await?;
-        let mut applied = 0usize;
+        let mut applied = Vec::with_capacity(replacements.len());
         for replacement in replacements {
             let result = sqlx::query(
                 "UPDATE secret_items SET metadata_json = ?1
@@ -385,7 +385,9 @@ impl SecretRepository for SqlxSecretRepository {
             .bind(replacement.expected_metadata_json)
             .execute(&mut *tx)
             .await?;
-            applied = applied.saturating_add(usize::try_from(result.rows_affected()).unwrap_or(0));
+            if result.rows_affected() == 1 {
+                applied.push(replacement.secret_id);
+            }
         }
         tx.commit().await?;
         Ok(applied)

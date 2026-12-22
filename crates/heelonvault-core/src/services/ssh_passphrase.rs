@@ -54,8 +54,10 @@ impl std::fmt::Debug for PassphraseChange {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct LegacySealReport {
-    /// Passphrases moved from clear to sealed storage.
+    /// Non-empty clear passphrases moved to sealed storage.
     pub sealed: usize,
+    /// Empty clear passphrase keys removed: nothing to seal.
+    pub cleared: usize,
     /// Items changed concurrently; they are retried at the next unlock.
     pub stale: usize,
     /// Vaults skipped because the user may not write to them.
@@ -260,8 +262,13 @@ where
             Ok(VaultOutcome::ReadOnly) => {
                 report.read_only_vaults = report.read_only_vaults.saturating_add(1);
             }
-            Ok(VaultOutcome::Sealed { sealed, stale }) => {
+            Ok(VaultOutcome::Done {
+                sealed,
+                cleared,
+                stale,
+            }) => {
                 report.sealed = report.sealed.saturating_add(sealed);
+                report.cleared = report.cleared.saturating_add(cleared);
                 report.stale = report.stale.saturating_add(stale);
             }
             Err(error) => {
@@ -275,7 +282,11 @@ where
 
 enum VaultOutcome {
     ReadOnly,
-    Sealed { sealed: usize, stale: usize },
+    Done {
+        sealed: usize,
+        cleared: usize,
+        stale: usize,
+    },
 }
 
 async fn seal_vault<V, S, C>(
@@ -307,8 +318,9 @@ where
         })
         .collect();
     if pending.is_empty() {
-        return Ok(VaultOutcome::Sealed {
+        return Ok(VaultOutcome::Done {
             sealed: 0,
+            cleared: 0,
             stale: 0,
         });
     }
@@ -324,12 +336,17 @@ where
         )
         .await?;
     let mut replacements = Vec::with_capacity(pending.len());
+    // Items whose new metadata holds a sealed value; the others only lose an empty key.
+    let mut sealing = std::collections::HashSet::new();
     for (secret_id, raw) in pending {
         let Some(metadata_json) =
             reseal_for_move(crypto, &vault_key, &vault_key, Some(&raw)).await?
         else {
             continue;
         };
+        if metadata_json.contains(SEALED_METADATA_KEY) {
+            sealing.insert(secret_id);
+        }
         replacements.push(MetadataReplacement {
             secret_id,
             vault_id,
@@ -338,10 +355,12 @@ where
         });
     }
     let total = replacements.len();
-    let sealed = secrets.replace_metadata(replacements).await?;
-    Ok(VaultOutcome::Sealed {
+    let applied = secrets.replace_metadata(replacements).await?;
+    let sealed = applied.iter().filter(|id| sealing.contains(*id)).count();
+    Ok(VaultOutcome::Done {
         sealed,
-        stale: total.saturating_sub(sealed),
+        cleared: applied.len().saturating_sub(sealed),
+        stale: total.saturating_sub(applied.len()),
     })
 }
 

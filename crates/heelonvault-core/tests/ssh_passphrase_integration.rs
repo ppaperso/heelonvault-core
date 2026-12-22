@@ -103,6 +103,27 @@ fn legacy_passphrases_are_sealed_and_follow_vault_moves() -> TestResult {
         }
         let (active, trashed) = (ids[0], ids[1]);
         secrets.soft_delete(trashed).await?;
+
+        // An earlier editor also wrote an empty clear key when the field was blank.
+        let blank = secrets
+            .create_secret(
+                vault_a,
+                SecretType::SshKey,
+                Some("blank".to_string()),
+                Some(r#"{"ssh_public_key":"pub"}"#.to_string()),
+                None,
+                None,
+                support::secret(PRIVATE_KEY),
+                key(&key_a),
+            )
+            .await?;
+        sqlx::query("UPDATE secret_items SET metadata_json = ?1 WHERE id = ?2")
+            .bind(format!(
+                r#"{{"ssh_public_key":"pub","{LEGACY_METADATA_KEY}":""}}"#
+            ))
+            .bind(blank.id.to_string())
+            .execute(&pool)
+            .await?;
         let refused = secrets
             .update_secret(
                 active,
@@ -133,8 +154,14 @@ fn legacy_passphrases_are_sealed_and_follow_vault_moves() -> TestResult {
             &master,
         )
         .await?;
-        assert_eq!(report.sealed, 2);
+        assert_eq!(report.sealed, 2, "non-empty clear passphrases are sealed");
+        assert_eq!(report.cleared, 1, "an empty clear key is only removed");
         assert_eq!((report.stale, report.failed_vaults), (0, 0));
+        let blank_stored = metadata_of(&pool, blank.id).await?;
+        assert!(
+            !blank_stored.contains(&format!(r#""{LEGACY_METADATA_KEY}""#))
+                && !blank_stored.contains(SEALED_METADATA_KEY)
+        );
         let again = ssh_passphrase::seal_legacy_passphrases(
             &vaults,
             &repo,
@@ -191,7 +218,7 @@ fn legacy_passphrases_are_sealed_and_follow_vault_moves() -> TestResult {
                 metadata_json: r#"{"overwritten":true}"#.to_string(),
             }])
             .await?;
-        assert_eq!(applied, 0);
+        assert!(applied.is_empty());
         assert_eq!(metadata_of(&pool, active).await?, moved);
         Ok(())
     })

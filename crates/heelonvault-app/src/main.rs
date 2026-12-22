@@ -788,6 +788,7 @@ fn run_application(
                                 if report != ssh_passphrase::LegacySealReport::default() {
                                     info!(
                                         sealed = report.sealed,
+                                        cleared = report.cleared,
                                         stale = report.stale,
                                         read_only_vaults = report.read_only_vaults,
                                         failed_vaults = report.failed_vaults,
