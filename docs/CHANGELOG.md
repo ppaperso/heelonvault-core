@@ -37,6 +37,11 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 - `heelonvault-core` ajoute `services::document_policy` et la variante
   `AppError::DocumentRejected` ; `SecretService` refuse un document exécutable
   ou au type interdit.
+- L'option « Afficher le secret actuel dans l'éditeur » (Profil & Sécurité)
+  pré-remplit désormais aussi les tokens API et les clés privées SSH à
+  l'ouverture de l'éditeur, et plus seulement les mots de passe. Enregistrer
+  sans modifier la valeur conserve le chiffré stocké. Les documents sécurisés
+  restent derrière le flux « Exporter… ».
 
 ### Sécurité et dépendances
 

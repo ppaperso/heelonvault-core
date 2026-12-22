@@ -179,9 +179,12 @@
         // Generator recipe read from the edited item, kept while the password is unchanged.
         let loaded_recipe: Rc<std::cell::RefCell<Option<Value>>> =
             Rc::new(std::cell::RefCell::new(None));
-        let initial_password_snapshot: Rc<std::cell::RefCell<Option<String>>> =
-            Rc::new(std::cell::RefCell::new(None));
-        let snapshot_to_clear = Rc::downgrade(&initial_password_snapshot);
+        // Decrypted current value kept as the "unchanged" baseline for the save path.
+        // Zeroizing wipes it on drop and on security clearing.
+        let initial_secret_snapshot: Rc<
+            std::cell::RefCell<Option<zeroize::Zeroizing<String>>>,
+        > = Rc::new(std::cell::RefCell::new(None));
+        let snapshot_to_clear = Rc::downgrade(&initial_secret_snapshot);
         let key_to_clear = Rc::downgrade(&editor_master_key);
         let generator_to_clear = password.generator.clone();
         lifecycle.set_clear_sensitive(move || {
@@ -189,10 +192,9 @@
             if let Some(key) = key_to_clear.upgrade() {
                 zeroize::Zeroize::zeroize(&mut *key.borrow_mut());
             }
-            if let Some(snapshot) = snapshot_to_clear.upgrade()
-                && let Some(mut value) = snapshot.borrow_mut().take()
-            {
-                zeroize::Zeroize::zeroize(&mut value);
+            if let Some(snapshot) = snapshot_to_clear.upgrade() {
+                // Zeroizing wipes the taken value on drop.
+                snapshot.borrow_mut().take();
             }
         });
         dynamic_stack.add_titled(&password.frame, Some("password"), "password");
@@ -469,7 +471,7 @@
             let password_for_check = password_entry.downgrade();
             let busy = Rc::clone(&operation_busy);
             let lifecycle = lifecycle.clone();
-            let initial_password_snapshot_for_check = Rc::clone(&initial_password_snapshot);
+            let initial_secret_snapshot_for_check = Rc::clone(&initial_secret_snapshot);
             let is_edit_mode = matches!(mode, DialogMode::Edit(_));
             let check: Rc<dyn Fn()> = Rc::new(move || {
                 let (Some(dropdown), Some(btn), Some(password_for_check)) =
@@ -483,10 +485,10 @@
                 let password_raw = password_text.trim().to_string();
                 let password_is_filled = !password_raw.is_empty();
                 let unchanged_prefilled_password = if is_edit_mode {
-                    initial_password_snapshot_for_check
+                    initial_secret_snapshot_for_check
                         .borrow()
                         .as_ref()
-                        .map(|value| value == password_text.as_str())
+                        .map(|value| value.as_str() == password_text.as_str())
                         .unwrap_or(false)
                 } else {
                     false
@@ -570,7 +572,7 @@
         let on_cancel_for_save = Rc::clone(&on_cancel);
         let mode_for_save = mode;
         let admin_master_for_save_seed = Rc::clone(&editor_master_key);
-        let initial_password_snapshot_for_save = Rc::clone(&initial_password_snapshot);
+        let initial_secret_snapshot_for_save = Rc::clone(&initial_secret_snapshot);
         let source_vault_for_save = Rc::clone(&source_vault_id_state);
         let selected_target_vault_for_save = Rc::clone(&target_vault_id_state);
         let lifecycle_for_save = lifecycle.clone();
@@ -607,8 +609,8 @@
                 let entered = password_for_save.text();
                 let unchanged = matches!(mode_for_save, DialogMode::Edit(_))
                     && (entered.is_empty()
-                        || initial_password_snapshot_for_save.borrow().as_ref()
-                            .is_some_and(|initial| initial == entered.as_str()));
+                        || initial_secret_snapshot_for_save.borrow().as_ref()
+                            .is_some_and(|initial| initial.as_str() == entered.as_str()));
                 if unchanged && password_panel_for_save.kind() != password_panel_for_save.loaded_kind.get() {
                     error_for_save.set_text(heelonvault_core::tr!("generator-error-kind-unchanged").as_str());
                     error_for_save.set_visible(true);
@@ -693,10 +695,10 @@
                         let entered = password_for_save.text();
                         let password_unchanged = matches!(mode_for_save, DialogMode::Edit(_))
                             && (entered.is_empty()
-                                || initial_password_snapshot_for_save
+                                || initial_secret_snapshot_for_save
                                     .borrow()
                                     .as_ref()
-                                    .is_some_and(|initial| initial == entered.as_str()));
+                                    .is_some_and(|initial| initial.as_str() == entered.as_str()));
                         for (key, value) in password_panel_for_save.metadata_entries(
                             password_unchanged,
                             loaded_recipe_for_save.borrow().as_ref(),
@@ -737,10 +739,15 @@
             }
             let secret_type = selected_type;
 
+            // A pre-filled value that was not edited keeps the stored ciphertext:
+            // the payload stays empty so the update only touches metadata.
             if matches!(mode_for_save, DialogMode::Edit(_))
-                && matches!(selected_type, SecretType::Password)
-                && let Some(initial_value) = initial_password_snapshot_for_save.borrow().as_ref()
-                && secret_text == *initial_value
+                && matches!(
+                    selected_type,
+                    SecretType::Password | SecretType::ApiToken | SecretType::SshKey
+                )
+                && let Some(initial_value) = initial_secret_snapshot_for_save.borrow().as_ref()
+                && secret_text == initial_value.as_str()
             {
                 secret_text.clear();
             }
@@ -1277,13 +1284,15 @@
                 type_dropdown.clone(),
                 password.clone(),
                 Rc::clone(&loaded_recipe),
-                Rc::clone(&initial_password_snapshot),
+                Rc::clone(&initial_secret_snapshot),
                 username_entry.clone(),
                 url_entry.clone(),
                 notes_text.buffer(),
                 validity_unlimited.clone(),
                 validity_days.clone(),
+                api_token_entry.clone(),
                 api_provider_entry.clone(),
+                ssh_private_text.clone(),
                 ssh_public_entry.clone(),
                 ssh_passphrase_entry.clone(),
                 document_panel.clone(),

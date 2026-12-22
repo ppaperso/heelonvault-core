@@ -357,12 +357,16 @@ n'est requis par cette finition.
 
 ## 11. Profil & Sécurité
 
-- Option « Afficher le mot de passe actuel dans l'éditeur » désactivée : ouvrir
+- Option « Afficher le secret actuel dans l'éditeur » désactivée : ouvrir
   un mot de passe en modification, vérifier le champ vide et l'encart
   explicatif. Activer l'option, rouvrir l'éditeur : mot de passe prérempli
   (toujours masqué par le widget), encart absent. Désactiver puis rouvrir :
   encart de nouveau présent. En création, avec ou sans coffre présélectionné,
-  cet encart est absent quel que soit le réglage.
+  cet encart est absent quel que soit le réglage. Même contrôle sur un token
+  API (champ prérempli, masqué) et une clé SSH (clé privée préremplie dans la
+  zone de texte, affichée en clair) : valeur visible à l'ouverture quand
+  l'option est active, champ vide sinon. Enregistrer sans modifier la valeur
+  ne doit pas la re-chiffrer.
 
 1. **Compte non admin** : pas d'export `.hvb`, ni de section Administration.
 2. Changer le mot de passe maître pour une valeur se terminant par une espace,
