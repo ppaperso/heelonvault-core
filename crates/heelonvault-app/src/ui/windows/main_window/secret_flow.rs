@@ -17,10 +17,13 @@ use crate::ui::dialogs::add_edit_dialog::DialogMode;
 use crate::ui::messages;
 use crate::ui::sensitive_clipboard;
 use crate::ui::widgets::secret_card::{SecretCard, SecretRowData, strength_label};
+use crate::ui::widgets::totp_ticker::TotpTicker;
 use crate::ui::windows::main_window::types::SecretQuickActions;
 use heelonvault_core::errors::AppError;
 use heelonvault_core::models::SecretItem;
+use heelonvault_core::services::crypto_service::CryptoServiceImpl;
 use heelonvault_core::services::secret_service::SecretService;
+use heelonvault_core::services::totp_entry::{self, TotpCode};
 use heelonvault_core::services::vault_service::VaultService;
 
 use super::list_load::{Coverage, ListLoadState, LoadGeneration};
@@ -201,6 +204,18 @@ where
             heelonvault_core::models::PasswordKind::from_metadata(&value)
                 == heelonvault_core::models::PasswordKind::Passphrase
         });
+    // Display parameters only: the sealed key is not opened to build the list.
+    let totp = if matches!(
+        item.secret_type,
+        heelonvault_core::models::SecretType::Password
+    ) {
+        item.metadata_json
+            .as_deref()
+            .and_then(|raw| serde_json::from_str::<Value>(raw).ok())
+            .and_then(|value| totp_entry::display(&value))
+    } else {
+        None
+    };
     let (icon_name, type_label_text) = match item.secret_type {
         heelonvault_core::models::SecretType::Password if is_passphrase => (
             "hv-passphrase-symbolic",
@@ -271,6 +286,7 @@ where
         has_secret,
         kind,
         is_passphrase,
+        totp,
         color_class: color_class.to_string(),
         is_weak,
         is_duplicate: false,
@@ -852,6 +868,143 @@ where
     }
 }
 
+impl<TSecret, TVault> PasswordCopier<TSecret, TVault>
+where
+    TSecret: SecretService + Send + Sync + 'static,
+    TVault: VaultService + Send + Sync + 'static,
+{
+    /// Re-open the vault (re-checking access), open the sealed TOTP of the entry and compute
+    /// the current code on a worker thread. The key never leaves the worker. `on_result`
+    /// runs on the GTK thread; the code is wiped when it drops it.
+    fn compute_totp(
+        &self,
+        secret_id: Uuid,
+        vault_id: Uuid,
+        on_result: impl FnOnce(TotpOutcome) + 'static,
+    ) {
+        let Some(master_key) =
+            super::MainWindow::snapshot_session_master_key(&self.session_master_key)
+        else {
+            on_result(TotpOutcome::SessionLocked);
+            return;
+        };
+        let master_key = SecretBox::new(Box::new(master_key));
+        let decrypting = sensitive_clipboard::begin_decrypting();
+
+        let secret_service = Arc::clone(&self.secret_service);
+        let vault_service = Arc::clone(&self.vault_service);
+        let runtime_handle = self.runtime_handle.clone();
+        let user_id = self.user_id;
+        let (sender, receiver) = tokio::sync::oneshot::channel::<Result<TotpCode, AppError>>();
+        std::thread::spawn(move || {
+            let result = runtime_handle.block_on(async move {
+                let vault_key = vault_service
+                    .open_vault_for_user(user_id, vault_id, master_key)
+                    .await?;
+                let metadata_json = secret_service
+                    .list_by_vault(vault_id)
+                    .await?
+                    .into_iter()
+                    .find(|item| item.id == secret_id)
+                    .ok_or_else(|| AppError::NotFound("secret not found".to_string()))?
+                    .metadata_json;
+                totp_entry::open_from_metadata(
+                    &CryptoServiceImpl::default(),
+                    &vault_key,
+                    metadata_json.as_deref(),
+                )
+                .await?
+                .ok_or_else(|| AppError::NotFound("no TOTP for this secret".to_string()))?
+                .current_code()
+            });
+            let _ = sender.send(result);
+        });
+
+        let session_master_key = Rc::clone(&self.session_master_key);
+        glib::MainContext::default().spawn_local(async move {
+            let code = match receiver.await {
+                Ok(Ok(code)) => Some(code),
+                Ok(Err(error)) => {
+                    tracing::warn!(%error, "TOTP code could not be computed");
+                    None
+                }
+                Err(_) => None,
+            };
+            drop(decrypting);
+            // Read once the work is over: a lock during it wins.
+            let session_open = !session_master_key.borrow().is_empty();
+            on_result(match (copy_decision(code.is_some(), session_open), code) {
+                (CopyDecision::Copy, Some(code)) => TotpOutcome::Code(code),
+                (CopyDecision::SessionLocked, _) => TotpOutcome::SessionLocked,
+                _ => TotpOutcome::Failed,
+            });
+        });
+    }
+
+    /// Copy the current TOTP code to the clipboard. `on_done(copied)` runs on the GTK thread.
+    fn copy_totp(&self, secret_id: Uuid, vault_id: Uuid, on_done: impl FnOnce(bool) + 'static) {
+        let toast_overlay = self.toast_overlay.clone();
+        self.compute_totp(secret_id, vault_id, move |outcome| {
+            let (copied, message) = match outcome {
+                TotpOutcome::Code(code) => {
+                    let copied = sensitive_clipboard::copy_sensitive(
+                        code.code(),
+                        sensitive_clipboard::SensitiveKind::TotpCode,
+                        sensitive_clipboard::SECRET_CLEAR_DELAY,
+                    );
+                    let message = if copied {
+                        messages::toast_totp_copied(
+                            code.seconds_left(),
+                            sensitive_clipboard::SECRET_CLEAR_DELAY,
+                        )
+                    } else {
+                        heelonvault_core::tr!("main-copy-totp-failed")
+                    };
+                    (copied, message)
+                }
+                TotpOutcome::SessionLocked => {
+                    (false, heelonvault_core::tr!("main-copy-session-locked"))
+                }
+                TotpOutcome::Failed => (false, heelonvault_core::tr!("main-copy-totp-failed")),
+            };
+            toast_overlay.add_toast(crate::ui::toast::plain(message.as_str()));
+            on_done(copied);
+        });
+    }
+
+    /// Show the current TOTP code in `ticker` until it expires. `on_done(revealed)` runs on
+    /// the GTK thread.
+    fn reveal_totp(
+        &self,
+        secret_id: Uuid,
+        vault_id: Uuid,
+        ticker: TotpTicker,
+        on_done: impl FnOnce(bool) + 'static,
+    ) {
+        let toast_overlay = self.toast_overlay.clone();
+        self.compute_totp(secret_id, vault_id, move |outcome| {
+            let message = match outcome {
+                TotpOutcome::Code(code) => {
+                    ticker.reveal(&code);
+                    on_done(true);
+                    return;
+                }
+                TotpOutcome::SessionLocked => heelonvault_core::tr!("main-copy-session-locked"),
+                TotpOutcome::Failed => heelonvault_core::tr!("main-reveal-totp-failed"),
+            };
+            toast_overlay.add_toast(crate::ui::toast::plain(message.as_str()));
+            on_done(false);
+        });
+    }
+}
+
+/// Result of an on-demand TOTP computation.
+enum TotpOutcome {
+    Code(TotpCode),
+    SessionLocked,
+    Failed,
+}
+
 impl SecretRowView {
     /// Usage count including quick actions performed since the load.
     fn usage_count_live(&self, usage_counts: &HashMap<Uuid, Rc<Cell<u32>>>) -> u32 {
@@ -992,6 +1145,7 @@ fn render_secret_rows<TSecret, TVault>(
             has_secret: item.has_secret,
             is_password: item.kind == SecretKind::Password,
             is_passphrase: item.is_passphrase,
+            totp: item.totp,
             color_class: item.color_class.clone(),
             is_weak: item.is_weak,
             is_health_access: item.is_health_access,
@@ -1075,6 +1229,109 @@ fn render_secret_rows<TSecret, TVault>(
                         });
                     });
                 });
+            });
+        }
+
+        // ── Copy TOTP code (🕒) ────────────────────────────────────────────────────
+        // Present only for a password entry with a sealed TOTP; each copy opens it again.
+        if let Some(copy_totp_button) = card.get_copy_totp_button() {
+            let card_for_totp = Rc::clone(&card);
+            let service_for_totp = Arc::clone(&secret_service);
+            let runtime_for_totp = runtime_handle.clone();
+            let usage_for_totp = Rc::clone(&usage_count);
+            let title_for_totp = item.title.clone();
+            let secret_id_for_totp = item.secret_id;
+            let vault_id_for_totp = item.vault_id;
+            let copier_for_totp = Rc::clone(&password_copier);
+            let totp_in_flight = Rc::new(Cell::new(false));
+            copy_totp_button.connect_clicked(move |button| {
+                if totp_in_flight.replace(true) {
+                    return;
+                }
+                button.set_sensitive(false);
+                let button_for_done = button.clone();
+                let in_flight_for_done = Rc::clone(&totp_in_flight);
+                let card_for_done = Rc::clone(&card_for_totp);
+                let usage_for_done = Rc::clone(&usage_for_totp);
+                let service_for_done = Arc::clone(&service_for_totp);
+                let runtime_for_done = runtime_for_totp.clone();
+                let title_for_done = title_for_totp.clone();
+                copier_for_totp.copy_totp(secret_id_for_totp, vault_id_for_totp, move |copied| {
+                    in_flight_for_done.set(false);
+                    button_for_done.set_sensitive(true);
+                    if !copied {
+                        return;
+                    }
+                    let new_value = usage_for_done.get().saturating_add(1);
+                    usage_for_done.set(new_value);
+                    card_for_done.update_usage_count(new_value);
+                    // Usage counter and CNIL field-copy log, like the password copy.
+                    std::thread::spawn(move || {
+                        let _ = runtime_for_done.block_on(async move {
+                            let _ = service_for_done
+                                .increment_usage_count(secret_id_for_totp)
+                                .await;
+                            service_for_done
+                                .record_field_copy(
+                                    secret_id_for_totp,
+                                    Some(admin_user_id),
+                                    Some(title_for_done.as_str()),
+                                    "totp",
+                                )
+                                .await
+                        });
+                    });
+                });
+            });
+        }
+
+        // ── TOTP countdown: masked code, revealed on click, copied on a second click ──
+        // Revealing decrypts on demand like a copy; the code is masked when it expires.
+        if let (Some(ticker), Some(copy_totp_button)) =
+            (card.get_totp_ticker(), card.get_copy_totp_button())
+        {
+            let copier_for_reveal = Rc::clone(&password_copier);
+            let service_for_reveal = Arc::clone(&secret_service);
+            let runtime_for_reveal = runtime_handle.clone();
+            let title_for_reveal = item.title.clone();
+            let secret_id_for_reveal = item.secret_id;
+            let vault_id_for_reveal = item.vault_id;
+            let reveal_in_flight = Rc::new(Cell::new(false));
+            ticker.connect_activate(move |ticker, revealed| {
+                if revealed {
+                    copy_totp_button.emit_clicked();
+                    return;
+                }
+                if reveal_in_flight.replace(true) {
+                    return;
+                }
+                let in_flight_for_done = Rc::clone(&reveal_in_flight);
+                let service_for_done = Arc::clone(&service_for_reveal);
+                let runtime_for_done = runtime_for_reveal.clone();
+                let title_for_done = title_for_reveal.clone();
+                copier_for_reveal.reveal_totp(
+                    secret_id_for_reveal,
+                    vault_id_for_reveal,
+                    ticker.clone(),
+                    move |revealed| {
+                        in_flight_for_done.set(false);
+                        if !revealed {
+                            return;
+                        }
+                        // CNIL: log the reveal as a view of the secret.
+                        std::thread::spawn(move || {
+                            let _ = runtime_for_done.block_on(async move {
+                                service_for_done
+                                    .record_viewed(
+                                        secret_id_for_reveal,
+                                        Some(admin_user_id),
+                                        Some(title_for_done.as_str()),
+                                    )
+                                    .await
+                            });
+                        });
+                    },
+                );
             });
         }
 
@@ -1255,6 +1512,7 @@ fn render_secret_rows<TSecret, TVault>(
                     while let Some(widget) = current {
                         if widget.has_css_class("secret-card-action-btn")
                             || widget.has_css_class("secret-card-chip")
+                            || widget.has_css_class("totp-ticker")
                         {
                             return;
                         }
@@ -1323,6 +1581,11 @@ fn render_secret_rows<TSecret, TVault>(
                             SecretKind::ApiToken => "token api acces".to_string(),
                             SecretKind::SshKey => "ssh cle key".to_string(),
                             SecretKind::SecureDocument => "document fichier".to_string(),
+                        },
+                        if item.totp.is_some() {
+                            "totp 2fa otp".to_string()
+                        } else {
+                            String::new()
                         },
                     ]
                     .join(" ")
@@ -1424,6 +1687,7 @@ mod tests {
             has_secret,
             kind,
             is_passphrase: false,
+            totp: None,
             color_class: String::new(),
             is_weak: false,
             is_duplicate: false,

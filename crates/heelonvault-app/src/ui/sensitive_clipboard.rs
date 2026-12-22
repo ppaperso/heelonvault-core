@@ -66,6 +66,8 @@ pub enum SensitiveKind {
     Password,
     Login,
     RecoveryPhrase,
+    /// A site TOTP code computed on demand.
+    TotpCode,
 }
 
 /// What HeelonVault itself currently exposes through the clipboard.

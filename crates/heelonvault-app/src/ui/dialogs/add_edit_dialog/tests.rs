@@ -11,6 +11,7 @@ use uuid::Uuid;
 use super::{AddEditDialog, DialogMode};
 use heelonvault_core::models::SecretType;
 use heelonvault_core::services::ssh_passphrase;
+use heelonvault_core::services::totp_entry;
 use heelonvault_core::services::{secret_service::SecretService, vault_service::VaultService};
 
 fn find(widget: &gtk4::Widget, class: &str) -> Option<gtk4::Widget> {
@@ -399,6 +400,104 @@ where
                 "an untouched passphrase keeps its sealed value"
             );
         }
+        editor.state.discard();
+    }
+
+    // ── Site TOTP: sealed, pre-filled only with the preference on (#159) ──
+    // Synthetic RFC 4226 test keys, never a real account's.
+    const TOTP_KEY: &str = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+    const TOTP_TYPED: &str = "JBSWY3DPEHPK3PXP";
+    let totp_metadata = runtime.block_on(totp_entry::apply_change(
+        &crypto,
+        &vault_key,
+        Some(r#"{"login":"alice","url":"https://example.test"}"#.to_string()),
+        None,
+        totp_entry::TotpChange::Set(totp_entry::TotpConfig::parse(TOTP_KEY)?),
+    ))?;
+    let with_totp = runtime.block_on(secrets.create_secret(
+        second_vault.id,
+        SecretType::Password,
+        Some("Prefill TOTP".to_string()),
+        totp_metadata,
+        None,
+        None,
+        secrecy::SecretBox::new(Box::new(b"Editor-Totp-Password-2026".to_vec())),
+        secrecy::SecretBox::new(Box::new(vault_key.expose_secret().clone())),
+    ))?;
+    let code_of = |key: &str| -> Result<String, Box<dyn std::error::Error>> {
+        Ok(totp_entry::TotpConfig::parse(key)?
+            .code_at(59)
+            .code()
+            .to_string())
+    };
+    let stored_code = |raw: &str| -> Result<Option<String>, Box<dyn std::error::Error>> {
+        Ok(runtime
+            .block_on(totp_entry::open_from_metadata(
+                &crypto,
+                &vault_key,
+                Some(raw),
+            ))?
+            .map(|config| config.code_at(59).code().to_string()))
+    };
+    // (preference on, typed text, remove check, field shown, expected stored key)
+    for (show, typed, remove, expected_field, expected) in [
+        (true, None, false, TOTP_KEY, Some(TOTP_KEY)),
+        (false, Some(TOTP_TYPED), false, "", Some(TOTP_TYPED)),
+        (false, None, false, "", Some(TOTP_TYPED)),
+        (false, None, true, "", None),
+    ] {
+        let saved = Rc::new(Cell::new(false));
+        let saved_callback = Rc::clone(&saved);
+        let editor = AddEditDialog::build_inline(
+            runtime.handle().clone(),
+            Arc::clone(&secrets),
+            Arc::clone(&vaults),
+            user_id,
+            vec![1; 32],
+            show,
+            DialogMode::Edit(with_totp.id),
+            Rc::new(Cell::new(false)),
+            Rc::new(Cell::new(0)),
+            || {},
+            move |_, _| saved_callback.set(true),
+            |_| {},
+        );
+        wait_until(|| editor.state.ready())?;
+        let root = editor.container.upcast_ref::<gtk4::Widget>();
+        let field = find(root, "dialog-totp-entry")
+            .and_then(|widget| widget.downcast::<gtk4::PasswordEntry>().ok())
+            .ok_or("missing masked TOTP entry")?;
+        assert_eq!(field.text().as_str(), expected_field, "show: {show}");
+        let save = find(root, "primary-pill")
+            .and_then(|widget| widget.downcast::<gtk4::Button>().ok())
+            .ok_or("missing save button")?;
+        if let Some(typed) = typed {
+            // Refused input: nothing is saved, the error is shown.
+            field.set_text("not a TOTP key !");
+            save.emit_clicked();
+            let error = find(root, "form-error")
+                .and_then(|widget| widget.downcast::<gtk4::Label>().ok())
+                .ok_or("missing error label")?;
+            assert!(error.is_visible() && !saved.get());
+            field.set_text(typed);
+        }
+        if remove {
+            let check = find(root, "dialog-totp-remove")
+                .and_then(|widget| widget.downcast::<gtk4::CheckButton>().ok())
+                .ok_or("missing remove check")?;
+            assert!(check.is_visible() || check.parent().is_some_and(|row| row.is_visible()));
+            check.set_active(true);
+        }
+        save.emit_clicked();
+        wait_until(|| saved.get())?;
+        let after = stored_metadata(with_totp.id)?;
+        assert!(after.contains("alice"), "other metadata is kept");
+        assert!(!after.contains(TOTP_KEY) && !after.contains(TOTP_TYPED));
+        assert_eq!(
+            stored_code(&after)?,
+            expected.map(code_of).transpose()?,
+            "show: {show}, typed: {typed:?}, remove: {remove}"
+        );
         editor.state.discard();
     }
 

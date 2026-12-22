@@ -192,8 +192,10 @@
         let passphrase_to_clear = Rc::downgrade(&initial_passphrase_snapshot);
         let key_to_clear = Rc::downgrade(&editor_master_key);
         let generator_to_clear = password.generator.clone();
+        let totp_to_clear = password.totp.clone();
         lifecycle.set_clear_sensitive(move || {
             generator_to_clear.wipe();
+            totp_to_clear.clear_sensitive();
             if let Some(key) = key_to_clear.upgrade() {
                 zeroize::Zeroize::zeroize(&mut *key.borrow_mut());
             }
@@ -632,6 +634,11 @@
                     error_for_save.set_visible(true);
                     return;
                 }
+                if let Err(error) = password_panel_for_save.totp.change() {
+                    error_for_save.set_text(heelonvault_core::tr!(totp::error_key(error)).as_str());
+                    error_for_save.set_visible(true);
+                    return;
+                }
             }
             let category = category_for_save.text().trim().to_string();
             let tags_value = tags_for_save.text().trim().to_string();
@@ -801,6 +808,13 @@
                     _ => ssh_passphrase::PassphraseChange::Set(entered),
                 }
             });
+            // The site TOTP is sealed under the vault key on the worker thread too
+            // (see `totp_entry::apply_change`); the input was checked above.
+            let totp_change = if matches!(secret_type, SecretType::Password) {
+                password_panel_for_save.totp.change().ok()
+            } else {
+                None
+            };
             let secret_payload = secret_text.into_bytes();
             let password_changed = matches!(mode_for_save, DialogMode::Edit(_))
                 && matches!(secret_type, SecretType::Password) && !secret_payload.is_empty();
@@ -926,20 +940,33 @@
                         )
                         .await?;
 
-                    // Read after any vault move above, so a kept passphrase is the value
-                    // sealed under `vault_key` now, not the one loaded with the editor.
+                    // Read after any vault move above, so a kept passphrase or TOTP is the
+                    // value sealed under `vault_key` now, not the one loaded with the editor.
+                    let current = match (mode_for_save, passphrase_change.is_some() || totp_change.is_some()) {
+                        (DialogMode::Edit(secret_id), true) => secret_service_for_task
+                            .list_by_vault(effective_target_vault_id)
+                            .await?
+                            .into_iter()
+                            .find(|item| item.id == secret_id)
+                            .and_then(|item| item.metadata_json),
+                        _ => None,
+                    };
                     let metadata_for_task = match passphrase_change {
                         Some(change) => {
-                            let current = match mode_for_save {
-                                DialogMode::Edit(secret_id) => secret_service_for_task
-                                    .list_by_vault(effective_target_vault_id)
-                                    .await?
-                                    .into_iter()
-                                    .find(|item| item.id == secret_id)
-                                    .and_then(|item| item.metadata_json),
-                                DialogMode::Create | DialogMode::CreateInVault(_) => None,
-                            };
                             ssh_passphrase::apply_change(
+                                &CryptoServiceImpl::default(),
+                                &vault_key,
+                                metadata_for_task,
+                                current.as_deref(),
+                                change,
+                            )
+                            .await?
+                        }
+                        None => metadata_for_task,
+                    };
+                    let metadata_for_task = match totp_change {
+                        Some(change) => {
+                            totp_entry::apply_change(
                                 &CryptoServiceImpl::default(),
                                 &vault_key,
                                 metadata_for_task,

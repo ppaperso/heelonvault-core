@@ -42,6 +42,17 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
   l'ouverture de l'éditeur, et plus seulement les mots de passe. Enregistrer
   sans modifier la valeur conserve le chiffré stocké. Les documents sécurisés
   restent derrière le flux « Exporter… ».
+- Un mot de passe peut enregistrer le code TOTP (double authentification) du
+  site (#159) : collez dans l'éditeur le lien `otpauth://totp/…` ou la clé
+  secrète affichée par le site. L'éditeur montre le code en direct. Sur la
+  carte (grille et liste), un cercle animé décompte la validité du code avec
+  les secondes restantes ; le code est masqué, un clic l'affiche jusqu'à son
+  expiration, un second clic le copie. À 9 secondes ou moins, cercle et code
+  passent en rouge et le code pulse. Le bouton horloge copie le code du
+  moment, calculé à la demande comme la copie d'un mot de passe (presse-papiers
+  effacé après son délai habituel, indépendant de la validité du code). La clé
+  est chiffrée avec la clé du coffre et suit l'entrée lors d'un déplacement.
+  La recherche `type:totp` liste ces entrées.
 - Connexion d'un compte administrateur : le badge « Admin » n'est plus ajouté
   deux fois à l'en-tête (avertissement `Gtk-CRITICAL gtk_box_append` au
   démarrage de la fenêtre principale). Il s'affiche désormais après le badge
@@ -62,6 +73,15 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
   « non pris en charge », à implémenter par les dépôts personnalisés).
   `SecretService::create_secret` / `update_secret` refusent des métadonnées
   contenant `ssh_passphrase` en clair (`AppError::Validation`).
+- `heelonvault-core` ajoute `services::totp_entry` (analyse d'une URI
+  `otpauth://` ou d'une clé base32, scellement sous la clé du coffre, calcul
+  du code, paramètres d'affichage `TotpDisplay`) ; la période et le nombre de
+  chiffres sont aussi rangés en clair (`totp_period`, `totp_digits`, non
+  secrets) pour dessiner le compte à rebours sans ouvrir la clé.
+  `PasswordMove` gagne `previous_metadata_json` et `metadata_json` :
+  le déplacement d'un mot de passe réécrit ses métadonnées dans la même
+  écriture et la refuse si elles ont changé entre-temps. La fonctionnalité
+  `zeroize` de `totp-rs` est activée (aucune nouvelle dépendance).
 - `qrcode` passe de 0.14 à 0.15 (QR code d'activation TOTP, API inchangée,
   toujours sur `image` 0.25) et la dépendance de test `rstest`, inutilisée,
   est retirée avec ses dépendances transitives (#151). SBOM régénéré.

@@ -218,12 +218,23 @@ valeur secrète. Le login et l'URL ne sont pas chiffrés (`metadata_json`) et
 restent donc copiables directement. Le surcoût par copie (quelques requêtes
 SQLite + un déchiffrement AES) est imperceptible.
 
-Seule valeur secrète rangée dans `metadata_json` : la phrase secrète d'une clé
-SSH, uniquement **scellée** (AES-256-GCM sous la clé du coffre, clé
-`ssh_passphrase_sealed`, module `services::ssh_passphrase`). `SecretService`
-refuse toute écriture de l'ancienne clé en clair `ssh_passphrase`, un
-déplacement entre coffres la rescelle dans la même transaction que la valeur,
-et les valeurs en clair héritées sont scellées juste après le déverrouillage.
+Deux valeurs secrètes seulement sont rangées dans `metadata_json`, toujours
+**scellées** (AES-256-GCM sous la clé du coffre, module
+`services::sealed_field`) :
+
+- la phrase secrète d'une clé SSH (clé `ssh_passphrase_sealed`, module
+  `services::ssh_passphrase`). `SecretService` refuse toute écriture de
+  l'ancienne clé en clair `ssh_passphrase`, et les valeurs en clair héritées
+  sont scellées juste après le déverrouillage ;
+- la configuration TOTP d'un site attachée à un mot de passe (clé
+  `totp_sealed`, URI `otpauth://` normalisée, module `services::totp_entry`).
+  La liste ne lit que la période et le nombre de chiffres, rangés en clair
+  (`totp_period`, `totp_digits`), pour animer le compte à rebours ; le code
+  est calculé à la demande dans un thread de travail, après réouverture du
+  coffre, puis affiché jusqu'à son expiration ou copié via `copy_sensitive`.
+
+Un déplacement entre coffres rescelle ces valeurs dans la même écriture que la
+valeur chiffrée, refusée si les métadonnées ont changé depuis leur lecture.
 
 Limite connue : `get_secret()` relit chaque secret en base alors que
 `list_by_vault()` vient de le charger (N+1 requêtes). La corriger demande une

@@ -38,6 +38,16 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
   now also pre-fills API tokens and SSH private keys when the editor opens,
   not just passwords. Saving without editing the value keeps the stored
   ciphertext. Secure documents stay behind the **Export…** flow.
+- A password entry can store the site's TOTP (two-factor authentication) code
+  (#159): paste the `otpauth://totp/…` link or the secret key the site shows
+  into the editor. The editor shows the live code. On the card (grid and
+  list), an animated ring counts down the code's validity with the seconds
+  left; the code is masked, a click shows it until it expires, a second click
+  copies it. From 9 seconds left, ring and code turn red and the code pulses.
+  The clock button copies the current code, computed on demand like a
+  password copy (the clipboard is cleared after its usual delay, independent
+  of the code's validity). The key is encrypted with the vault key and
+  follows the entry when it moves. The `type:totp` search lists these entries.
 - Administrator sign-in: the "Admin" badge is no longer appended twice to the
   header (`Gtk-CRITICAL gtk_box_append` warning when the main window opens).
   It now sits after the PIN badge and its tooltip follows a language change
@@ -57,6 +67,15 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
   (default "not supported", to implement in custom repositories).
   `SecretService::create_secret` / `update_secret` refuse metadata holding a
   clear `ssh_passphrase` (`AppError::Validation`).
+- `heelonvault-core` adds `services::totp_entry` (parses an `otpauth://` URI
+  or a base32 key, seals it under the vault key, computes codes, `TotpDisplay`
+  display parameters); the period and digit count are also kept in clear
+  (`totp_period`, `totp_digits`, not secret) to draw the countdown without
+  opening the key.
+  `PasswordMove` gains `previous_metadata_json` and `metadata_json`: moving a
+  password rewrites its metadata in the same write and refuses it if they
+  changed in the meantime. The `totp-rs` `zeroize` feature is enabled (no new
+  dependency).
 - `qrcode` moves from 0.14 to 0.15 (TOTP enrolment QR code, unchanged API,
   still on `image` 0.25) and the unused `rstest` test dependency is removed
   with its transitive crates (#151). SBOM regenerated.

@@ -23,6 +23,7 @@ use heelonvault_core::models::{PasswordKind, SecretType};
 use heelonvault_core::services::crypto_service::CryptoServiceImpl;
 use heelonvault_core::services::secret_service::SecretService;
 use heelonvault_core::services::ssh_passphrase;
+use heelonvault_core::services::totp_entry;
 use heelonvault_core::services::vault_service::VaultService;
 
 mod document;
@@ -32,11 +33,14 @@ mod lifecycle;
 mod operation;
 #[cfg(test)]
 mod tests;
+mod totp;
 pub(crate) use lifecycle::EditorState;
 #[cfg(test)]
 pub(crate) use lifecycle::native_lifecycle_scenario;
 #[cfg(test)]
 pub(crate) use tests::native_inline_scenario;
+#[cfg(test)]
+pub(crate) use totp::native_totp_field_scenario;
 
 #[cfg(test)]
 pub(crate) use operation::native_operation_scenario;
@@ -85,6 +89,8 @@ pub(crate) struct PasswordPanel {
     kind_passphrase: gtk4::ToggleButton,
     generate_button: gtk4::ToggleButton,
     pub(crate) generator: PasswordGenerator,
+    /// Site TOTP stored with the password.
+    pub(crate) totp: totp::TotpField,
     loaded_kind: Rc<std::cell::Cell<PasswordKind>>,
 }
 
@@ -154,6 +160,7 @@ impl PasswordPanel {
             .set_label(&heelonvault_core::tr!("add-edit-password-generate"));
         self.generator.refresh_i18n();
         self.strength_bar.refresh_i18n();
+        self.totp.refresh_i18n();
     }
 }
 
@@ -425,6 +432,8 @@ impl AddEditDialog {
             box_widget.append(&hint_wrap);
         }
         box_widget.append(strength_bar.root());
+        let totp = totp::TotpField::new();
+        box_widget.append(&totp.root);
         frame.set_child(Some(&box_widget));
         let panel = PasswordPanel {
             frame,
@@ -434,6 +443,7 @@ impl AddEditDialog {
             kind_passphrase,
             generate_button,
             generator,
+            totp,
             loaded_kind: Rc::new(std::cell::Cell::new(PasswordKind::Password)),
         };
         panel.refresh_i18n();
@@ -590,6 +600,7 @@ impl AddEditDialog {
                 heelonvault_core::models::SecretItem,
                 Option<zeroize::Zeroizing<String>>,
                 Option<zeroize::Zeroizing<String>>,
+                Option<zeroize::Zeroizing<String>>,
                 Uuid,
                 Vec<(Uuid, String)>,
             ),
@@ -624,6 +635,7 @@ impl AddEditDialog {
                 // tokens and SSH private keys with their passphrase. Documents keep their
                 // explicit Export… flow.
                 let mut existing_passphrase = None;
+                let mut existing_totp = None;
                 let existing_secret = if show_passwords_in_edit
                     && matches!(
                         item.secret_type,
@@ -650,6 +662,21 @@ impl AddEditDialog {
                             None
                         });
                     }
+                    if matches!(item.secret_type, SecretType::Password) {
+                        // A TOTP that no longer opens is not pre-filled: the empty field
+                        // keeps the stored value on save.
+                        existing_totp = totp_entry::open_from_metadata(
+                            &CryptoServiceImpl::default(),
+                            &vault_key,
+                            item.metadata_json.as_deref(),
+                        )
+                        .await
+                        .unwrap_or_else(|error| {
+                            warn!(error = %error, "site TOTP could not be opened");
+                            None
+                        })
+                        .map(|config| config.to_input());
+                    }
                     let decrypted = secret_service
                         .get_secret(
                             secret_id,
@@ -673,6 +700,7 @@ impl AddEditDialog {
                     item,
                     existing_secret,
                     existing_passphrase,
+                    existing_totp,
                     target_vault_id,
                     vault_choices,
                 ))
@@ -690,6 +718,7 @@ impl AddEditDialog {
                     item,
                     existing_secret,
                     existing_passphrase,
+                    mut existing_totp,
                     source_vault_id,
                     vault_choices,
                 ))) => {
@@ -782,6 +811,10 @@ impl AddEditDialog {
                             }
 
                             if matches!(item.secret_type, SecretType::Password) {
+                                password_panel.totp.set_loaded(
+                                    totp_entry::has_totp(&value),
+                                    existing_totp.take(),
+                                );
                                 password_panel.set_loaded_kind(PasswordKind::from_metadata(&value));
                                 if let Some(recipe) = value.get(PasswordKind::RECIPE_METADATA_KEY)
                                 {

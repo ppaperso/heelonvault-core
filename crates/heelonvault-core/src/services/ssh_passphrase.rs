@@ -1,7 +1,7 @@
 //! Encrypted storage of SSH key passphrases.
 //!
 //! `metadata_json` is a plaintext column, so an SSH key passphrase is never stored there in
-//! clear: it is sealed (AES-256-GCM under the vault key, [`encode_envelope`] layout, base64)
+//! clear: it is sealed (AES-256-GCM under the vault key, versioned envelope, base64)
 //! under [`SEALED_METADATA_KEY`]. Databases written before this change kept it in clear under
 //! [`LEGACY_METADATA_KEY`]; [`seal_legacy_passphrases`] moves those values into the sealed
 //! form right after unlock, and every write path refuses the legacy key.
@@ -9,18 +9,17 @@
 //! The SSH secret value itself (`secret_blob`) stays the raw private key: copy flows and
 //! [`crate::services::secret_service::SecretService::get_secret`] are unchanged.
 
-use base64::Engine as _;
-use base64::engine::general_purpose::STANDARD;
 use secrecy::{ExposeSecret, SecretBox};
-use serde_json::{Map, Value};
+use serde_json::Value;
 use tracing::warn;
 use uuid::Uuid;
-use zeroize::{Zeroize, Zeroizing};
+use zeroize::Zeroizing;
 
 use crate::errors::AppError;
 use crate::models::SecretType;
 use crate::repositories::secret_repository::{MetadataReplacement, SecretRepository};
-use crate::services::crypto_service::{CryptoService, decode_envelope, encode_envelope};
+use crate::services::crypto_service::CryptoService;
+use crate::services::sealed_field::{self, parse_object};
 use crate::services::vault_service::VaultService;
 
 /// Metadata key that held the passphrase in clear before it was sealed. Refused on write.
@@ -76,9 +75,7 @@ pub async fn seal<C>(
 where
     C: CryptoService + Sync,
 {
-    let plaintext = SecretBox::new(Box::new(passphrase.as_bytes().to_vec()));
-    let payload = crypto.encrypt(&plaintext, vault_key).await?;
-    Ok(STANDARD.encode(encode_envelope(&payload).expose_secret()))
+    sealed_field::seal(crypto, vault_key, passphrase).await
 }
 
 /// Opens a value produced by [`seal`]. The result is wiped on drop.
@@ -90,22 +87,7 @@ pub async fn open<C>(
 where
     C: CryptoService + Sync,
 {
-    let envelope = Zeroizing::new(
-        STANDARD
-            .decode(sealed)
-            .map_err(|_| AppError::Crypto("sealed passphrase is not valid base64".to_string()))?,
-    );
-    let payload = decode_envelope(&envelope)?;
-    let plaintext = crypto.decrypt(&payload, vault_key).await?;
-    match String::from_utf8(plaintext.expose_secret().clone()) {
-        Ok(text) => Ok(Zeroizing::new(text)),
-        Err(error) => {
-            error.into_bytes().zeroize();
-            Err(AppError::Crypto(
-                "sealed passphrase is not valid UTF-8".to_string(),
-            ))
-        }
-    }
+    sealed_field::open(crypto, vault_key, sealed).await
 }
 
 /// Returns an error when `metadata_json` carries a passphrase in clear.
@@ -364,25 +346,11 @@ where
     })
 }
 
-fn parse_object(metadata_json: Option<&str>) -> Result<Option<Map<String, Value>>, AppError> {
-    let Some(raw) = metadata_json.filter(|raw| !raw.trim().is_empty()) else {
-        return Ok(None);
-    };
-    match serde_json::from_str::<Value>(raw) {
-        Ok(Value::Object(object)) => Ok(Some(object)),
-        Ok(_) => Err(AppError::Validation(
-            "secret metadata is not a JSON object".to_string(),
-        )),
-        Err(_) => Err(AppError::Validation(
-            "secret metadata is not valid JSON".to_string(),
-        )),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::services::crypto_service::CryptoServiceImpl;
+    use serde_json::Map;
 
     fn block_on(
         test: impl std::future::Future<Output = Result<(), AppError>>,

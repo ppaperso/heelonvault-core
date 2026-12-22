@@ -190,6 +190,10 @@ repo-consistency tests in `crates/heelonvault-app/tests/`:
   a password decrypts on demand (`PasswordCopier` in `secret_flow.rs`) and
   re-opens the vault so access is re-checked. Don't reintroduce plaintext into
   display data or closures.
+- Site TOTP keys are sealed in `metadata_json` (`services::totp_entry`). Rows
+  carry only `TotpDisplay` (period, digits); a code reaches the UI only through
+  the on-demand reveal (shown until it expires) or copy, each re-opening the
+  vault. Never keep decrypted TOTP keys for the list.
 - Every clipboard copy of sensitive data goes through
   `sensitive_clipboard::copy_sensitive(text, SensitiveKind, delay)`. New
   on-demand decryption for a copy holds a `begin_decrypting()` guard. The

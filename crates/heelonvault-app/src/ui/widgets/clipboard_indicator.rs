@@ -55,6 +55,7 @@ fn tooltip_for(exposure: Exposure, now: Instant) -> String {
                 SensitiveKind::Password => "clipboard-indicator-password",
                 SensitiveKind::Login => "clipboard-indicator-login",
                 SensitiveKind::RecoveryPhrase => "clipboard-indicator-recovery",
+                SensitiveKind::TotpCode => "clipboard-indicator-totp",
             };
             let seconds = i64::try_from(remaining_seconds(now, expires_at)).unwrap_or(i64::MAX);
             format!(

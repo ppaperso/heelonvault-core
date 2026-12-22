@@ -167,6 +167,27 @@ sans altérer de données réelles.
 4. Verrouiller la session pendant une copie : rien n'arrive dans le
    presse-papiers, message « Session verrouillée ».
 5. Partage révoqué entre deux copies : la copie suivante est refusée.
+6. Code TOTP d'un site (#159) : sur un mot de passe de test, coller une clé
+   synthétique (par exemple `JBSWY3DPEHPK3PXP`) dans **Code TOTP** : le code
+   courant s'affiche en direct avec son cercle et correspond à celui d'une
+   application d'authentification configurée avec la même clé. Une valeur
+   invalide affiche un message traduit et bloque l'enregistrement. Après
+   enregistrement, la carte (grille et liste) montre le cercle animé, les
+   secondes restantes et le code masqué `••• •••`, synchronisés avec le mobile.
+   Clic sur le code : il s'affiche, se masque au changement de code ; second
+   clic : copie. À 9 s ou moins : cercle, secondes et code en rouge, le code
+   pulse. Le bouton horloge copie le code, le toast indique sa validité,
+   l'indicateur affiche « Code TOTP » et le presse-papiers est vidé après
+   20 s. Double-clic sur le cercle : l'éditeur ne s'ouvre pas.
+   `type:totp` liste l'entrée. Déplacer l'entrée vers un autre coffre :
+   le code copié reste correct. Option « Afficher le secret actuel » inactive :
+   champ vide, case « Supprimer le TOTP » proposée ; cochée puis enregistrée,
+   badge et bouton disparaissent. Vérifier qu'aucune clé n'apparaît en clair :
+
+   ```bash
+   sqlite3 <base-de-test> \
+     "SELECT metadata_json FROM secret_items WHERE secret_type = 'password'"
+   ```
 
 ## 5. Recherche
 

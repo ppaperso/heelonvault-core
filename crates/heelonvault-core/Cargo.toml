@@ -58,7 +58,7 @@ fluent-templates = "0.15.1"
 unic-langid      = "0.9"
 
 # --- TOTP & QR Code ---
-totp-rs = { version = "6.0.0", features = ["gen_secret", "otpauth"] }
+totp-rs = { version = "6.0.0", features = ["gen_secret", "otpauth", "zeroize"] }
 qrcode  = { version = "0.15", default-features = false, features = ["image"] }
 image   = { version = "0.25", default-features = false, features = ["png"] }
 

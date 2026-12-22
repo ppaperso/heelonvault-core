@@ -81,6 +81,9 @@ pub(super) struct SecretRowView {
     pub(super) kind: SecretKind,
     /// Password item stored as a passphrase (metadata `password_kind`).
     pub(super) is_passphrase: bool,
+    /// Password item with a sealed site TOTP: its non-secret period and digits, never the
+    /// key nor a code.
+    pub(super) totp: Option<heelonvault_core::services::totp_entry::TotpDisplay>,
     pub(super) color_class: String,
     pub(super) is_weak: bool,
     /// Same value as another secret of the same load (computed in the loader thread).
