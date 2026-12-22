@@ -2,9 +2,9 @@
   "bomFormat": "CycloneDX",
   "specVersion": "1.4",
   "version": 1,
-  "serialNumber": "urn:uuid:68a228d6-c3a9-4836-a644-c0d83213425c",
+  "serialNumber": "urn:uuid:9d636ede-5088-486a-a429-9d0aba34182c",
   "metadata": {
-    "timestamp": "2026-12-22T08:49:40.159034251Z",
+    "timestamp": "2026-12-22T15:20:44.487056802Z",
     "tools": [
       {
         "vendor": "CycloneDX",
@@ -6773,16 +6773,16 @@
     },
     {
       "type": "library",
-      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#qrcode@0.14.1",
+      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#qrcode@0.15.0",
       "author": "kennytm <kennytm@gmail.com>",
       "name": "qrcode",
-      "version": "0.14.1",
+      "version": "0.15.0",
       "description": "QR code encoder in Rust",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "d68782463e408eb1e668cf6152704bd856c78c5b6417adaee3203d8f4c1fc9ec"
+          "content": "ace1a365f55004297f2cf24acfd96d02966246ca423385273b58a7dc873ee14d"
         }
       ],
       "licenses": [
@@ -6790,7 +6790,7 @@
           "expression": "MIT OR Apache-2.0"
         }
       ],
-      "purl": "pkg:cargo/qrcode@0.14.1",
+      "purl": "pkg:cargo/qrcode@0.15.0",
       "externalReferences": [
         {
           "type": "documentation",
@@ -11848,7 +11848,7 @@
         "registry+https://github.com/rust-lang/crates.io-index#getrandom@0.4.4",
         "registry+https://github.com/rust-lang/crates.io-index#hex@0.4.3",
         "registry+https://github.com/rust-lang/crates.io-index#image@0.25.10",
-        "registry+https://github.com/rust-lang/crates.io-index#qrcode@0.14.1",
+        "registry+https://github.com/rust-lang/crates.io-index#qrcode@0.15.0",
         "registry+https://github.com/rust-lang/crates.io-index#secrecy@0.10.3",
         "registry+https://github.com/rust-lang/crates.io-index#serde@1.0.230",
         "registry+https://github.com/rust-lang/crates.io-index#serde_json@1.0.157",
@@ -13332,7 +13332,7 @@
       "ref": "registry+https://github.com/rust-lang/crates.io-index#pxfm@0.2.2"
     },
     {
-      "ref": "registry+https://github.com/rust-lang/crates.io-index#qrcode@0.14.1",
+      "ref": "registry+https://github.com/rust-lang/crates.io-index#qrcode@0.15.0",
       "dependsOn": [
         "registry+https://github.com/rust-lang/crates.io-index#image@0.25.10"
       ]

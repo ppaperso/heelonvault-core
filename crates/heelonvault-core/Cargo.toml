@@ -59,7 +59,7 @@ unic-langid      = "0.9"
 
 # --- TOTP & QR Code ---
 totp-rs = { version = "6.0.0", features = ["gen_secret", "otpauth"] }
-qrcode  = { version = "0.14", default-features = false, features = ["image"] }
+qrcode  = { version = "0.15", default-features = false, features = ["image"] }
 image   = { version = "0.25", default-features = false, features = ["png"] }
 
 # --- Utilitaires ---
@@ -72,7 +72,6 @@ tracing = "0.1"
 anyhow     = "1.0"
 criterion  = "0.8"
 proptest   = "1.11"
-rstest     = "0.28"
 tempfile   = "3.27"
 # Init subscriber pour les tests uniquement (ne jamais init dans le code de lib)
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
