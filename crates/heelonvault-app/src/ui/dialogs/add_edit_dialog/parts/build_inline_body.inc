@@ -822,12 +822,14 @@
             // ── CNIL: build audit detail for update_secret ──────────────
             let audit_detail_for_task = match mode_for_save {
                 DialogMode::Edit(_) => {
-                    let escaped_title = title.replace('\\', "\\\\").replace('"', "\\\"");
-                    Some(format!(
-                        r#"{{"title":"{}","password_changed":{}}}"#,
-                        escaped_title,
-                        !secret_payload.is_empty()
-                    ))
+                    // Built as a JSON object so the title is escaped.
+                    let mut detail = Map::new();
+                    detail.insert("title".to_string(), Value::String(title.clone()));
+                    detail.insert(
+                        "password_changed".to_string(),
+                        Value::Bool(!secret_payload.is_empty()),
+                    );
+                    Some(Value::Object(detail).to_string())
                 }
                 _ => None,
             };

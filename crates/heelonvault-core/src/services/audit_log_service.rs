@@ -43,6 +43,16 @@ pub trait LocalAuditLogService {
     ) -> Result<Vec<AuditLogEntry>, AppError>;
 }
 
+/// JSON object of string `fields` for an audit event detail: values are escaped, so titles
+/// and names with quotes, backslashes or control characters stay valid JSON.
+pub(crate) fn detail_json(fields: &[(&str, &str)]) -> String {
+    let object: serde_json::Map<String, serde_json::Value> = fields
+        .iter()
+        .map(|(key, value)| ((*key).to_string(), serde_json::Value::from(*value)))
+        .collect();
+    serde_json::Value::Object(object).to_string()
+}
+
 // ── community stub ──────────────────────────────────────────────────────────
 
 /// No-op implementation used in Community builds.
