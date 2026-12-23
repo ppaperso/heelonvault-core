@@ -1,15 +1,20 @@
-//! SSH key panel of the secret editor: private key, public key, passphrase and file import.
+//! SSH key panel of the secret editor: private key, passphrase, public key and file import.
 //!
 //! The import reads the chosen file on a worker thread through
 //! `heelonvault_core::services::ssh_key_file` (size-capped, UTF-8, detected from its content)
 //! and fills the matching field: a private key fills the private key text, a public key the
-//! public key entry, and an encrypted private key invites filling the passphrase. A private
-//! key also picks up its conventional `.pub` sibling (`<name>.pub` in the same folder, read
-//! on the same worker thread) to fill the public key entry; when no usable sibling exists, a
-//! warning message invites importing or pasting the public key. Like the pasted value, an
-//! imported private key lives only in the editor widgets until it is saved (encrypted with
-//! the vault key). The file content and path never reach logs, and the source file is never
-//! modified.
+//! public key entry. A private key also picks up its conventional `.pub` sibling (`<name>.pub`
+//! in the same folder, read on the same worker thread) to fill the public key entry; when no
+//! usable sibling exists, a warning message invites importing or pasting the public key. Like
+//! the pasted value, an imported private key lives only in the editor widgets until it is saved
+//! (encrypted with the vault key). The file content and path never reach logs, and the source
+//! file is never modified.
+//!
+//! The encryption state is read live from the private key text, whether pasted or imported: a
+//! badge shows it, the passphrase becomes required for an encrypted key and its row is hidden
+//! for a key known to be unencrypted (a passphrase would be refused at save time anyway). A
+//! passphrase refused at save time is reported under the passphrase entry, not at the bottom of
+//! the form.
 
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -47,12 +52,25 @@ pub(crate) struct SshKeyPanel {
     private_label: gtk4::Label,
     public_label: gtk4::Label,
     passphrase_label: gtk4::Label,
+    passphrase_row: gtk4::Box,
+    passphrase_error_row: gtk4::Box,
+    passphrase_error: gtk4::Label,
     import_button: gtk4::Button,
+    import_label: gtk4::Label,
     encryption_badge: gtk4::Box,
     encryption_icon: gtk4::Image,
     encryption_label: gtk4::Label,
     status_label: gtk4::Label,
     status: Rc<RefCell<ImportStatus>>,
+    /// Passphrase refusal of the last save, shown under the passphrase entry.
+    rejection: Rc<Cell<Option<SshKeyRejection>>>,
+    /// Encryption state of the current private key text (`None`: empty or not recognized).
+    encrypted: Rc<Cell<Option<bool>>>,
+    /// Edit mode: a key is stored even when its text is not pre-filled, so the passphrase row
+    /// stays reachable to change or remove the stored passphrase.
+    has_stored_key: Rc<Cell<bool>>,
+    /// Set while the panel fills fields itself, so the change is not taken for a user edit.
+    filling: Rc<Cell<bool>>,
     generation: Rc<Cell<u64>>,
 }
 
@@ -75,19 +93,27 @@ impl SshKeyPanel {
         private_label.set_halign(Align::Start);
         private_label.set_hexpand(true);
 
+        // Compact import action: it sits on the label line, not as a second field.
+        let import_icon = gtk4::Image::from_icon_name("hv-document-symbolic");
+        import_icon.set_pixel_size(14);
+        let import_label = gtk4::Label::new(None);
+        let import_content = gtk4::Box::new(Orientation::Horizontal, 6);
+        import_content.append(&import_icon);
+        import_content.append(&import_label);
         let import_button = gtk4::Button::new();
+        import_button.set_child(Some(&import_content));
         import_button.add_css_class("secondary-pill");
         import_button.add_css_class("ssh-import-button");
+        import_button.set_valign(Align::Center);
 
-        // Encryption state of the imported key: lock when encrypted, key when
-        // not. Shown after a private key import, retranslated on language
-        // change like the rest of the panel.
+        // Encryption state of the key text: lock when encrypted, key when not.
         let encryption_icon = gtk4::Image::from_icon_name("hv-key-symbolic");
-        encryption_icon.set_pixel_size(14);
+        encryption_icon.set_pixel_size(12);
         let encryption_label = gtk4::Label::new(None);
         encryption_label.add_css_class("ssh-encryption-badge-label");
         let encryption_badge = gtk4::Box::new(Orientation::Horizontal, 4);
         encryption_badge.add_css_class("ssh-encryption-badge");
+        encryption_badge.set_valign(Align::Center);
         encryption_badge.append(&encryption_icon);
         encryption_badge.append(&encryption_label);
         encryption_badge.set_visible(false);
@@ -97,15 +123,59 @@ impl SshKeyPanel {
         private_label_row.append(&encryption_badge);
         private_label_row.append(&import_button);
 
+        // Bordered like the notes field; a key is base64, so wrap on characters.
         let private_key_scrolled = gtk4::ScrolledWindow::builder()
-            .min_content_height(120)
+            .min_content_height(140)
             .hscrollbar_policy(gtk4::PolicyType::Never)
             .build();
+        private_key_scrolled.add_css_class("dialog-ssh-key-scroll");
 
         let private_text = gtk4::TextView::new();
-        private_text.set_wrap_mode(gtk4::WrapMode::WordChar);
+        private_text.set_wrap_mode(gtk4::WrapMode::Char);
+        private_text.set_left_margin(10);
+        private_text.set_right_margin(10);
+        private_text.set_top_margin(8);
+        private_text.set_bottom_margin(8);
         private_text.add_css_class("dialog-ssh-private-key-text");
         private_key_scrolled.set_child(Some(&private_text));
+
+        let status_label = gtk4::Label::new(None);
+        status_label.set_wrap(true);
+        status_label.set_xalign(0.0);
+        status_label.add_css_class("ssh-import-status");
+        status_label.set_visible(false);
+
+        // The passphrase belongs to the private key: one compact line right under it, with its
+        // error below the entry. Masked like the API token, with the eye to reveal it.
+        let passphrase_label = gtk4::Label::new(None);
+        passphrase_label.add_css_class("field-label");
+        passphrase_label.set_halign(Align::Start);
+        let passphrase_entry = gtk4::PasswordEntry::builder()
+            .show_peek_icon(true)
+            .hexpand(true)
+            .build();
+        passphrase_entry.add_css_class("dialog-ssh-passphrase-entry");
+        // Boxes, not a grid: a wrapping label measures height-for-width correctly in a box.
+        let passphrase_line = gtk4::Box::new(Orientation::Horizontal, 12);
+        passphrase_line.append(&passphrase_label);
+        passphrase_line.append(&passphrase_entry);
+        let passphrase_error = gtk4::Label::new(None);
+        passphrase_error.set_wrap(true);
+        passphrase_error.set_xalign(0.0);
+        passphrase_error.set_hexpand(true);
+        passphrase_error.add_css_class("ssh-passphrase-error");
+        let passphrase_error_icon = gtk4::Image::from_icon_name("hv-warning-symbolic");
+        passphrase_error_icon.set_pixel_size(14);
+        passphrase_error_icon.set_valign(Align::Start);
+        passphrase_error_icon.add_css_class("ssh-passphrase-error-icon");
+        let passphrase_error_row = gtk4::Box::new(Orientation::Horizontal, 6);
+        passphrase_error_row.append(&passphrase_error_icon);
+        passphrase_error_row.append(&passphrase_error);
+        passphrase_error_row.set_visible(false);
+        let passphrase_row = gtk4::Box::new(Orientation::Vertical, 6);
+        passphrase_row.add_css_class("ssh-passphrase-row");
+        passphrase_row.append(&passphrase_line);
+        passphrase_row.append(&passphrase_error_row);
 
         let public_label = gtk4::Label::new(None);
         public_label.add_css_class("field-label");
@@ -115,34 +185,16 @@ impl SshKeyPanel {
         let public_row = gtk4::Box::builder()
             .orientation(Orientation::Vertical)
             .spacing(6)
+            .margin_top(4)
             .build();
         public_row.append(&public_label);
         public_row.append(&public_entry);
 
-        // The passphrase is a secret: masked like the API token, with the eye to reveal it.
-        let passphrase_label = gtk4::Label::new(None);
-        passphrase_label.add_css_class("field-label");
-        passphrase_label.set_halign(Align::Start);
-        let passphrase_entry = gtk4::PasswordEntry::builder().show_peek_icon(true).build();
-        passphrase_entry.add_css_class("dialog-ssh-passphrase-entry");
-        let passphrase_row = gtk4::Box::builder()
-            .orientation(Orientation::Vertical)
-            .spacing(6)
-            .build();
-        passphrase_row.append(&passphrase_label);
-        passphrase_row.append(&passphrase_entry);
-
-        let status_label = gtk4::Label::new(None);
-        status_label.set_wrap(true);
-        status_label.set_xalign(0.0);
-        status_label.add_css_class("ssh-import-status");
-        status_label.set_visible(false);
-
         box_widget.append(&private_label_row);
         box_widget.append(&private_key_scrolled);
-        box_widget.append(&public_row);
-        box_widget.append(&passphrase_row);
         box_widget.append(&status_label);
+        box_widget.append(&passphrase_row);
+        box_widget.append(&public_row);
         frame.set_child(Some(&box_widget));
 
         let panel = Self {
@@ -153,21 +205,70 @@ impl SshKeyPanel {
             private_label,
             public_label,
             passphrase_label,
+            passphrase_row,
+            passphrase_error_row,
+            passphrase_error,
             import_button,
+            import_label,
             encryption_badge,
             encryption_icon,
             encryption_label,
             status_label,
             status: Rc::new(RefCell::new(ImportStatus::None)),
+            rejection: Rc::new(Cell::new(None)),
+            encrypted: Rc::new(Cell::new(None)),
+            has_stored_key: Rc::new(Cell::new(false)),
+            filling: Rc::new(Cell::new(false)),
             generation: Rc::new(Cell::new(0)),
         };
-        {
-            let panel = panel.clone();
-            let import_button = panel.import_button.clone();
-            import_button.connect_clicked(move |_| panel.choose_file());
-        }
+        panel.connect_signals();
         panel.refresh_i18n();
+        panel.update_passphrase_row();
         panel
+    }
+
+    fn connect_signals(&self) {
+        {
+            let panel = self.clone();
+            self.import_button
+                .connect_clicked(move |_| panel.choose_file());
+        }
+        {
+            let panel = self.clone();
+            self.private_text.buffer().connect_changed(move |_| {
+                if !panel.filling.get() {
+                    // A hand-edited key no longer is the imported one.
+                    *panel.status.borrow_mut() = ImportStatus::None;
+                    panel.render_status();
+                }
+                panel.clear_save_error();
+                panel.update_encryption();
+            });
+        }
+        {
+            let panel = self.clone();
+            self.passphrase_entry.connect_changed(move |_| {
+                panel.clear_save_error();
+                panel.update_passphrase_row();
+            });
+        }
+        {
+            let panel = self.clone();
+            self.public_entry.connect_changed(move |entry| {
+                let missing_public = matches!(
+                    *panel.status.borrow(),
+                    ImportStatus::PrivateKey {
+                        public_found: false,
+                        ..
+                    }
+                );
+                // The "no .pub found" warning is answered once a public key is pasted.
+                if !panel.filling.get() && missing_public && !entry.text().trim().is_empty() {
+                    *panel.status.borrow_mut() = ImportStatus::None;
+                    panel.render_status();
+                }
+            });
+        }
     }
 
     pub(crate) fn refresh_i18n(&self) {
@@ -178,14 +279,120 @@ impl SshKeyPanel {
         self.public_entry.set_placeholder_text(Some(
             heelonvault_core::tr!("add-edit-ssh-public-placeholder").as_str(),
         ));
-        self.passphrase_label
-            .set_text(&heelonvault_core::tr!("add-edit-ssh-passphrase-label"));
         self.passphrase_entry.set_placeholder_text(Some(
             heelonvault_core::tr!("add-edit-ssh-passphrase-placeholder").as_str(),
         ));
-        self.import_button
-            .set_label(&heelonvault_core::tr!("add-edit-ssh-import-button"));
+        self.import_label
+            .set_text(&heelonvault_core::tr!("add-edit-ssh-import-button"));
+        self.import_button.set_tooltip_text(Some(
+            heelonvault_core::tr!("add-edit-ssh-import-tooltip").as_str(),
+        ));
         self.render_status();
+        self.render_encryption();
+        self.render_save_error();
+    }
+
+    /// Edit mode: a key is stored, so the passphrase row stays reachable even when the key text
+    /// is not pre-filled.
+    pub(crate) fn set_has_stored_key(&self, stored: bool) {
+        self.has_stored_key.set(stored);
+        self.update_passphrase_row();
+    }
+
+    /// Shows a passphrase refusal of the save under the passphrase entry. Returns `false` for
+    /// any other error, which the form reports itself.
+    pub(crate) fn show_save_error(&self, error: &AppError) -> bool {
+        let AppError::SshKeyRejected(rejection) = error else {
+            return false;
+        };
+        self.rejection.set(Some(*rejection));
+        self.render_save_error();
+        self.update_passphrase_row();
+        self.passphrase_entry.grab_focus();
+        true
+    }
+
+    /// Forgets a previous passphrase refusal (new save attempt or edited key/passphrase).
+    pub(crate) fn clear_save_error(&self) {
+        if self.rejection.take().is_some() {
+            self.render_save_error();
+        }
+    }
+
+    fn render_save_error(&self) {
+        match self.rejection.get() {
+            Some(rejection) => {
+                self.passphrase_error
+                    .set_text(&rejection_save_message(rejection));
+                self.passphrase_error_row.set_visible(true);
+                self.passphrase_entry.add_css_class("error");
+            }
+            None => {
+                self.passphrase_error_row.set_visible(false);
+                self.passphrase_entry.remove_css_class("error");
+            }
+        }
+    }
+
+    fn update_encryption(&self) {
+        // Read in place: no extra copy of the key text, nothing logged.
+        let buffer = self.private_text.buffer();
+        let text = buffer.text(&buffer.start_iter(), &buffer.end_iter(), false);
+        let encrypted = ssh_key_file::encryption_status(text.as_str());
+        if self.encrypted.replace(encrypted) != encrypted {
+            self.render_encryption();
+        }
+        self.update_passphrase_row();
+    }
+
+    /// Badge and passphrase label for the encryption state of the key text.
+    fn render_encryption(&self) {
+        let encrypted = self.encrypted.get();
+        match encrypted {
+            Some(true) => {
+                self.encryption_icon.set_icon_name(Some("hv-lock-symbolic"));
+                self.encryption_label
+                    .set_text(&heelonvault_core::tr!("add-edit-ssh-encrypted-badge"));
+            }
+            Some(false) => {
+                self.encryption_icon.set_icon_name(Some("hv-key-symbolic"));
+                self.encryption_label
+                    .set_text(&heelonvault_core::tr!("add-edit-ssh-unencrypted-badge"));
+            }
+            None => {}
+        }
+        self.encryption_badge.set_visible(encrypted.is_some());
+        toggle_class(
+            &self.encryption_badge,
+            "is-encrypted",
+            encrypted == Some(true),
+        );
+        toggle_class(
+            &self.encryption_badge,
+            "is-unencrypted",
+            encrypted == Some(false),
+        );
+        let label_key = if encrypted == Some(true) {
+            "add-edit-ssh-passphrase-label-required"
+        } else {
+            "add-edit-ssh-passphrase-label"
+        };
+        self.passphrase_label
+            .set_text(&heelonvault_core::tr!(label_key));
+    }
+
+    /// The passphrase row is hidden only when it cannot apply: the key is known to be
+    /// unencrypted (or absent in creation) and nothing is typed or refused.
+    fn update_passphrase_row(&self) {
+        let has_text = !self.passphrase_entry.text().is_empty();
+        let key_empty = self.private_text.buffer().char_count() == 0;
+        let visible = has_text
+            || self.rejection.get().is_some()
+            || match self.encrypted.get() {
+                Some(encrypted) => encrypted,
+                None => !key_empty || self.has_stored_key.get(),
+            };
+        self.passphrase_row.set_visible(visible);
     }
 
     fn parent_window(&self) -> Option<gtk4::Window> {
@@ -249,25 +456,21 @@ impl SshKeyPanel {
         &self,
         result: Result<(ssh_key_file::ImportedKeyFile, Option<String>), KeyFileError>,
     ) {
+        self.filling.set(true);
         let status = match result {
             Ok((imported, sibling_public)) => match imported.kind {
                 KeyFileKind::PrivateKey { encrypted } => {
                     self.private_text
                         .buffer()
                         .set_text(imported.content.as_str());
-                    if let Some(public) = sibling_public {
-                        // The sibling .pub replaces any previous content: keeping a
-                        // stale public key would pair it with the wrong private key.
-                        self.public_entry.set_text(&public);
-                        ImportStatus::PrivateKey {
-                            encrypted,
-                            public_found: true,
-                        }
-                    } else {
-                        ImportStatus::PrivateKey {
-                            encrypted,
-                            public_found: false,
-                        }
+                    // The sibling .pub replaces any previous content: keeping a
+                    // stale public key would pair it with the wrong private key.
+                    if let Some(public) = &sibling_public {
+                        self.public_entry.set_text(public);
+                    }
+                    ImportStatus::PrivateKey {
+                        encrypted,
+                        public_found: sibling_public.is_some(),
                     }
                 }
                 KeyFileKind::PublicKey => {
@@ -278,8 +481,20 @@ impl SshKeyPanel {
             Err(KeyFileError::Rejected(reason)) => ImportStatus::Rejected(reason),
             Err(KeyFileError::Io(_)) => ImportStatus::Unreadable,
         };
+        self.filling.set(false);
         *self.status.borrow_mut() = status;
         self.render_status();
+        // An encrypted key needs its passphrase next: take the user there.
+        if matches!(
+            status,
+            ImportStatus::PrivateKey {
+                encrypted: true,
+                ..
+            }
+        ) && self.passphrase_entry.text().is_empty()
+        {
+            self.passphrase_entry.grab_focus();
+        }
     }
 
     fn render_status(&self) {
@@ -336,32 +551,14 @@ impl SshKeyPanel {
         };
         self.status_label.set_text(&text);
         self.status_label.set_visible(true);
-        self.render_encryption_badge();
     }
+}
 
-    /// Shows the encryption state of the last imported private key: a lock
-    /// when the key is encrypted, a key icon when it is not. Hidden for other
-    /// import outcomes.
-    fn render_encryption_badge(&self) {
-        let encrypted = match *self.status.borrow() {
-            ImportStatus::PrivateKey { encrypted, .. } => Some(encrypted),
-            _ => None,
-        };
-        match encrypted {
-            Some(true) => {
-                self.encryption_icon.set_icon_name(Some("hv-lock-symbolic"));
-                self.encryption_label
-                    .set_text(&heelonvault_core::tr!("add-edit-ssh-encrypted-badge"));
-                self.encryption_badge.set_visible(true);
-            }
-            Some(false) => {
-                self.encryption_icon.set_icon_name(Some("hv-key-symbolic"));
-                self.encryption_label
-                    .set_text(&heelonvault_core::tr!("add-edit-ssh-unencrypted-badge"));
-                self.encryption_badge.set_visible(true);
-            }
-            None => self.encryption_badge.set_visible(false),
-        }
+fn toggle_class(widget: &impl IsA<gtk4::Widget>, class: &str, on: bool) {
+    if on {
+        widget.add_css_class(class);
+    } else {
+        widget.remove_css_class(class);
     }
 }
 
@@ -384,20 +581,18 @@ fn max_size_mib() -> i64 {
     i64::try_from(MAX_KEY_FILE_BYTES / (1024 * 1024)).unwrap_or(i64::MAX)
 }
 
-/// Localized message for a failed save of an SSH key, if the error is about
-/// the passphrase check.
-pub(crate) fn save_error_message(error: &AppError) -> Option<String> {
-    match error {
-        AppError::SshKeyRejected(SshKeyRejection::PassphraseMismatch) => Some(
-            heelonvault_core::tr!("add-edit-ssh-error-passphrase-mismatch"),
-        ),
-        AppError::SshKeyRejected(SshKeyRejection::PassphraseNotNeeded) => Some(
-            heelonvault_core::tr!("add-edit-ssh-error-passphrase-not-needed"),
-        ),
-        AppError::SshKeyRejected(SshKeyRejection::PassphraseRequired) => Some(
-            heelonvault_core::tr!("add-edit-ssh-error-passphrase-required"),
-        ),
-        _ => None,
+/// Localized message for a passphrase refusal of the save.
+fn rejection_save_message(rejection: SshKeyRejection) -> String {
+    match rejection {
+        SshKeyRejection::PassphraseMismatch => {
+            heelonvault_core::tr!("add-edit-ssh-error-passphrase-mismatch")
+        }
+        SshKeyRejection::PassphraseNotNeeded => {
+            heelonvault_core::tr!("add-edit-ssh-error-passphrase-not-needed")
+        }
+        SshKeyRejection::PassphraseRequired => {
+            heelonvault_core::tr!("add-edit-ssh-error-passphrase-required")
+        }
     }
 }
 
@@ -474,6 +669,8 @@ pub(crate) fn native_ssh_panel_scenario() -> Result<(), Box<dyn std::error::Erro
     assert!(!panel.status_label.is_visible());
     assert!(!panel.encryption_badge.is_visible());
     assert!(buffer_text(&panel.private_text).is_empty());
+    // Creation without a key: no passphrase to ask for yet.
+    assert!(!panel.passphrase_row.is_visible());
 
     // 1. A private key picks up its .pub sibling and fills both fields,
     //    replacing any stale public key. The badge shows the key is not
@@ -505,6 +702,8 @@ pub(crate) fn native_ssh_panel_scenario() -> Result<(), Box<dyn std::error::Erro
         panel.encryption_label.text().as_str(),
         heelonvault_core::tr!("add-edit-ssh-unencrypted-badge")
     );
+    // An unencrypted key takes no passphrase: the row is hidden.
+    assert!(!panel.passphrase_row.is_visible());
 
     // 2. Without the sibling, the private key is imported with a warning and
     //    the public field is left untouched.
@@ -561,6 +760,12 @@ pub(crate) fn native_ssh_panel_scenario() -> Result<(), Box<dyn std::error::Erro
         panel.status_label.text().as_str(),
         heelonvault_core::tr!("add-edit-ssh-import-done-pair-encrypted")
     );
+    // An encrypted key requires its passphrase, right under the key.
+    assert!(panel.passphrase_row.is_visible());
+    assert_eq!(
+        panel.passphrase_label.text().as_str(),
+        heelonvault_core::tr!("add-edit-ssh-passphrase-label-required")
+    );
 
     // 5. A passphrase-protected key without its sibling: both hints.
     import(&panel, &encrypted_solo);
@@ -603,13 +808,14 @@ pub(crate) fn native_ssh_panel_scenario() -> Result<(), Box<dyn std::error::Erro
         heelonvault_core::tr!("add-edit-ssh-encrypted-badge")
     );
 
-    // 7. A public key imported directly still fills only the public field and
-    //    hides the encryption badge.
+    // 7. A public key imported directly fills only the public field; the badge
+    //    still describes the private key text, which is unchanged.
     import(&panel, &dir.join("id_ed25519.pub"));
     pump_until(|| matches!(*panel.status.borrow(), ImportStatus::PublicKey))?;
     assert_eq!(panel.public_entry.text(), public_content.trim());
     assert!(panel.status_label.has_css_class("success"));
-    assert!(!panel.encryption_badge.is_visible());
+    assert_eq!(buffer_text(&panel.private_text), openssh_encrypted_content);
+    assert!(panel.encryption_badge.has_css_class("is-encrypted"));
 
     // 8. A file that is not a key is refused.
     import(&panel, &garbage);
@@ -633,6 +839,60 @@ pub(crate) fn native_ssh_panel_scenario() -> Result<(), Box<dyn std::error::Erro
     }
     assert!(heelonvault_core::i18n::set_language(&language));
 
+    // 10. A pasted key is read live, without an import: the badge, the hand edit
+    //     clearing the import status, and the passphrase row follow the text.
+    panel.private_text.buffer().set_text(private_content);
+    assert!(
+        !panel.status_label.is_visible(),
+        "a hand edit drops the import status"
+    );
+    assert!(panel.encryption_badge.has_css_class("is-unencrypted"));
+    assert!(!panel.passphrase_row.is_visible());
+    panel.private_text.buffer().set_text(encrypted_content);
+    assert!(panel.encryption_badge.has_css_class("is-encrypted"));
+    assert!(panel.passphrase_row.is_visible());
+    panel.private_text.buffer().set_text("");
+    assert!(!panel.encryption_badge.is_visible());
+    assert!(!panel.passphrase_row.is_visible());
+    // Edit mode keeps the row reachable for a stored key that is not pre-filled.
+    panel.set_has_stored_key(true);
+    assert!(panel.passphrase_row.is_visible());
+    panel.set_has_stored_key(false);
+
+    // 11. A refused passphrase is shown under the entry, follows a language
+    //     change, and is cleared as soon as the passphrase is edited; other
+    //     errors are left to the form.
+    panel.private_text.buffer().set_text(encrypted_content);
+    assert!(!panel.show_save_error(&AppError::Internal));
+    assert!(!panel.passphrase_error_row.is_visible());
+    assert!(panel.show_save_error(&AppError::SshKeyRejected(
+        SshKeyRejection::PassphraseMismatch
+    )));
+    assert!(panel.passphrase_error_row.is_visible());
+    assert!(panel.passphrase_entry.has_css_class("error"));
+    for lang in ["fr", "en"] {
+        assert!(heelonvault_core::i18n::set_language(lang));
+        panel.refresh_i18n();
+        assert_eq!(
+            panel.passphrase_error.text().as_str(),
+            heelonvault_core::tr!("add-edit-ssh-error-passphrase-mismatch")
+        );
+    }
+    assert!(heelonvault_core::i18n::set_language(&language));
+    panel.passphrase_entry.set_text("another try");
+    assert!(!panel.passphrase_error_row.is_visible());
+    assert!(!panel.passphrase_entry.has_css_class("error"));
+    // A refusal on an unencrypted key keeps the row visible to fix it.
+    panel.private_text.buffer().set_text(private_content);
+    panel.passphrase_entry.set_text("");
+    assert!(!panel.passphrase_row.is_visible());
+    assert!(panel.show_save_error(&AppError::SshKeyRejected(
+        SshKeyRejection::PassphraseNotNeeded
+    )));
+    assert!(panel.passphrase_row.is_visible());
+    panel.clear_save_error();
+    assert!(!panel.passphrase_error_row.is_visible());
+
     std::fs::remove_dir_all(&dir)?;
     Ok(())
 }
@@ -642,22 +902,25 @@ mod tests {
     use super::*;
 
     #[test]
-    fn maps_passphrase_errors_to_translated_messages() {
-        let mismatch = AppError::SshKeyRejected(SshKeyRejection::PassphraseMismatch);
-        assert_eq!(
-            save_error_message(&mismatch).as_deref(),
-            Some(heelonvault_core::tr!("add-edit-ssh-error-passphrase-mismatch").as_str())
-        );
-        let not_needed = AppError::SshKeyRejected(SshKeyRejection::PassphraseNotNeeded);
-        assert_eq!(
-            save_error_message(&not_needed).as_deref(),
-            Some(heelonvault_core::tr!("add-edit-ssh-error-passphrase-not-needed").as_str())
-        );
-        let required = AppError::SshKeyRejected(SshKeyRejection::PassphraseRequired);
-        assert_eq!(
-            save_error_message(&required).as_deref(),
-            Some(heelonvault_core::tr!("add-edit-ssh-error-passphrase-required").as_str())
-        );
-        assert!(save_error_message(&AppError::Internal).is_none());
+    fn maps_passphrase_refusals_to_translated_messages() {
+        for (rejection, key) in [
+            (
+                SshKeyRejection::PassphraseMismatch,
+                "add-edit-ssh-error-passphrase-mismatch",
+            ),
+            (
+                SshKeyRejection::PassphraseNotNeeded,
+                "add-edit-ssh-error-passphrase-not-needed",
+            ),
+            (
+                SshKeyRejection::PassphraseRequired,
+                "add-edit-ssh-error-passphrase-required",
+            ),
+        ] {
+            assert_eq!(
+                rejection_save_message(rejection),
+                heelonvault_core::tr!(key)
+            );
+        }
     }
 }

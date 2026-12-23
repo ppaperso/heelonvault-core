@@ -11,6 +11,14 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changes
 
+- The SSH key editor is more compact and easier to read: the passphrase fits
+  on one line right under the private key, only shows when it can apply
+  (hidden for an unencrypted key) and becomes required (`*`) for an
+  encrypted key. The encrypted / not encrypted badge follows a pasted key as
+  well as an imported one, and a passphrase refused at save time is reported
+  under its field, which gets the focus. Other form errors show above the
+  save button. The import button is lighter and the key uses a monospace
+  font.
 - The SSH key editor can import an existing key file (**Import from file…**):
   a private key fills the private key field, a public key (`.pub`) fills the
   public key field, and an encrypted private key invites filling the

@@ -11,6 +11,14 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 
 ### Modifications
 
+- L'éditeur de clé SSH est plus compact et plus lisible : la passphrase tient
+  sur une ligne juste sous la clé privée, n'apparaît que lorsqu'elle peut
+  servir (masquée pour une clé non chiffrée) et devient obligatoire (`*`)
+  pour une clé chiffrée. Le badge chiffrée / non chiffrée suit la clé collée
+  comme importée, et une passphrase refusée à la sauvegarde est signalée sous
+  son champ, qui reçoit le focus. Les autres erreurs du formulaire
+  s'affichent au-dessus du bouton d'enregistrement. Le bouton d'import est
+  plus discret et la clé s'affiche en police à chasse fixe.
 - L'éditeur de clé SSH peut importer un fichier de clé existant
   (**Importer depuis un fichier…**) : une clé privée remplit le champ de clé
   privée, une clé publique (`.pub`) remplit le champ de clé publique, et une

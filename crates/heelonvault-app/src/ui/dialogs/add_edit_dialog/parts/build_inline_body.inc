@@ -402,7 +402,10 @@
 
         let error_label = gtk4::Label::new(None);
         error_label.add_css_class("form-error");
-        error_label.set_halign(Align::Start);
+        // Shown right above the save button it is about, not under the left column.
+        error_label.set_halign(Align::End);
+        error_label.set_justify(gtk4::Justification::Right);
+        error_label.set_xalign(1.0);
         error_label.set_wrap(true);
 
         // Vault switching state (Create + Edit)
@@ -575,6 +578,7 @@
         let ssh_private_for_save = ssh_panel.private_text.clone();
         let ssh_public_for_save = ssh_panel.public_entry.clone();
         let ssh_passphrase_for_save = ssh_panel.passphrase_entry.clone();
+        let ssh_panel_for_save = ssh_panel.clone();
         let document_for_save = document_panel.clone();
         let error_for_save = error_label.clone();
         let operation_for_save = operation.clone();
@@ -596,6 +600,7 @@
             }
             error_for_save.set_visible(false);
             error_for_save.set_text("");
+            ssh_panel_for_save.clear_save_error();
 
             let title = title_for_save.text().trim().to_string();
             if title.is_empty() {
@@ -1079,6 +1084,7 @@
             });
 
             let error_for_result = error_for_save.clone();
+            let ssh_panel_for_result = ssh_panel_for_save.clone();
             let on_saved_for_result = Rc::clone(&on_saved_for_save);
             let on_cancel_for_result = Rc::clone(&on_cancel_for_save);
             let lifecycle = lifecycle_for_save.clone();
@@ -1099,13 +1105,14 @@
                             heelonvault_core::tr!("add-edit-error-password-reused")
                         } else if let Some(message) = document::save_error_message(&error) {
                             message
-                        } else if let Some(message) = ssh::save_error_message(&error) {
-                            message
                         } else {
                             heelonvault_core::tr!("add-edit-error-save-failed")
                         };
-                        error_for_result.set_text(&message);
-                        error_for_result.set_visible(true);
+                        // A refused SSH passphrase is reported under the passphrase entry.
+                        if !ssh_panel_for_result.show_save_error(&error) {
+                            error_for_result.set_text(&message);
+                            error_for_result.set_visible(true);
+                        }
                     }
                     Err(_) => {
                         error!("secret save task ended without reporting a result");
@@ -1399,6 +1406,7 @@
 
         if let DialogMode::Edit(secret_id) = mode {
             type_dropdown.set_sensitive(false);
+            ssh_panel.set_has_stored_key(true);
             Self::setup_for_edit(
                 runtime_handle,
                 Arc::clone(&secret_service),
