@@ -1,128 +1,111 @@
 {
-  "source_commit": "8594ebc7fe39f4fb888e4c19850a669b7b554c5e",
+  "source_commit": "72e4025a75f6f2790178ce7d0711986f0f4079c3",
   "source_dirty": false,
-  "app_version": "3.0.0",
-  "generated_utc": "2026-12-03T14:14:17Z",
+  "app_version": "4.0.0",
+  "generated_utc": "2026-12-23T15:18:59Z",
   "platform": "Linux",
   "renderer": "cairo",
   "scale": 1,
   "gtk": "4.24.2",
   "libadwaita": "1.10.0",
-  "premium_commit": "757c459c3f5407b60f50e25a3cc9120a373123db",
   "font": "DejaVu Sans 10",
   "theme": "light",
   "fixture": "synthetic in-memory SQLite; simulated releases; no real secrets",
   "images": [
     {
-      "sha256": "23bd249916af577d6b619a27c244396a434bca208484d39bd602226c7d6bb452",
+      "sha256": "383a30021f972119f5bdeb2f74a47b3ed96e3a4660cd01cc922b3ed22344ae74",
       "path": "docs/images/user-guide/fr/profile-community.png"
     },
     {
-      "sha256": "3b6e387cc743acd9baa00d19a668aa4badd5520038e80697125aa4d5bdca201c",
-      "path": "docs/images/user-guide/fr/profile-professional.png"
-    },
-    {
-      "sha256": "54e98505d706b520c963a85b6ec989897baf8fb774dfb8ad985115366acd1253",
+      "sha256": "35bfdc3bdf0474997da137ce0b0538dccc30eef69ee3039be1bd539cd7fa9eec",
       "path": "docs/images/user-guide/fr/security-center.png"
     },
     {
-      "sha256": "25595f64dd4eeffccf765b6b79e36c32a9a9641085e48493e66ca1495e105062",
+      "sha256": "4eba9a4e2f80840d8809065b1f25892dcf8d688c127f92f076a617b9e95ef82c",
       "path": "docs/images/user-guide/fr/updates-available.png"
     },
     {
-      "sha256": "b4f5b42b87f403315798449785d1c872933b70b3f3155a5a0acb506fdd5d6e7b",
+      "sha256": "37d2b090cb20fedcce8b74229bcbaa80122f78797e728d46deb6ab5362a3ccdd",
       "path": "docs/images/user-guide/fr/updates-consent.png"
     },
     {
-      "sha256": "3dfd8c0a0a4d19284b3a6334a5a51ffb8d699e454a949be4ad31feacfe385225",
+      "sha256": "78d69f4f95f43b0d906f7af9a7f11dc19df0d7feac77ef1008c0ce75aa06baff",
       "path": "docs/images/user-guide/fr/profile-community-data.png"
     },
     {
-      "sha256": "b029724c0c4ac7d561e5c306f351e137acaab63fc8d2b10a615e77a515108fb7",
-      "path": "docs/images/user-guide/fr/profile-professional-data.png"
-    },
-    {
-      "sha256": "fff2d14b05e8198f6807301862b928e7bcad90243ce615bfd25bf26cbf35bcdd",
+      "sha256": "dfb09206a709ec814ad2878f45c09c72a5bc4e88efb0111eb036abff78e3348f",
       "path": "docs/images/user-guide/fr/dashboard-grid.png"
     },
     {
-      "sha256": "6088418e14da93c81003f93f5183e74c7208cc7e8fd62f2349a724188008ed0e",
+      "sha256": "98447c122344d18a6c8b1e9668c36f7a8b50512fb502a2810775ba68e1f44551",
       "path": "docs/images/user-guide/fr/dashboard-list.png"
     },
     {
-      "sha256": "18b855b3fca2ac9f1aa8eb22b0f3d34deab2a8a4cb66c5c216a3629f50c79395",
+      "sha256": "521deff85a7c93a0dab52b75a3bd5b74da467911654fc8ce4eec268ef03c5a9a",
       "path": "docs/images/user-guide/fr/search.png"
     },
     {
-      "sha256": "cf7af7294b9d99229a0421636e357837963e398de771a81fb62852ab2d45019f",
+      "sha256": "07209384a7ff27bc8859077d5ba9fdaa16e02ea46817e7ed15c2ea593f0ec12e",
       "path": "docs/images/user-guide/fr/editor-password.png"
     },
     {
-      "sha256": "5e1b75195eab829eea568c04a45cbbbce23b73703a34caab9716e0b65bfbe56a",
+      "sha256": "0b0cd7b7ab14af593be17f23b075e7af5832b34dd6a3f9cd0804db7840f11bd0",
       "path": "docs/images/user-guide/fr/editor-api.png"
     },
     {
-      "sha256": "024daee63fc2c8494ed0d13b9dae0ce890c37728bdfbfd992b3ed65f3688be39",
+      "sha256": "2f6512957394b64e2d99f0e0fd73723384b24fd7c3d633c72bafc6f6d8ae4e87",
       "path": "docs/images/user-guide/fr/editor-ssh.png"
     },
     {
-      "sha256": "9d7d24ae4184a603def65e81e3046e5407e337ed90fc1102967709e41ad33e69",
+      "sha256": "64544d731e7222e5575af503ab0f42d374917bdbd4fd0bbc7bbbece17f68a636",
       "path": "docs/images/user-guide/fr/editor-document.png"
     },
     {
-      "sha256": "b279a7d3df0478c56e39beac90d163f8a9a5b15c7344e12473ff44474eeba561",
+      "sha256": "79b14545a72627d909e5945d4040d923901b71ece56915ab720f1da50b87339a",
       "path": "docs/images/user-guide/en/profile-community.png"
     },
     {
-      "sha256": "7279c04011fd9e0d0607c663b5c049f548fa27f2f2c50995beb3a41ed9be623e",
-      "path": "docs/images/user-guide/en/profile-professional.png"
-    },
-    {
-      "sha256": "7fc7d90c21efcb887bb0c82cbd1876f6c6aed5f739711be0b01ca57b0e597b35",
+      "sha256": "e7964800fb760aeb61f19a595127b7534f4e84f75ab03e98153cce369d31c8a4",
       "path": "docs/images/user-guide/en/security-center.png"
     },
     {
-      "sha256": "d1793ae741c349498f90998efadfe8f2190b4fad6cf23069ca78c178827bd5d1",
+      "sha256": "91c76a51f0536bde218b5464600bc0f4330e77f4b335eddbb31eb56687bc9d74",
       "path": "docs/images/user-guide/en/updates-available.png"
     },
     {
-      "sha256": "0c1f8bc7b4aef31157c37685c03036ca49edadeb294d6367c4badfaa1c6990d5",
+      "sha256": "545761bad7e15650efd10dbb52bf978905ba723e2bbb7137fe415a9d3a4cee52",
       "path": "docs/images/user-guide/en/updates-consent.png"
     },
     {
-      "sha256": "27d06263174b9bb622dea4bdc6256aec1a2d6a9eb780f25e22af39105b1186b9",
+      "sha256": "84987d22f474b33d483aed59ab341d56f525dd1846402a04c48f0bb40ef6535e",
       "path": "docs/images/user-guide/en/profile-community-data.png"
     },
     {
-      "sha256": "34819ed9021a70db21591d62a7ada3f4d6b89c2800774849f457bfef05af8837",
-      "path": "docs/images/user-guide/en/profile-professional-data.png"
-    },
-    {
-      "sha256": "0edfcda7d066176bdf36d61fe0a122879b3f8cbfeca0127ee51e1b7b752e3b06",
+      "sha256": "576a90cb43aef65b15e64dfe90f08faad83a8474f0dd9667666561e6f05d6e32",
       "path": "docs/images/user-guide/en/dashboard-grid.png"
     },
     {
-      "sha256": "5147b3e396d1b3d8f88b907e90b6e0b1c1551e4a04ec947e9214b3d1f989b5c5",
+      "sha256": "30071ac5d948b635f62277376ac96541881dd35328957d9425e2b80f2bd22107",
       "path": "docs/images/user-guide/en/dashboard-list.png"
     },
     {
-      "sha256": "e4514e25d3122d9f9f54e4f773ee0e99a7e71beefc884137bbf88784f8e01b34",
+      "sha256": "27009a2a78120a76162bba44e8d9bd896b76f39c0a3c651c9b7ff35f2851be4a",
       "path": "docs/images/user-guide/en/search.png"
     },
     {
-      "sha256": "3ea31a6fb5a6c8f5141c81d5cc681dba1789833125dd40eda201bde4a9e55c7e",
+      "sha256": "418054892b801e525434e39dab45fc0db6a635abcf51befa4c267a3f242f9fa0",
       "path": "docs/images/user-guide/en/editor-password.png"
     },
     {
-      "sha256": "42e1448d6e8ecb37608efe9592a0578a060fe514e7606c983f1d281c31101846",
+      "sha256": "7bfd9d7423959d284e41c684cf9c9149c15dfb6de514775d28aa87bdcdc9c896",
       "path": "docs/images/user-guide/en/editor-api.png"
     },
     {
-      "sha256": "0851138f62ffe2080c5a034fae0ddc340ec34a7a386d604890d2a3fe4f7cff6d",
+      "sha256": "d69f3856bf0fb935332d9385a3465e55941a0d0b7f6de841aa445ba2977523bb",
       "path": "docs/images/user-guide/en/editor-ssh.png"
     },
     {
-      "sha256": "3178dfd4ae6a6ea15c3431f37577e761edb59b6dd97b6fe551e101b0f3bd26eb",
+      "sha256": "f0b1d2b486b6f4ebbc1af93c1bf3bbe767831bff292520e437f297c3dd3a9142",
       "path": "docs/images/user-guide/en/editor-document.png"
     }
   ]
