@@ -93,21 +93,65 @@ frame.add-edit-footer-card {
     background: @hv_surface;
 }
 
-.add-edit-dialog scrolledwindow.dialog-notes-scroll {
+.add-edit-dialog scrolledwindow.dialog-notes-scroll,
+.add-edit-dialog scrolledwindow.dialog-ssh-key-scroll {
     border-radius: 12px;
     border: 1px solid @hv_border_strong;
     background: @hv_surface;
 }
 
-/* The notes view sits inside the bordered scroller: no second frame. */
-.add-edit-dialog scrolledwindow.dialog-notes-scroll textview {
+/* The notes and key views sit inside the bordered scroller: no second frame. */
+.add-edit-dialog scrolledwindow.dialog-notes-scroll textview,
+.add-edit-dialog scrolledwindow.dialog-ssh-key-scroll textview {
     border: none;
     background: transparent;
 }
 
-.add-edit-dialog textview.dialog-ssh-private-key-text {
+/* ── SSH key panel ─────────────────────────────────────────────────────── */
+.add-edit-dialog textview.dialog-ssh-private-key-text,
+.add-edit-dialog entry.dialog-ssh-public-entry text {
     font-family: monospace;
-    font-size: 0.92rem;
+    font-size: 0.88rem;
+}
+
+/* The import action sits on the label line: smaller than a form field. */
+.add-edit-dialog button.ssh-import-button {
+    min-height: 0;
+    padding: 3px 12px;
+    font-size: 0.86rem;
+}
+
+.add-edit-dialog box.ssh-encryption-badge {
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.add-edit-dialog box.ssh-encryption-badge.is-encrypted {
+    background: @hv_success_bg;
+    color: @hv_success_strong;
+}
+
+/* Not a fault: the vault encrypts the key anyway, so a neutral tone. */
+.add-edit-dialog box.ssh-encryption-badge.is-unencrypted {
+    background: @hv_surface_subtle;
+    color: @hv_text_muted;
+}
+
+.add-edit-dialog label.ssh-import-status {
+    font-size: 0.86rem;
+}
+
+/* Inline save refusal under the passphrase entry (same tone as label.form-error). */
+.add-edit-dialog label.ssh-passphrase-error,
+.add-edit-dialog image.ssh-passphrase-error-icon {
+    color: @hv_danger;
+}
+
+.add-edit-dialog label.ssh-passphrase-error {
+    font-size: 0.86rem;
+    font-weight: 600;
 }
 
 /* ── Choice pills: type, vault, password kind ──────────────────────────── */

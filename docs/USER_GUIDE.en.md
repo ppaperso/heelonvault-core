@@ -90,7 +90,7 @@ search them directly with `category:` and `tag:`.
 | --- | --- | --- |
 | **Password** | Password or passphrase, login and account information | Use the generator and strength indicator; prefer a unique value for each service. |
 | **API token** | Token and provider | Changing a token in HeelonVault does not renew it with the provider. |
-| **SSH key** | Private key; public key and passphrase if needed, or **Import from file…** to fill them from an existing key file (the `.pub` next to the private key is picked up automatically) | Do not confuse the public key you distribute with the private key you must protect. An encrypted key requires its passphrase: the editor shows an **Encrypted key** / **Not encrypted** badge after an import and checks the passphrase when saving. |
+| **SSH key** | Private key; public key and passphrase if needed, or **Import from file…** to fill them from an existing key file (the `.pub` next to the private key is picked up automatically) | Do not confuse the public key you distribute with the private key you must protect. An encrypted key requires its passphrase: the editor shows an **Encrypted key** / **Not encrypted** badge as soon as the key is pasted or imported, only offers the passphrase when it can apply and reports a refused passphrase right under its field. |
 | **Secure document** | File chosen with **Browse…** (or a pasted path); MIME type suggested automatically | The file content is **encrypted in the vault** (10 MB maximum). Executables, scripts, macro-enabled Office files, shortcuts and disk images are refused, even when renamed. **Export…** writes a decrypted copy: delete it after use. |
 
 <!-- markdownlint-enable MD013 -->
