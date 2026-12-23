@@ -22,10 +22,13 @@ sqlx = { version = "0.9.1", default-features = false, features = [
 ] }
 
 # --- Cryptographie & sécurité mémoire ---
+aes           = "0.9"
 aes-gcm       = "0.11"
 argon2        = "0.6"
 base64        = "0.23"
+bcrypt-pbkdf  = "0.11"
 bip39         = { version = "3.0", features = ["french"] }
+ctr           = "0.10"
 getrandom     = "0.4"
 hex           = "0.4"
 secrecy       = "0.10"

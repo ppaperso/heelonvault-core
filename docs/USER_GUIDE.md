@@ -99,7 +99,7 @@ cliquez sur une pastille pour lancer la recherche correspondante, par exemple
 | --- | --- | --- |
 | **Mot de passe** | Mot de passe ou phrase de passe, identifiant et informations du compte | Utilisez le générateur et l'indicateur de robustesse ; préférez une valeur unique par service. |
 | **Token API** | Token et fournisseur | Modifier le token dans HeelonVault ne le renouvelle pas chez le fournisseur. |
-| **Clé SSH** | Clé privée ; clé publique et phrase secrète si nécessaires | Ne confondez pas la clé publique à distribuer avec la clé privée à protéger. |
+| **Clé SSH** | Clé privée ; clé publique et phrase secrète si nécessaires, ou **Importer depuis un fichier…** pour les remplir depuis un fichier de clé existant (le `.pub` situé à côté de la clé privée est récupéré automatiquement) | Ne confondez pas la clé publique à distribuer avec la clé privée à protéger. Une clé chiffrée exige sa passphrase : l'éditeur affiche un badge **Clé chiffrée** / **Non chiffrée** après un import et vérifie la passphrase à la sauvegarde. |
 | **Document sécurisé** | Fichier choisi avec **Parcourir…** (ou chemin collé) ; type MIME proposé automatiquement | Le contenu du fichier est **chiffré dans le coffre** (10 Mo maximum). Les exécutables, scripts, fichiers Office à macros, raccourcis et images disque sont refusés, y compris s'ils sont renommés. **Exporter…** écrit une copie déchiffrée : supprimez-la après usage. |
 
 <!-- markdownlint-enable MD013 -->

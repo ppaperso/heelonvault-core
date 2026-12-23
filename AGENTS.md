@@ -155,12 +155,11 @@ repo-consistency tests in `crates/heelonvault-app/tests/`:
 7. **User-visible change → FR + EN changelog entry** plus the relevant guides
    (`docs/QUICKSTART*`, `USER_GUIDE*`, `UPDATE_GUIDE*`); follow the PR template
    checklist (`.github/pull_request_template.md`).
-8. Commits, PR titles **and descriptions**, reviews and code comments in
-   **English**, even when the conversation with the maintainer is in French.
-   Commit/PR titles use `<type>(<scope>): <summary>` (the PR title becomes the
-   squash commit on `main`). Issues may be FR or EN. User-facing docs are
-   bilingual; see Documentation layout below. An agent-assisted PR
-   description ends with
+8. Commits, PR titles **and descriptions**, reviews, code comments and issues
+   in **English**, even when the conversation with the maintainer is in
+   French. Commit/PR titles use `<type>(<scope>): <summary>` (the PR title
+   becomes the squash commit on `main`). User-facing docs are bilingual; see
+   Documentation layout below. An agent-assisted PR description ends with
    `🤖 Generated with the help of [Claude Code](https://claude.com/claude-code)`
    (or the assisting agent's name), never `🤖 Generated with Claude Code`.
 9. Workflow: issue first → branch `<type>/<short-subject>` → PR to `main`

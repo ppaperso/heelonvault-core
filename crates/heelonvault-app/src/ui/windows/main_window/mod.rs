@@ -244,6 +244,7 @@ mod native_gtk_tests {
         crate::ui::dialogs::add_edit_dialog::native_password_panel_scenario()?;
         crate::ui::dialogs::add_edit_dialog::native_totp_field_scenario()?;
         crate::ui::dialogs::add_edit_dialog::native_document_panel_scenario()?;
+        crate::ui::dialogs::add_edit_dialog::native_ssh_panel_scenario()?;
         crate::ui::widgets::password_generator::native_generator_scenario()?;
         crate::ui::widgets::back_button::native_back_button_scenario()?;
         crate::ui::dialogs::add_edit_dialog::native_operation_scenario()?;

@@ -22,6 +22,8 @@ pub mod rekey_service;
 pub(crate) mod sealed_field;
 pub mod secret_service;
 pub mod security_center;
+pub mod ssh_key_file;
+pub mod ssh_key_verify;
 pub mod ssh_passphrase;
 pub mod totp_entry;
 pub mod totp_service;

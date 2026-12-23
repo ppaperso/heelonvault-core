@@ -11,6 +11,26 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changes
 
+- The SSH key editor can import an existing key file (**Import from file…**):
+  a private key fills the private key field, a public key (`.pub`) fills the
+  public key field, and an encrypted private key invites filling the
+  passphrase. Importing a private key also picks up the `.pub` file sitting
+  next to it (same name with `.pub` appended) to fill the public key field; a
+  warning message invites importing or pasting the public key when no usable
+  sibling exists. Files are detected from their content (1 MB maximum, UTF-8);
+  unrecognized files are refused with a translated message. The source file
+  is never modified and its content never reaches the logs.
+- `heelonvault-core` adds `services::ssh_key_file` (content detection and
+  size-capped reading of SSH key files).
+- Saving an SSH key now verifies an entered passphrase against the key: a
+  wrong passphrase on an encrypted OpenSSH key blocks the save with a
+  translated message, and a passphrase entered for an unencrypted key is
+  refused. An encrypted key cannot be saved without its passphrase (creation,
+  key change, or explicit removal in edit mode), and the editor shows an
+  encrypted / not encrypted badge after an import. In edit mode the entered
+  passphrase is checked against the stored key. PEM/PKCS#8 passphrases cannot
+  be verified (save allowed). `heelonvault-core` adds
+  `services::ssh_key_verify` and the `AppError::SshKeyRejected` variant.
 - When editing, a secret's type can no longer be changed: only the button of
   the current type stays visible and the row is disabled (the type is immutable
   in the database). Creation still offers all four types.
