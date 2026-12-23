@@ -124,6 +124,9 @@ pub enum AppError {
     /// A file refused by the secure document import policy.
     #[error("document rejected: {0}")]
     DocumentRejected(crate::services::document_policy::DocumentRejection),
+    /// An SSH key failed its passphrase check at save time.
+    #[error("SSH key rejected: {0}")]
+    SshKeyRejected(crate::services::ssh_key_verify::SshKeyRejection),
     /// Accounts of an account-key vault cannot share vaults yet, so it holds a single account.
     #[error("this vault uses an account key and holds a single account")]
     SingleAccountVault,

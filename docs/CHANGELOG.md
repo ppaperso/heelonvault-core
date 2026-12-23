@@ -11,6 +11,29 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 
 ### Modifications
 
+- L'éditeur de clé SSH peut importer un fichier de clé existant
+  (**Importer depuis un fichier…**) : une clé privée remplit le champ de clé
+  privée, une clé publique (`.pub`) remplit le champ de clé publique, et une
+  clé privée chiffrée invite à saisir la passphrase. L'import d'une clé privée
+  récupère aussi le fichier `.pub` situé à côté (même nom avec `.pub` ajouté)
+  pour remplir le champ de clé publique ; un message d'avertissement invite à
+  importer ou coller la clé publique quand aucun fichier voisin exploitable
+  n'existe. Les fichiers sont détectés à partir de leur contenu (1 Mo maximum,
+  UTF-8) ; les fichiers non reconnus sont refusés avec un message traduit. Le
+  fichier source n'est jamais modifié et son contenu n'atteint jamais les
+  journaux.
+- `heelonvault-core` ajoute `services::ssh_key_file` (détection du contenu et
+  lecture plafonnée des fichiers de clé SSH).
+- La sauvegarde d'une clé SSH vérifie désormais la passphrase saisie contre la
+  clé : une passphrase erronée sur une clé OpenSSH chiffrée bloque la
+  sauvegarde avec un message traduit, et une passphrase saisie pour une clé
+  non chiffrée est refusée. Une clé chiffrée ne peut pas être sauvegardée sans
+  sa passphrase (création, changement de clé ou retrait explicite en
+  modification), et l'éditeur affiche un badge chiffrée / non chiffrée après
+  un import. En modification, la passphrase saisie est vérifiée contre la clé
+  stockée. Les passphrases des clés PEM/PKCS#8 ne peuvent pas être vérifiées
+  (sauvegarde autorisée). `heelonvault-core` ajoute
+  `services::ssh_key_verify` et la variante `AppError::SshKeyRejected`.
 - En modification, le type d'un secret n'est plus changeable : seul le bouton
   du type actuel reste visible et la rangée est désactivée (le type est
   immuable en base). En création, les quatre types restent proposés.

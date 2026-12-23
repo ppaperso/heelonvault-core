@@ -2,9 +2,9 @@
   "bomFormat": "CycloneDX",
   "specVersion": "1.4",
   "version": 1,
-  "serialNumber": "urn:uuid:9d636ede-5088-486a-a429-9d0aba34182c",
+  "serialNumber": "urn:uuid:2f4cd7de-5070-45df-a8f0-bd052927527c",
   "metadata": {
-    "timestamp": "2026-12-22T15:20:44.487056802Z",
+    "timestamp": "2026-12-23T09:43:04.062425423Z",
     "tools": [
       {
         "vendor": "CycloneDX",
@@ -709,6 +709,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#bcrypt-pbkdf@0.11.0",
+      "author": "RustCrypto Developers",
+      "name": "bcrypt-pbkdf",
+      "version": "0.11.0",
+      "description": "bcrypt-pbkdf password-based key derivation function",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "144e573728da132683b9488acd528274c790e07fc06ff81ee29f9d8f8b1041e0"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/bcrypt-pbkdf@0.11.0",
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://docs.rs/bcrypt-pbkdf"
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/RustCrypto/password-hashes/tree/master/bcrypt-pbkdf"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/RustCrypto/password-hashes"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#bip39@3.0.0",
       "author": "Steven Roose <steven@stevenroose.org>",
       "name": "bip39",
@@ -937,6 +972,37 @@
         {
           "type": "vcs",
           "url": "https://github.com/RustCrypto/utils"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#blowfish@0.10.0",
+      "author": "RustCrypto Developers",
+      "name": "blowfish",
+      "version": "0.10.0",
+      "description": "Blowfish block cipher",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "62ce3946557b35e71d1bbe07ec385073ce9eda05043f95de134eb578fcf1a298"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/blowfish@0.10.0",
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://docs.rs/blowfish"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/RustCrypto/block-ciphers"
         }
       ]
     },
@@ -6426,6 +6492,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#pbkdf2@0.13.0",
+      "author": "RustCrypto Developers",
+      "name": "pbkdf2",
+      "version": "0.13.0",
+      "description": "Generic implementation of PBKDF2",
+      "scope": "required",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "112d82ceb8c5bf524d9af484d4e4970c9fd5a0cc15ba14ad93dccd28873b0629"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "purl": "pkg:cargo/pbkdf2@0.13.0",
+      "externalReferences": [
+        {
+          "type": "documentation",
+          "url": "https://docs.rs/pbkdf2"
+        },
+        {
+          "type": "website",
+          "url": "https://github.com/RustCrypto/password-hashes/tree/master/pbkdf2"
+        },
+        {
+          "type": "vcs",
+          "url": "https://github.com/RustCrypto/password-hashes"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#percent-encoding@2.3.2",
       "author": "The rust-url developers",
       "name": "percent-encoding",
@@ -11838,11 +11939,14 @@
     {
       "ref": "path+file:///NORMALIZED/heelonvault-core/crates/heelonvault-core#4.0.0",
       "dependsOn": [
+        "registry+https://github.com/rust-lang/crates.io-index#aes@0.9.4",
         "registry+https://github.com/rust-lang/crates.io-index#aes-gcm@0.11.1",
         "registry+https://github.com/rust-lang/crates.io-index#argon2@0.6.0",
         "registry+https://github.com/rust-lang/crates.io-index#base64@0.23.1",
+        "registry+https://github.com/rust-lang/crates.io-index#bcrypt-pbkdf@0.11.0",
         "registry+https://github.com/rust-lang/crates.io-index#bip39@3.0.0",
         "registry+https://github.com/rust-lang/crates.io-index#csv@1.4.0",
+        "registry+https://github.com/rust-lang/crates.io-index#ctr@0.10.1",
         "registry+https://github.com/rust-lang/crates.io-index#encoding_rs@0.8.44",
         "registry+https://github.com/rust-lang/crates.io-index#fluent-templates@0.15.1",
         "registry+https://github.com/rust-lang/crates.io-index#getrandom@0.4.4",
@@ -11985,6 +12089,14 @@
       "ref": "registry+https://github.com/rust-lang/crates.io-index#base64ct@1.8.3"
     },
     {
+      "ref": "registry+https://github.com/rust-lang/crates.io-index#bcrypt-pbkdf@0.11.0",
+      "dependsOn": [
+        "registry+https://github.com/rust-lang/crates.io-index#blowfish@0.10.0",
+        "registry+https://github.com/rust-lang/crates.io-index#pbkdf2@0.13.0",
+        "registry+https://github.com/rust-lang/crates.io-index#sha2@0.11.3"
+      ]
+    },
+    {
       "ref": "registry+https://github.com/rust-lang/crates.io-index#bip39@3.0.0",
       "dependsOn": [
         "registry+https://github.com/rust-lang/crates.io-index#bitcoin_hashes@0.14.101",
@@ -12023,6 +12135,13 @@
       "ref": "registry+https://github.com/rust-lang/crates.io-index#block-buffer@0.12.3",
       "dependsOn": [
         "registry+https://github.com/rust-lang/crates.io-index#hybrid-array@0.4.16"
+      ]
+    },
+    {
+      "ref": "registry+https://github.com/rust-lang/crates.io-index#blowfish@0.10.0",
+      "dependsOn": [
+        "registry+https://github.com/rust-lang/crates.io-index#byteorder@1.5.1",
+        "registry+https://github.com/rust-lang/crates.io-index#cipher@0.5.3"
       ]
     },
     {
@@ -13267,6 +13386,12 @@
       "dependsOn": [
         "registry+https://github.com/rust-lang/crates.io-index#getrandom@0.4.4",
         "registry+https://github.com/rust-lang/crates.io-index#phc@0.6.1"
+      ]
+    },
+    {
+      "ref": "registry+https://github.com/rust-lang/crates.io-index#pbkdf2@0.13.0",
+      "dependsOn": [
+        "registry+https://github.com/rust-lang/crates.io-index#digest@0.11.3"
       ]
     },
     {

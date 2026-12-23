@@ -22,6 +22,7 @@ use crate::ui::widgets::password_strength_bar::PasswordStrengthBar;
 use heelonvault_core::models::{PasswordKind, SecretType};
 use heelonvault_core::services::crypto_service::CryptoServiceImpl;
 use heelonvault_core::services::secret_service::SecretService;
+use heelonvault_core::services::ssh_key_verify;
 use heelonvault_core::services::ssh_passphrase;
 use heelonvault_core::services::totp_entry;
 use heelonvault_core::services::vault_service::VaultService;
@@ -31,6 +32,9 @@ mod document;
 pub(crate) use document::native_document_panel_scenario;
 mod lifecycle;
 mod operation;
+mod ssh;
+#[cfg(test)]
+pub(crate) use ssh::native_ssh_panel_scenario;
 #[cfg(test)]
 mod tests;
 mod totp;
@@ -486,71 +490,6 @@ impl AddEditDialog {
         box_widget.append(&provider_row);
         frame.set_child(Some(&box_widget));
         (frame, token_entry, provider_entry)
-    }
-
-    fn build_ssh_key_panel() -> (
-        gtk4::Frame,
-        gtk4::TextView,
-        gtk4::Entry,
-        gtk4::PasswordEntry,
-    ) {
-        let frame = gtk4::Frame::new(None);
-        frame.add_css_class("dialog-type-frame");
-
-        let box_widget = gtk4::Box::builder()
-            .orientation(Orientation::Vertical)
-            .spacing(8)
-            .margin_top(12)
-            .margin_bottom(12)
-            .margin_start(12)
-            .margin_end(12)
-            .build();
-
-        let private_key_label = gtk4::Label::new(Some(
-            heelonvault_core::tr!("add-edit-ssh-private-label").as_str(),
-        ));
-        private_key_label.add_css_class("field-label");
-        private_key_label.set_halign(Align::Start);
-
-        let private_key_scrolled = gtk4::ScrolledWindow::builder()
-            .min_content_height(120)
-            .hscrollbar_policy(gtk4::PolicyType::Never)
-            .build();
-
-        let private_key_text = gtk4::TextView::new();
-        private_key_text.set_wrap_mode(gtk4::WrapMode::WordChar);
-        private_key_text.add_css_class("dialog-ssh-private-key-text");
-        private_key_scrolled.set_child(Some(&private_key_text));
-
-        let (public_row, public_entry) = Self::build_labeled_entry(
-            heelonvault_core::tr!("add-edit-ssh-public-label").as_str(),
-            heelonvault_core::tr!("add-edit-ssh-public-placeholder").as_str(),
-            "dialog-ssh-public-entry",
-        );
-        // The passphrase is a secret: masked like the API token, with the eye to reveal it.
-        let passphrase_row = gtk4::Box::builder()
-            .orientation(Orientation::Vertical)
-            .spacing(6)
-            .build();
-        let passphrase_label = gtk4::Label::new(Some(
-            heelonvault_core::tr!("add-edit-ssh-passphrase-label").as_str(),
-        ));
-        passphrase_label.add_css_class("field-label");
-        passphrase_label.set_halign(Align::Start);
-        let passphrase_entry = gtk4::PasswordEntry::builder()
-            .placeholder_text(heelonvault_core::tr!("add-edit-ssh-passphrase-placeholder").as_str())
-            .show_peek_icon(true)
-            .build();
-        passphrase_entry.add_css_class("dialog-ssh-passphrase-entry");
-        passphrase_row.append(&passphrase_label);
-        passphrase_row.append(&passphrase_entry);
-
-        box_widget.append(&private_key_label);
-        box_widget.append(&private_key_scrolled);
-        box_widget.append(&public_row);
-        box_widget.append(&passphrase_row);
-        frame.set_child(Some(&box_widget));
-        (frame, private_key_text, public_entry, passphrase_entry)
     }
 
     #[allow(clippy::too_many_arguments)]

@@ -212,9 +212,12 @@
         let (api_token_panel, api_token_entry, api_provider_entry) = Self::build_api_token_panel();
         dynamic_stack.add_titled(&api_token_panel, Some("api_token"), "api_token");
 
-        let (ssh_key_panel, ssh_private_text, ssh_public_entry, ssh_passphrase_entry) =
-            Self::build_ssh_key_panel();
-        dynamic_stack.add_titled(&ssh_key_panel, Some("ssh_key"), "ssh_key");
+        let ssh_panel = ssh::SshKeyPanel::new();
+        {
+            let ssh_panel = ssh_panel.clone();
+            lifecycle.on_refresh_i18n(move || ssh_panel.refresh_i18n());
+        }
+        dynamic_stack.add_titled(&ssh_panel.frame, Some("ssh_key"), "ssh_key");
 
         let document_panel = document::DocumentPanel::new();
         dynamic_stack.add_titled(
@@ -569,9 +572,9 @@
         let loaded_recipe_for_save = Rc::clone(&loaded_recipe);
         let api_token_for_save = api_token_entry.clone();
         let api_provider_for_save = api_provider_entry.clone();
-        let ssh_private_for_save = ssh_private_text.clone();
-        let ssh_public_for_save = ssh_public_entry.clone();
-        let ssh_passphrase_for_save = ssh_passphrase_entry.clone();
+        let ssh_private_for_save = ssh_panel.private_text.clone();
+        let ssh_public_for_save = ssh_panel.public_entry.clone();
+        let ssh_passphrase_for_save = ssh_panel.passphrase_entry.clone();
         let document_for_save = document_panel.clone();
         let error_for_save = error_label.clone();
         let operation_for_save = operation.clone();
@@ -835,6 +838,15 @@
             };
             std::thread::spawn(move || {
                 let result = runtime_for_task.block_on(async move {
+                    // Check a new or changed SSH key before anything is
+                    // written: an entered passphrase is verified, and an
+                    // encrypted key requires one.
+                    if matches!(secret_type, SecretType::SshKey)
+                        && !secret_payload.is_empty()
+                        && let Ok(key_text) = std::str::from_utf8(&secret_payload)
+                    {
+                        ssh_key_verify::check_new_key_save(key_text, &passphrase_change)?;
+                    }
                     // Read and check the chosen file first: nothing is written if it is refused.
                     let (metadata_for_task, document_content) = match document_path {
                         Some(path) => {
@@ -887,6 +899,47 @@
                     } else {
                         target_vault_id
                     };
+
+                    // An unchanged SSH key in edit mode: check an entered
+                    // passphrase (or its removal) against the stored key,
+                    // before any move or write. The vault is re-opened so
+                    // access is re-checked.
+                    if matches!(secret_type, SecretType::SshKey)
+                        && secret_payload.is_empty()
+                        && matches!(
+                            passphrase_change.as_ref(),
+                            Some(ssh_passphrase::PassphraseChange::Set(_))
+                                | Some(ssh_passphrase::PassphraseChange::Clear)
+                        )
+                        && let DialogMode::Edit(secret_id) = mode_for_save
+                    {
+                        let source_key = vault_service_for_task
+                            .open_vault_for_user(
+                                admin_user_id,
+                                target_vault_id,
+                                SecretBox::new(Box::new(admin_master_for_task.to_vec())),
+                            )
+                            .await?;
+                        let stored = secret_service_for_task
+                            .get_secret(
+                                secret_id,
+                                SecretBox::new(Box::new(source_key.expose_secret().clone())),
+                            )
+                            .await?;
+                        let stored_text = match String::from_utf8(
+                            stored.secret_value.expose_secret().clone(),
+                        ) {
+                            Ok(text) => Some(zeroize::Zeroizing::new(text)),
+                            Err(error) => {
+                                zeroize::Zeroize::zeroize(&mut error.into_bytes());
+                                None
+                            }
+                        };
+                        ssh_key_verify::check_stored_key_save(
+                            stored_text.as_ref().map(|text| text.as_str()),
+                            &passphrase_change,
+                        )?;
+                    }
 
                     if let DialogMode::Edit(secret_id) = mode_for_save
                         && effective_target_vault_id != target_vault_id
@@ -1045,6 +1098,8 @@
                         let message = if matches!(error, heelonvault_core::errors::AppError::PasswordReused) {
                             heelonvault_core::tr!("add-edit-error-password-reused")
                         } else if let Some(message) = document::save_error_message(&error) {
+                            message
+                        } else if let Some(message) = ssh::save_error_message(&error) {
                             message
                         } else {
                             heelonvault_core::tr!("add-edit-error-save-failed")
@@ -1367,9 +1422,9 @@
                 validity_days.clone(),
                 api_token_entry.clone(),
                 api_provider_entry.clone(),
-                ssh_private_text.clone(),
-                ssh_public_entry.clone(),
-                ssh_passphrase_entry.clone(),
+                ssh_panel.private_text.clone(),
+                ssh_panel.public_entry.clone(),
+                ssh_panel.passphrase_entry.clone(),
                 document_panel.clone(),
                 health_access_check.clone(),
                 error_label.clone(),
