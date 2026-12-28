@@ -88,6 +88,15 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Security and dependencies
 
+- The `tls-rustls-ring-webpki` feature of `sqlx` is removed from the
+  `heelonvault-core` dependencies: the vault is 100% local SQLite and this
+  feature only pulled rustls, ring and webpki-roots into the dependency
+  graph. Downstream crates that relied on this transitive feature
+  unification must now declare it themselves.
+- Workspace metadata (`edition`, `rust-version`, `authors`, `license`,
+  `repository`) and shared dependency versions are factored into the root
+  `Cargo.toml` (`[workspace.package]` and `[workspace.dependencies]`); member
+  crates inherit via `workspace = true`. No code change, no version bump.
 - The pinned development and release toolchain moves from Rust 1.100.0 to
   1.101.0, while the MSRV remains 1.98. Sixteen locked dependencies are
   updated, including `flate2` 1.2.0, `tokio` 1.55.1 and `uuid` 1.30.0;
