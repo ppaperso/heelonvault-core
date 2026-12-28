@@ -173,6 +173,13 @@ Ouvrez une entrée pour la modifier. Utilisez les actions de copie plutôt que
 d'afficher durablement une valeur sensible. La copie d'un mot de passe le
 déchiffre à la demande et revérifie l'accès au coffre.
 
+L'action **Exporter…** d'une clé SSH (visible en modification, sur la ligne de
+la clé publique) écrit la paire vers le dossier choisi — `~/.ssh` par défaut —
+sans jamais écraser un fichier existant : la clé privée est créée en `0o600`,
+la ligne publique `.pub` en `0o644`, et un refus (fichier existant, lien
+symbolique) est signalé. La clé privée n'est déchiffrée qu'au moment de
+l'export ; une clé protégée par une passphrase reste chiffrée sur disque.
+
 Pendant un enregistrement ou une suppression, l'éditeur reste désactivé jusqu'au
 résultat. Attendez la fin avant d'ouvrir un autre éditeur ou de fermer la
 fenêtre. En cas d'échec, le formulaire reste disponible pour corriger les
