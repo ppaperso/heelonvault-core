@@ -282,10 +282,6 @@ garde RAII tenu par `PasswordCopier`).
 ### Anti force brute
 
 - Par identifiant : délai progressif entre les échecs de connexion.
-- Par adresse (`ip_rate_limit_service`, table `login_attempts_ip`) :
-  `IpRateLimitPolicy` par défaut à 20 tentatives par fenêtre d'une heure, puis
-  verrouillage d'une heure. Les deux politiques sont combinées par
-  `CombinedRateLimitService` ; `cleanup_expired()` purge les verrous expirés.
 - TOTP : un code valide ne peut pas être rejoué immédiatement.
 
 ### Fin de session

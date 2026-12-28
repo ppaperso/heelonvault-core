@@ -26,7 +26,6 @@ use support::{
 use totp_rs::{Algorithm, Builder, Secret};
 
 const ISSUER: &str = "HeelonVault";
-const LEGACY_DEV_KEY: [u8; 32] = [0x41; 32];
 
 type TotpServiceType = SqliteTotpService<AuthServiceImpl<CryptoServiceImpl>, CryptoServiceImpl>;
 
@@ -260,21 +259,24 @@ async fn setup_secrets_are_unique_and_long_enough() -> anyhow::Result<()> {
     assert!(first.otpauth_url.starts_with("otpauth://totp/"));
     assert!(!first.otpauth_url.contains(PASSWORD));
     assert!(first.qr_png.starts_with(b"\x89PNG"));
+    let debug = format!("{first:?}");
+    assert!(!debug.contains(&first.base32_secret));
+    assert!(!debug.contains(&first.otpauth_url));
     Ok(())
 }
 
 #[tokio::test]
-async fn a_code_accepted_through_the_legacy_key_cannot_be_replayed() -> anyhow::Result<()> {
-    // Secrets written by early development builds were encrypted under a fixed key; the service
-    // still reads them once and re-encrypts them under the account key. That path must apply
-    // the same anti-replay guard as the regular one.
+async fn a_public_legacy_key_cannot_bypass_totp() -> anyhow::Result<()> {
+    // Early development builds used a public fixed key. It must never be accepted as a
+    // fallback, and a rejected login must not rewrite the stored envelope.
     let account = bootstrap_account().await?;
     let service = totp_service(&account).await?;
     let payload = service.create_setup_payload(USERNAME).context("setup")?;
+    let public_legacy_key = [0x41; 32];
     let legacy = fast_crypto()
         .encrypt(
             &SecretBox::new(Box::new(payload.base32_secret.as_bytes().to_vec())),
-            &SecretBox::new(Box::new(LEGACY_DEV_KEY.to_vec())),
+            &SecretBox::new(Box::new(public_legacy_key.to_vec())),
         )
         .await
         .context("legacy encryption")?;
@@ -288,20 +290,25 @@ async fn a_code_accepted_through_the_legacy_key_cannot_be_replayed() -> anyhow::
         .execute(&account.pool)
         .await
         .context("plant legacy secret")?;
+    let before = SqlxUserRepository::new(account.pool.clone())
+        .get_totp_secret(account.user_id)
+        .await
+        .context("query before")?
+        .context("envelope before")?;
     let code = current_code(&payload.base32_secret)?;
 
-    assert!(
-        service
-            .verify_login_totp(USERNAME, secret(PASSWORD), &code)
-            .await
-            .context("verify legacy")?
-    );
     assert!(
         !service
             .verify_login_totp(USERNAME, secret(PASSWORD), &code)
             .await
-            .context("verify replay after migration")?,
-        "the code used for the legacy migration must not open a second session"
+            .context("verify legacy")?,
+        "a public fixed key must not decrypt a login TOTP secret"
     );
+    let after = SqlxUserRepository::new(account.pool.clone())
+        .get_totp_secret(account.user_id)
+        .await
+        .context("query after")?
+        .context("envelope after")?;
+    assert_eq!(before.expose_secret(), after.expose_secret());
     Ok(())
 }

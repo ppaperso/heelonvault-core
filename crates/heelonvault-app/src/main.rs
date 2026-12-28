@@ -636,13 +636,16 @@ fn run_application(
                     std::thread::spawn(move || {
                         let device_info = format!("{} / GTK4 Desktop", std::env::consts::OS);
                         runtime_for_history.block_on(async move {
-                            let _ = record_successful_login(
+                            if let Err(error) = record_successful_login(
                                 &pool_for_history,
                                 user_id_for_history,
                                 None,
                                 Some(device_info.as_str()),
                             )
-                            .await;
+                            .await
+                            {
+                                warn!(%error, "login history recording failed");
+                            }
                         });
                     });
 
@@ -1285,8 +1288,11 @@ fn promote_staged_restore(staging_path: &Path, database_path: &Path) -> Result<(
     }
 
     if let Err(error) = fs::rename(staging_path, database_path) {
-        if original_database_was_present && old_database_path.exists() {
-            let _ = fs::rename(&old_database_path, database_path);
+        if original_database_was_present
+            && old_database_path.exists()
+            && let Err(rollback_error) = fs::rename(&old_database_path, database_path)
+        {
+            warn!(%rollback_error, "failed to roll back the previous database after a restore error");
         }
         return Err(anyhow!(
             "failed to promote staged restore {} to {}: {}",
@@ -1403,7 +1409,7 @@ async fn ensure_privileged_account_context_initialized(
             .map_err(|error| {
                 anyhow!("failed to load persisted privileged auth credentials: {error}")
             })?;
-        info!(username = %privileged_username, "privileged account credentials loaded from password envelope");
+        info!("privileged account credentials loaded from password envelope");
     } else {
         return Err(anyhow!(AppError::InitializationRequired(
 			"privileged account with admin role has no password envelope; run the explicit initialization flow before startup"

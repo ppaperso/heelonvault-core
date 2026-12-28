@@ -79,6 +79,16 @@ when their owner signs in.
   save the key with it. To go back, restore the backup made before the update
   (see [Roll back](#roll-back)).
 
+### Legacy development TOTP secrets
+
+Early development builds could seal a login TOTP secret with a public fixed
+key. HeelonVault never tries that key as a fallback. If version 3.0.0 is still
+installed, sign in once with it before updating: it attempts to migrate these
+secrets at sign-in. Then check that the second factor works. If that sign-in is
+impossible or the database still refuses the second factor, use the recovery
+flow with the matching backup and phrase, then enable TOTP again. Do not reuse
+the old QR code or Base32 secret.
+
 ## Linux system install
 
 For administrators who want an install in `/opt/heelonvault` with

@@ -558,7 +558,13 @@ centre de sécurité n'effectue pas ces connexions.
 
 Les liens externes et l'ouverture d'une URL constituent d'autres actions réseau
 explicites. Les tâches locales sur vos secrets ne nécessitent pas d'activer les
-contrôles d'URL ou de mises à jour.
+contrôles d'URL ou de mises à jour. Les actions d'une carte n'ouvrent que les
+URL HTTP(S) avec un hôte et sans identifiants intégrés. Tout autre lien est
+refusé avant d'appeler le navigateur, de toucher au presse-papiers, au compteur
+d'usage ou à l'audit. Une adresse comme `example.fr` est refusée : saisissez le
+schéma complet, par exemple `https://example.fr`. Le diagnostic de l'éditeur
+signale ce cas dès la saisie, sans bloquer l'enregistrement des anciennes
+entrées.
 
 ## Dépanner
 

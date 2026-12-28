@@ -123,15 +123,8 @@ pub fn build_pin_unlock_view(parent: &adw::ApplicationWindow) -> PinUnlockDialog
 
     PinUnlockDialogWidgets {
         window,
-        root,
-        header,
-        body,
-        lock_icon,
-        title_label,
-        subtitle_label,
         pin_entry,
         feedback_label,
-        btn_row,
         unlock_button,
         fallback_button,
         quit_button,

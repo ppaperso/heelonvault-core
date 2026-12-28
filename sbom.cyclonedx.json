@@ -2,9 +2,9 @@
   "bomFormat": "CycloneDX",
   "specVersion": "1.4",
   "version": 1,
-  "serialNumber": "urn:uuid:2f4cd7de-5070-45df-a8f0-bd052927527c",
+  "serialNumber": "urn:uuid:94afd9fa-c477-4ed2-8357-024fcac6b2ad",
   "metadata": {
-    "timestamp": "2026-12-23T09:43:04.062425423Z",
+    "timestamp": "2026-12-28T07:19:54.023850833Z",
     "tools": [
       {
         "vendor": "CycloneDX",
@@ -2769,16 +2769,16 @@
     },
     {
       "type": "library",
-      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#field-offset@0.3.7",
+      "bom-ref": "registry+https://github.com/rust-lang/crates.io-index#field-offset@0.3.8",
       "author": "Diggory Blake <diggsey@googlemail.com>",
       "name": "field-offset",
-      "version": "0.3.7",
+      "version": "0.3.8",
       "description": "Safe pointer-to-member implementation",
       "scope": "required",
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "3b0a5cff589680ff103df1735af675a35ebc6c8cf4e380414febcd1d08c7e26a"
+          "content": "ad8997c5852f91b33ca373ba3682ce7bb3f17e42f92b801a138cd9ecec0b596c"
         }
       ],
       "licenses": [
@@ -2786,7 +2786,7 @@
           "expression": "MIT OR Apache-2.0"
         }
       ],
-      "purl": "pkg:cargo/field-offset@0.3.7",
+      "purl": "pkg:cargo/field-offset@0.3.8",
       "externalReferences": [
         {
           "type": "vcs",
@@ -12488,7 +12488,7 @@
       ]
     },
     {
-      "ref": "registry+https://github.com/rust-lang/crates.io-index#field-offset@0.3.7",
+      "ref": "registry+https://github.com/rust-lang/crates.io-index#field-offset@0.3.8",
       "dependsOn": [
         "registry+https://github.com/rust-lang/crates.io-index#memoffset@0.9.1"
       ]
@@ -12865,7 +12865,7 @@
       "ref": "registry+https://github.com/rust-lang/crates.io-index#gtk4@0.11.5",
       "dependsOn": [
         "registry+https://github.com/rust-lang/crates.io-index#cairo-rs@0.22.11",
-        "registry+https://github.com/rust-lang/crates.io-index#field-offset@0.3.7",
+        "registry+https://github.com/rust-lang/crates.io-index#field-offset@0.3.8",
         "registry+https://github.com/rust-lang/crates.io-index#futures-channel@0.3.34",
         "registry+https://github.com/rust-lang/crates.io-index#gdk-pixbuf@0.22.11",
         "registry+https://github.com/rust-lang/crates.io-index#gdk4@0.11.5",

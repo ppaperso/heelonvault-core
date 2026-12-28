@@ -37,11 +37,6 @@ impl Criteria {
         .filter(|&&v| v)
         .count()
     }
-
-    #[allow(dead_code)]
-    fn all_met(&self) -> bool {
-        self.category_count() == 4
-    }
 }
 
 // The ANSSI-aligned policy cap (length × character classes) lives in
@@ -113,7 +108,6 @@ struct StrengthState {
     words: gtk4::Label,
     passphrase_mode: Cell<bool>,
     last_text_words: Cell<usize>,
-    username: RefCell<String>,
     trim_input: Cell<bool>,
     /// Score observed at the last update — written by update_view, read by gate_button.
     last_score: RefCell<i32>,
@@ -210,7 +204,6 @@ impl PasswordStrengthBar {
                 words,
                 passphrase_mode: Cell::new(false),
                 last_text_words: Cell::new(0),
-                username: RefCell::new(String::new()),
                 trim_input: Cell::new(true),
                 last_score: RefCell::new(0),
             }),
@@ -250,19 +243,10 @@ impl PasswordStrengthBar {
         bar
     }
 
-    /// Feed the current username so zxcvbn penalises it in the password.
-    // Phase 5a: not yet wired to login/edit dialogs. Owner: ppaadmin | Due: Phase 5b
-    #[allow(dead_code)]
-    pub fn set_username(&self, username: &str) {
-        *self.state.username.borrow_mut() = username.to_ascii_lowercase();
-    }
-
     pub fn root(&self) -> &gtk4::Box {
         &self.state.root
     }
 
-    // Phase 5a: not yet wired. Owner: ppaadmin | Due: Phase 5b
-    #[allow(dead_code)]
     pub fn as_action_row(&self) -> adw::ActionRow {
         let row = adw::ActionRow::new();
         row.set_activatable(false);
@@ -271,34 +255,6 @@ impl PasswordStrengthBar {
         row
     }
 
-    /// Bind to an entry **and** gate `button`: the button stays insensitive
-    /// until the policy score is ≥ `min_score` (3 = Solide).
-    // Phase 5a: not yet wired. Owner: ppaadmin | Due: Phase 5b
-    #[allow(dead_code)]
-    pub fn connect_and_gate_button<E>(&self, entry: &E, button: &gtk4::Button, min_score: i32)
-    where
-        E: IsA<gtk4::Editable> + Clone + 'static,
-    {
-        self.bind_editable(entry);
-        // Connect button sensitivity to score changes.
-        let state = Rc::clone(&self.state);
-        let btn_ref = button.clone();
-        entry.connect_text_notify(move |_| {
-            let ok = *state.last_score.borrow() >= min_score;
-            btn_ref.set_sensitive(ok);
-        });
-        // Apply immediately.
-        button.set_sensitive(*self.state.last_score.borrow() >= min_score);
-    }
-
-    // Phase 5a: not yet wired. Owner: ppaadmin | Due: Phase 5b
-    #[allow(dead_code)]
-    pub fn connect_to_entry(&self, entry: &adw::EntryRow) {
-        self.bind_editable(entry);
-    }
-
-    // Phase 5a: not yet wired. Owner: ppaadmin | Due: Phase 5b
-    #[allow(dead_code)]
     pub fn connect_to_password_entry_row(&self, entry: &adw::PasswordEntryRow) {
         self.bind_editable(entry);
     }
@@ -310,12 +266,10 @@ impl PasswordStrengthBar {
     fn bind_editable<E: IsA<gtk4::Editable> + Clone + 'static>(&self, entry: &E) {
         let state = Rc::clone(&self.state);
         entry.connect_text_notify(move |editable| {
-            let password = editable.text().to_string();
-            let username = state.username.borrow().clone();
-            Self::update_view(&state, &password, &username);
+            let password = editable.text();
+            Self::update_view(&state, password.as_str());
         });
-        let username = self.state.username.borrow().clone();
-        Self::update_view(&self.state, entry.text().as_str(), &username);
+        Self::update_view(&self.state, entry.text().as_str());
     }
 
     // ── Badge helpers ─────────────────────────────────────────────────────
@@ -332,7 +286,7 @@ impl PasswordStrengthBar {
 
     // ── Core logic ────────────────────────────────────────────────────────
 
-    fn update_view(state: &StrengthState, password: &str, username: &str) {
+    fn update_view(state: &StrengthState, password: &str) {
         let trimmed = if state.trim_input.get() {
             password.trim()
         } else {
@@ -358,7 +312,7 @@ impl PasswordStrengthBar {
         let cats = crit.category_count();
 
         // 2 — zxcvbn with full blocklist
-        let assessment = assess_password(trimmed, username);
+        let assessment = assess_password(trimmed, "");
         let zxcvbn_score = i32::from(assessment.estimator_score);
 
         // 3 — Final score: min(ANSSI cap, zxcvbn)

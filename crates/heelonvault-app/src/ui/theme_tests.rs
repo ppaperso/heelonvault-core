@@ -166,11 +166,9 @@ pub(crate) fn native_theme_scenario(
     content.append(&selectors);
 
     let data = SecretRowData {
-        secret_id: uuid::Uuid::new_v4(),
         icon_name: "hv-key-symbolic".into(),
         type_label: "Mot de passe".into(),
         title: "Messagerie professionnelle".into(),
-        created_at: String::new(),
         login: "camille@example.test".into(),
         url: "https://example.test".into(),
         has_secret: true,
@@ -184,8 +182,6 @@ pub(crate) fn native_theme_scenario(
         is_duplicate: false,
         is_incomplete: false,
         is_shared_vault: false,
-        can_edit: true,
-        can_delete: true,
         vault_name: String::new(),
         category: String::new(),
         tags: String::new(),

@@ -6,8 +6,9 @@ use std::time::Duration;
 use gtk4::glib;
 use gtk4::prelude::*;
 use libadwaita as adw;
-use secrecy::SecretBox;
+use secrecy::{ExposeSecret, SecretBox};
 use tokio::runtime::Handle;
+use zeroize::Zeroizing;
 
 use crate::ui::messages;
 use heelonvault_core::errors::AppError;
@@ -18,19 +19,24 @@ use heelonvault_core::services::user_service::UserService;
 
 use super::{AuthenticatedSession, LoginAttemptOutcome, feedback, lock_state};
 
+/// Copy a byte secret into a fresh zeroizing envelope, wiping the temporary clone.
+pub(super) fn copy_password(password: &SecretBox<Vec<u8>>) -> SecretBox<Vec<u8>> {
+    SecretBox::init_with(|| password.expose_secret().clone())
+}
+
 /// Single-account vaults still on the legacy password envelope move to an account key at login,
 /// the only moment the password is at hand. On failure the session keeps the legacy key.
 pub(super) async fn upgrade_legacy_credentials<TUser>(
     user_service: &TUser,
     username: &str,
-    password: &[u8],
+    password: &SecretBox<Vec<u8>>,
     legacy_key: SecretBox<Vec<u8>>,
 ) -> SecretBox<Vec<u8>>
 where
     TUser: UserService + Send + Sync,
 {
     match user_service
-        .upgrade_legacy_credentials(username, SecretBox::new(Box::new(password.to_vec())))
+        .upgrade_legacy_credentials(username, copy_password(password))
         .await
     {
         Ok(Some(account_key)) => account_key,
@@ -69,7 +75,7 @@ pub(super) fn handle_totp_submit<TAuth, TPolicy, TUser, TTotp>(
 {
     let totp = totp_entry.text().trim().to_string();
     let username = username_entry.text().trim().to_string();
-    let password = password_entry.text().to_string();
+    let password = Zeroizing::new(password_entry.text().to_string());
 
     feedback::set_pending_state(submit_button, submit_spinner, true);
 
@@ -79,12 +85,14 @@ pub(super) fn handle_totp_submit<TAuth, TPolicy, TUser, TTotp>(
     let user_for_task = Arc::clone(&user_service);
     let totp_for_task = Arc::clone(&totp_service);
     let username_for_task = username;
-    let password_for_task = password.into_bytes();
+    let password_for_task = Zeroizing::new(password.as_bytes().to_vec());
+    drop(password);
     let totp_for_task_value = totp.clone();
     let runtime_for_task = runtime.clone();
 
     std::thread::spawn(move || {
-        let password_bytes = password_for_task;
+        let password_secret = SecretBox::init_with(|| password_for_task.to_vec());
+        drop(password_for_task);
         let result: Result<LoginAttemptOutcome, AppError> = runtime_for_task.block_on(async move {
             let resolved_username = user_for_task
                 .resolve_username_for_login_identifier(&username_for_task)
@@ -120,7 +128,7 @@ pub(super) fn handle_totp_submit<TAuth, TPolicy, TUser, TTotp>(
             let totp_ok = totp_for_task
                 .verify_login_totp(
                     canonical_username.as_str(),
-                    SecretBox::new(Box::new(password_bytes.clone())),
+                    copy_password(&password_secret),
                     totp_for_task_value.as_str(),
                 )
                 .await?;
@@ -135,10 +143,7 @@ pub(super) fn handle_totp_submit<TAuth, TPolicy, TUser, TTotp>(
             }
 
             let master_key_opt = auth_for_task
-                .derive_key_if_valid(
-                    canonical_username.as_str(),
-                    SecretBox::new(Box::new(password_bytes.clone())),
-                )
+                .derive_key_if_valid(canonical_username.as_str(), copy_password(&password_secret))
                 .await?;
             let Some(master_key) = master_key_opt else {
                 let state = auth_policy_for_task
@@ -151,7 +156,7 @@ pub(super) fn handle_totp_submit<TAuth, TPolicy, TUser, TTotp>(
             let master_key = upgrade_legacy_credentials(
                 user_for_task.as_ref(),
                 canonical_username.as_str(),
-                &password_bytes,
+                &password_secret,
                 master_key,
             )
             .await;
@@ -276,7 +281,8 @@ pub(super) fn handle_totp_submit<TAuth, TPolicy, TUser, TTotp>(
             Ok(Ok(LoginAttemptOutcome::RequiresTotp)) => {
                 feedback::set_pending_state(&button_for_result, &spinner_for_result, false);
             }
-            Ok(Err(_)) => {
+            Ok(Err(error)) => {
+                ::tracing::error!(error = %error, "TOTP login failed");
                 feedback::show_feedback(
                     &error_for_result,
                     heelonvault_core::tr!("login-error-unavailable").as_str(),
@@ -295,6 +301,7 @@ pub(super) fn handle_totp_submit<TAuth, TPolicy, TUser, TTotp>(
                 );
             }
             Err(_) => {
+                ::tracing::error!("TOTP login worker ended without reporting a result");
                 feedback::show_feedback(
                     &error_for_result,
                     heelonvault_core::tr!("login-error-interrupted").as_str(),

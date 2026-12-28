@@ -139,15 +139,9 @@ pub fn build_pin_setup_view(
 
     PinSetupDialogWidgets {
         window,
-        root,
-        header,
-        body,
-        desc_label,
-        len_hint,
         pin_entry,
         confirm_entry,
         feedback_label,
-        btn_row,
         save_button,
         disable_button,
     }

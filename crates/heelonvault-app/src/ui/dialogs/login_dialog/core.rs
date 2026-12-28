@@ -10,6 +10,7 @@ use libadwaita as adw;
 use secrecy::SecretBox;
 use tokio::runtime::Handle;
 use tracing::{info, warn};
+use zeroize::Zeroizing;
 
 use super::bootstrap_flow::setup_bootstrap_submit_handler;
 use super::events;
@@ -359,7 +360,7 @@ impl super::LoginDialog {
 
         // Récupérer les valeurs
         let username = widgets.username_entry.text().trim().to_string();
-        let password = widgets.password_entry.text().to_string();
+        let password = Zeroizing::new(widgets.password_entry.text().to_string());
 
         // Validation basique
         if username.is_empty() {
@@ -388,7 +389,8 @@ impl super::LoginDialog {
         let user_service = Arc::clone(&context.user_service);
         let totp_service = Arc::clone(&context.totp_service);
         let username_for_task = username.clone();
-        let password_for_task = password.into_bytes();
+        let password_for_task = Zeroizing::new(password.as_bytes().to_vec());
+        drop(password);
         let runtime = context.runtime.clone();
         let totp_entry_for_task = widgets.totp_entry.clone();
         let step_stack_for_task = widgets.step_stack.clone();
@@ -397,7 +399,8 @@ impl super::LoginDialog {
         let (result_sender, result_receiver) = tokio::sync::oneshot::channel();
 
         std::thread::spawn(move || {
-            let password_bytes = password_for_task;
+            let password_secret = SecretBox::init_with(|| password_for_task.to_vec());
+            drop(password_for_task);
             let result: Result<LoginAttemptOutcome, AppError> = runtime.block_on(async move {
                 // Résoudre le nom d'utilisateur
                 let resolved_username = user_service
@@ -428,7 +431,7 @@ impl super::LoginDialog {
                 let password_valid = auth_service
                     .verify_password(
                         canonical_username.as_str(),
-                        SecretBox::new(Box::new(password_bytes.clone())),
+                        login_flow::copy_password(&password_secret),
                     )
                     .await?;
 
@@ -455,7 +458,7 @@ impl super::LoginDialog {
                 let master_key_opt = auth_service
                     .derive_key_if_valid(
                         canonical_username.as_str(),
-                        SecretBox::new(Box::new(password_bytes.clone())),
+                        login_flow::copy_password(&password_secret),
                     )
                     .await?;
 
@@ -473,7 +476,7 @@ impl super::LoginDialog {
                 let master_key = super::login_flow::upgrade_legacy_credentials(
                     user_service.as_ref(),
                     canonical_username.as_str(),
-                    &password_bytes,
+                    &password_secret,
                     master_key,
                 )
                 .await;
@@ -632,6 +635,7 @@ impl super::LoginDialog {
                     );
                 }
                 Ok(Err(error)) => {
+                    tracing::error!(error = %error, "login failed");
                     lock_active_for_result.set(false);
                     feedback::set_pending_state(
                         &submit_button_for_result,
@@ -640,14 +644,7 @@ impl super::LoginDialog {
                     );
                     feedback::show_feedback(
                         &error_label_for_result,
-                        heelonvault_core::i18n::tr_args(
-                            "login-error-generic",
-                            &[(
-                                "error",
-                                heelonvault_core::i18n::I18nArg::Str(error.to_string().as_str()),
-                            )],
-                        )
-                        .as_str(),
+                        heelonvault_core::tr!("login-error-generic").as_str(),
                     );
                     let button_after_delay = submit_button_for_result.clone();
                     let spinner_after_delay = submit_spinner_for_result.clone();
@@ -660,6 +657,7 @@ impl super::LoginDialog {
                     });
                 }
                 Err(_) => {
+                    tracing::error!("login worker ended without reporting a result");
                     lock_active_for_result.set(false);
                     feedback::show_feedback(
                         &error_label_for_result,
@@ -677,11 +675,6 @@ impl super::LoginDialog {
                 }
             }
         });
-    }
-
-    /// Expose la fenêtre principale si nécessaire pour l'affichage
-    pub fn window(&self) -> &gtk4::Window {
-        &self.window
     }
 
     /// Écran de connexion affiché juste après l'initialisation : pré-remplit l'identifiant

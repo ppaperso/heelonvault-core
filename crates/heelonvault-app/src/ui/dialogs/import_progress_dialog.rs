@@ -8,7 +8,6 @@ use heelonvault_core::services::import_service::ImportCsvFailure;
 
 #[derive(Clone)]
 pub struct ImportProgressDialog {
-    #[allow(dead_code)]
     window: gtk4::Window,
     phase_label: gtk4::Label,
     stats_label: gtk4::Label,
@@ -16,7 +15,6 @@ pub struct ImportProgressDialog {
     completed: Rc<Cell<bool>>,
 }
 
-#[allow(dead_code)]
 impl ImportProgressDialog {
     pub fn show(parent: &adw::ApplicationWindow, file_name: &str, total_rows: usize) -> Self {
         let window = gtk4::Window::builder()
@@ -142,17 +140,6 @@ impl ImportProgressDialog {
             )
             .as_str(),
         );
-    }
-
-    // Phase 5a: called from async import completion path (not yet wired). Owner: ppaadmin | Due: Phase 5b
-    #[allow(dead_code)]
-    pub fn complete(&self, summary: &str) {
-        self.phase_label
-            .set_text(heelonvault_core::tr!("profile-import-progress-completed").as_str());
-        self.stats_label.set_text(summary);
-        self.progress_bar.set_fraction(1.0);
-        self.progress_bar.set_text(Some("100%"));
-        self.completed.set(true);
     }
 
     pub fn close(&self) {

@@ -227,7 +227,6 @@ pub(crate) fn native_password_panel_scenario() -> Result<(), Box<dyn std::error:
     Ok(())
 }
 
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug)]
 pub enum DialogMode {
     Create,
@@ -235,10 +234,8 @@ pub enum DialogMode {
     Edit(Uuid),
 }
 
-#[allow(dead_code)]
 pub struct AddEditDialog;
 
-#[allow(dead_code)]
 pub struct AddEditInlineView {
     pub container: gtk4::ScrolledWindow,
     pub(crate) state: EditorState,
@@ -246,7 +243,6 @@ pub struct AddEditInlineView {
     pub(crate) classification: crate::ui::widgets::classification::ClassificationField,
 }
 
-#[allow(dead_code)]
 impl AddEditDialog {
     fn stack_name_for_secret_type(secret_type: SecretType) -> &'static str {
         match secret_type {
@@ -819,14 +815,17 @@ impl AddEditDialog {
                     // ── CNIL: log SecretViewed ──────────────────────────────
                     let title_for_audit = item.title.clone();
                     std::thread::spawn(move || {
-                        let _ = runtime_for_audit.block_on(async move {
-                            secret_for_audit
+                        runtime_for_audit.block_on(async move {
+                            if let Err(error) = secret_for_audit
                                 .record_viewed(
                                     secret_id,
                                     Some(admin_user_id),
                                     title_for_audit.as_deref(),
                                 )
                                 .await
+                            {
+                                warn!(%error, "secret view audit recording failed");
+                            }
                         });
                     });
                 }

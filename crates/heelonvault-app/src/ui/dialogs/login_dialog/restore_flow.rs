@@ -44,13 +44,7 @@ fn restore_error_message(error: &AppError) -> String {
         AppError::Recovery(RecoveryFailure::RecoveryKeyMissing) => {
             "login-restore-error-recovery-key-missing"
         }
-        other => {
-            let details = other.to_string();
-            return tr_args(
-                "login-restore-error-generic",
-                &[("details", I18nArg::Str(details.as_str()))],
-            );
-        }
+        _ => return heelonvault_core::tr!("login-restore-error-generic"),
     };
     heelonvault_core::tr!(key)
 }

@@ -91,6 +91,17 @@ traités lors de la connexion de leur propriétaire.
   sauvegarde faite avant la mise à jour (voir
   [Revenir à la version précédente](#revenir-à-la-version-précédente)).
 
+### Secrets TOTP des anciennes versions de développement
+
+Les premières versions de développement pouvaient sceller un secret TOTP de
+connexion avec une clé fixe publique. HeelonVault n'essaie jamais cette clé en
+solution de repli. Si la version 3.0.0 est encore installée, connectez-vous une
+fois avec elle avant la mise à jour : elle tente de migrer ces secrets à la
+connexion. Vérifiez ensuite que le second facteur fonctionne. Si cette connexion
+est impossible ou si la base refuse encore le second facteur, utilisez le
+parcours de récupération avec la sauvegarde et la phrase correspondantes, puis
+réactivez le TOTP. Ne réutilisez ni l'ancien QR code ni l'ancien secret Base32.
+
 ## Installation système Linux
 
 Réservée aux administrateurs qui veulent une installation dans

@@ -11,7 +11,6 @@ pub mod backup_service;
 pub mod crypto_service;
 pub mod document_policy;
 pub mod import_service;
-pub mod ip_rate_limit_service;
 pub mod local_time_zone;
 pub mod login_history_service;
 pub mod password_generator;
@@ -29,11 +28,3 @@ pub mod totp_entry;
 pub mod totp_service;
 pub mod user_service;
 pub mod vault_service;
-
-use thiserror::Error;
-
-#[derive(Debug, Error)]
-pub enum ServiceError {
-    #[error("service error placeholder")]
-    Placeholder,
-}

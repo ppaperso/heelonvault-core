@@ -513,6 +513,11 @@ security center does not make these connections.
 
 External links and opening a URL are other explicit network actions. Local
 secret-management tasks do not require URL or update checks to be enabled.
+Card actions open only HTTP(S) URLs with a host and no embedded credentials.
+Any other link is refused before the browser, clipboard, usage counter or audit
+log is touched. An address such as `example.fr` is refused: enter the complete
+scheme, for example `https://example.fr`. The editor diagnostic flags this as
+you type, without blocking saves of older entries.
 
 ## Troubleshoot
 
