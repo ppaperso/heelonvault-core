@@ -53,18 +53,20 @@ pub async fn bootstrap_first_admin_with_recovery(
 
     // A single account from the start: its vault keys go under a random account key, stored
     // only encrypted, under the password and under the recovery phrase.
+    // Both envelopes are bound to the account id, chosen first.
+    let user_id = Uuid::new_v4();
     let account_key = generate_account_key()?;
     let envelope = encode_password_envelope(
-        &wrap_account_key(crypto_service, &password_text, &account_key).await?,
+        &wrap_account_key(crypto_service, user_id, &password_text, &account_key).await?,
     );
     auth_service
         .upsert_password_envelope(
             trimmed,
+            user_id,
             SecretBox::new(Box::new(envelope.expose_secret().clone())),
         )
         .await?;
 
-    let user_id = Uuid::new_v4();
     user_repo
         .create_user_db(user_id, trimmed, &UserRole::Admin)
         .await?;
@@ -74,7 +76,8 @@ pub async fn bootstrap_first_admin_with_recovery(
     user_repo
         .set_recovery_key_envelope(
             user_id,
-            seal_with_recovery_phrase(crypto_service, &recovery_phrase, &account_key).await?,
+            seal_with_recovery_phrase(crypto_service, user_id, &recovery_phrase, &account_key)
+                .await?,
         )
         .await?;
 

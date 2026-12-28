@@ -21,11 +21,14 @@ pub const PIN_MIN_LEN: usize = 4;
 pub const PIN_MAX_LEN: usize = 8;
 
 /// Argon2id parameters tuned for PIN wrapping.
-/// Lower than the master-password KDF (64 MiB / t=3) but still brute-force
-/// resistant for a short PIN:
-///   ~400 ms/attempt × 10 000 combinations (4-digit) ≈ 1.1 h exhaustive search.
-/// Raised from 4 MiB/t=2 to 8 MiB/t=3 to increase offline-brute-force cost
-/// after a memory-dump attack (see PR #1 security hardening).
+/// Lighter than the master-password KDF (64 MiB / t=3), for a quick unlock. They do not make
+/// a short PIN resist an offline search: one attempt was measured at about 7 ms on one core of
+/// a 2025 laptop CPU (release build), so whoever reads this cache in a memory dump tries every
+/// 4-digit PIN in about a minute and every 8-digit PIN in about a week, less with more cores.
+/// In the running application the protection is the attempt limit
+/// ([`PIN_MAX_FAILED_ATTEMPTS`]); against a memory dump it is the short life of the cache.
+/// Raised from 4 MiB/t=2 to 8 MiB/t=3 to increase the cost of that search (see PR #1 security
+/// hardening).
 const PIN_KDF_MEMORY_KIB: u32 = 8 * 1024; // 8 MiB
 const PIN_KDF_TIME: u32 = 3;
 const PIN_KDF_PARALLELISM: u32 = 1;

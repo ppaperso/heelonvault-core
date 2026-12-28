@@ -8,7 +8,9 @@
 //! and nothing new is stored anywhere.
 //!
 //! Layout: `magic || version (u16 LE) || header_len (u32 LE) || header JSON || ciphertext`.
-//! The whole prefix is the payload AAD: altering any header field fails decryption.
+//! The whole prefix is the payload AAD: altering any header field fails decryption. It and the
+//! AAD of the data key differ from every context of `services::aad`, so a value of the database
+//! is never accepted here, nor the reverse, although both use the account key.
 
 use aes_gcm::aead::consts::U12;
 use aes_gcm::aead::{Aead, Payload};
@@ -151,7 +153,7 @@ pub fn seal(
     // A legacy envelope stores the derived key itself: copying it next to the data would
     // let anyone open the backup.
     match decode_password_envelope(&envelopes.password_envelope)? {
-        PasswordEnvelope::AccountKey { .. } => {}
+        PasswordEnvelope::UnboundAccountKey { .. } | PasswordEnvelope::AccountKey { .. } => {}
         PasswordEnvelope::Legacy { .. } => {
             return Err(AppError::Validation(
                 "automatic backups need an account-key envelope".to_string(),
@@ -318,7 +320,7 @@ where
                     "backup password envelope is not an account-key envelope".to_string(),
                 ));
             }
-            unlock_password_envelope(crypto, &envelope, password)
+            unlock_password_envelope(crypto, header.user_id, &envelope, password)
                 .await?
                 .ok_or(AppError::Recovery(
                     RecoveryFailure::WrongPhraseOrAlteredFile,
@@ -332,9 +334,14 @@ where
             let envelope = b64()
                 .decode(encoded.as_bytes())
                 .map_err(|_| AppError::Validation("invalid recovery envelope".to_string()))?;
-            open_with_recovery_phrase(crypto, phrase, &SecretBox::new(Box::new(envelope)))
-                .await
-                .map_err(|_| AppError::Recovery(RecoveryFailure::WrongPhraseOrAlteredFile))
+            open_with_recovery_phrase(
+                crypto,
+                header.user_id,
+                phrase,
+                &SecretBox::new(Box::new(envelope)),
+            )
+            .await
+            .map_err(|_| AppError::Recovery(RecoveryFailure::WrongPhraseOrAlteredFile))
         }
     }
 }

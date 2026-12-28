@@ -2,15 +2,16 @@ mod support;
 
 use std::sync::Arc;
 
-use heelonvault_core::models::{PasswordKind, SecretType, UserRole, VaultShareRole};
+use heelonvault_core::models::{BlobStorage, PasswordKind, SecretType, UserRole, VaultShareRole};
 use heelonvault_core::repositories::secret_repository::{SecretRepository, SqlxSecretRepository};
 use heelonvault_core::repositories::user_repository::{SqlxUserRepository, UserRepository};
 use heelonvault_core::repositories::vault_repository::{SqlxVaultRepository, VaultRepository};
+use heelonvault_core::services::aad::{AadContext, SecretRef};
 use heelonvault_core::services::audit_log_service::NoOpAuditLogService;
 use heelonvault_core::services::secret_service::{SecretService, SecretServiceImpl};
 use heelonvault_core::services::security_center::{Finding, ScanControl, UrlStatus, analyze};
 use heelonvault_core::services::vault_service::VaultServiceImpl;
-use secrecy::SecretBox;
+use secrecy::{ExposeSecret, SecretBox};
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 
 type TestResult = Result<(), Box<dyn std::error::Error>>;
@@ -21,7 +22,6 @@ fn repeated_password_batches_scale_without_per_item_queries() -> TestResult {
         let account = support::bootstrap_account().await?;
         let key = [7_u8; 32];
         let vault = support::create_vault(&account.pool, account.user_id, &account.account_key, &key).await?;
-        let (_, blob) = support::insert_secret(&account.pool, vault, &key, b"eW8!rK2#qL7$vN4@zT9").await?;
         let secrets = SecretServiceImpl::new(
             SqlxSecretRepository::new(account.pool.clone()), support::fast_crypto(), Arc::new(NoOpAuditLogService),
         );
@@ -37,8 +37,21 @@ fn repeated_password_batches_scale_without_per_item_queries() -> TestResult {
                     SELECT 1 UNION ALL SELECT n + 1 FROM numbers WHERE n < ?1
                  ) INSERT INTO secret_items (id, vault_id, secret_type, title, secret_blob, blob_storage)
                  SELECT printf('00000000-0000-4000-8000-%012d', n), ?2, 'password',
-                        printf('entry-%d', n), ?3, 'inline' FROM numbers"
-            ).bind(size).bind(vault.to_string()).bind(&blob).execute(&account.pool).await?;
+                        printf('entry-%d', n), x'00', 'inline' FROM numbers"
+            ).bind(size).bind(vault.to_string()).execute(&account.pool).await?;
+            // The same password everywhere, encrypted for each row: a copied value is refused.
+            let mut transaction = account.pool.begin().await?;
+            for number in 1..=size {
+                let id = format!("00000000-0000-4000-8000-{number:012}");
+                let context = AadContext::secret_blob(
+                    SecretRef::new(id.parse()?, vault), BlobStorage::Inline,
+                );
+                let blob = support::encrypt_with(&key, b"eW8!rK2#qL7$vN4@zT9", &context).await?;
+                sqlx::query("UPDATE secret_items SET secret_blob = ?1 WHERE id = ?2")
+                    .bind(blob.expose_secret().as_slice()).bind(id)
+                    .execute(&mut *transaction).await?;
+            }
+            transaction.commit().await?;
             let started = std::time::Instant::now();
             let report = analyze(&secrets, &vaults, account.user_id,
                 SecretBox::new(Box::new(account.account_key.clone())), OffsetDateTime::now_utc(),
@@ -281,7 +294,12 @@ fn revoked_shares_are_excluded_and_unopenable_vaults_are_explicit() -> TestResul
         repo.insert_key_share(
             vault,
             collaborator,
-            support::encrypt_with(&collaborator_key, &key).await?,
+            support::encrypt_with(
+                &collaborator_key,
+                &key,
+                &AadContext::vault_key_share(vault, collaborator),
+            )
+            .await?,
             Some(account.user_id),
             VaultShareRole::Read,
         )

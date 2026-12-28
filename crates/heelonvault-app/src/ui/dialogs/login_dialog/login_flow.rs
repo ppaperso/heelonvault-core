@@ -24,13 +24,15 @@ pub(super) fn copy_password(password: &SecretBox<Vec<u8>>) -> SecretBox<Vec<u8>>
     SecretBox::init_with(|| password.expose_secret().clone())
 }
 
-/// Single-account vaults still on the legacy password envelope move to an account key at login,
-/// the only moment the password is at hand. On failure the session keeps the legacy key.
+/// Accounts written by an older version move to the current formats at login, the only moment the
+/// password is at hand: account key, and encrypted values bound to their records. On failure the
+/// session keeps its key; a value not converted yet is refused with an error, never read without
+/// its context, and the next login tries again.
 pub(super) async fn upgrade_legacy_credentials<TUser>(
     user_service: &TUser,
     username: &str,
     password: &SecretBox<Vec<u8>>,
-    legacy_key: SecretBox<Vec<u8>>,
+    current_key: SecretBox<Vec<u8>>,
 ) -> SecretBox<Vec<u8>>
 where
     TUser: UserService + Send + Sync,
@@ -40,10 +42,10 @@ where
         .await
     {
         Ok(Some(account_key)) => account_key,
-        Ok(None) => legacy_key,
+        Ok(None) => current_key,
         Err(error) => {
-            ::tracing::error!(error = %error, "account key migration failed; the session keeps the legacy key");
-            legacy_key
+            ::tracing::error!(error = %error, "credentials upgrade failed; the session keeps its key");
+            current_key
         }
     }
 }

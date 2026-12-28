@@ -119,6 +119,12 @@ Chiffre en AES-256-GCM :
 - enveloppes de cles de coffre
 - enveloppes de mot de passe
 
+Chaque valeur chiffree de la base est liee a sa table, sa colonne, son
+enregistrement et son coffre ou compte proprietaire : deplacee ailleurs, elle ne
+se dechiffre plus. Voir
+[Liaison des valeurs chiffrees](docs/ARCHITECTURE.md#liaison-des-valeurs-chiffrées),
+qui en indique aussi les limites.
+
 Peut rester en clair pour l'UX/recherche :
 
 - certains metadonnees (titre, tags, URL, etc.)

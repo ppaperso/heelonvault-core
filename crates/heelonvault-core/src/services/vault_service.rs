@@ -7,9 +7,10 @@ use crate::errors::{AccessDeniedReason, AppError};
 use crate::models::{AccessibleVault, AuditAction, Vault};
 use crate::repositories::user_repository::UserRepository;
 use crate::repositories::vault_repository::VaultRepository;
+use crate::services::aad::{AadContext, open_blob, seal_blob};
 use crate::services::access_control::{Action, Resource, check_permission};
 use crate::services::audit_log_service::{AuditLogService, detail_json};
-use crate::services::crypto_service::{CryptoService, EncryptedPayload, NONCE_LEN};
+use crate::services::crypto_service::CryptoService;
 
 pub const VAULT_KEY_LEN: usize = 32;
 
@@ -125,34 +126,6 @@ where
     }
 }
 
-// Fonctions statiques pour sérialisation/désérialisation des envelopes de vault keys
-// Utilisables sans instancier VaultServiceImpl
-pub fn serialize_vault_key_envelope(payload: &EncryptedPayload) -> SecretBox<Vec<u8>> {
-    let mut bytes = Vec::with_capacity(NONCE_LEN + payload.ciphertext.expose_secret().len());
-    bytes.extend_from_slice(&payload.nonce);
-    bytes.extend_from_slice(payload.ciphertext.expose_secret().as_slice());
-    SecretBox::new(Box::new(bytes))
-}
-
-pub fn deserialize_vault_key_envelope(
-    bytes: &SecretBox<Vec<u8>>,
-) -> Result<EncryptedPayload, AppError> {
-    if bytes.expose_secret().len() < NONCE_LEN {
-        return Err(AppError::Storage(
-            "vault key envelope is invalid".to_string(),
-        ));
-    }
-
-    let mut nonce = [0_u8; NONCE_LEN];
-    nonce.copy_from_slice(&bytes.expose_secret()[0..NONCE_LEN]);
-    let ciphertext = bytes.expose_secret()[NONCE_LEN..].to_vec();
-
-    Ok(EncryptedPayload {
-        nonce,
-        ciphertext: SecretBox::new(Box::new(ciphertext)),
-    })
-}
-
 impl<TVaultRepo, TEnvelopeRepo, TUserRepo, TAuditSvc, TCrypto>
     VaultServiceImpl<TVaultRepo, TEnvelopeRepo, TUserRepo, TAuditSvc, TCrypto>
 where
@@ -162,13 +135,6 @@ where
     TAuditSvc: AuditLogService + Send + Sync,
     TCrypto: CryptoService + Send + Sync,
 {
-    pub fn serialize_envelope(payload: &EncryptedPayload) -> SecretBox<Vec<u8>> {
-        serialize_vault_key_envelope(payload)
-    }
-
-    pub fn deserialize_envelope(bytes: &SecretBox<Vec<u8>>) -> Result<EncryptedPayload, AppError> {
-        deserialize_vault_key_envelope(bytes)
-    }
     fn generate_vault_key() -> Result<SecretBox<Vec<u8>>, AppError> {
         let mut key = vec![0_u8; VAULT_KEY_LEN];
         getrandom::fill(key.as_mut_slice())
@@ -212,11 +178,16 @@ where
         };
 
         let vault_key = Self::generate_vault_key()?;
-        let encrypted_payload = self.crypto_service.encrypt(&vault_key, &master_key).await?;
-        let serialized = Self::serialize_envelope(&encrypted_payload);
+        let envelope = seal_blob(
+            &self.crypto_service,
+            &master_key,
+            &vault_key,
+            &AadContext::vault_key_envelope(vault.id, owner_user_id),
+        )
+        .await?;
 
         self.vault_repo
-            .create_vault_with_envelope(&vault, serialized)
+            .create_vault_with_envelope(&vault, envelope)
             .await?;
 
         self.audit_service
@@ -282,22 +253,34 @@ where
             },
         )?;
 
-        let envelope = if is_owner {
-            self.envelope_repo
+        let (envelope, aad) = if is_owner {
+            let envelope = self
+                .envelope_repo
                 .get_vault_key_envelope(vault_id)
                 .await?
-                .ok_or_else(|| AppError::Storage("missing owner vault key envelope".to_string()))?
+                .ok_or_else(|| AppError::Storage("missing owner vault key envelope".to_string()))?;
+            (
+                envelope,
+                AadContext::vault_key_envelope(vault_id, requester_id),
+            )
         } else {
-            self.vault_repo
+            let share = self
+                .vault_repo
                 .get_key_share(vault_id, requester_id)
                 .await?
                 .ok_or(AppError::Authorization(
                     AccessDeniedReason::VaultAccessDenied,
-                ))?
+                ))?;
+            (share, AadContext::vault_key_share(vault_id, requester_id))
         };
 
-        let payload = Self::deserialize_envelope(&envelope)?;
-        let vault_key = self.crypto_service.decrypt(&payload, &master_key).await?;
+        let vault_key = open_blob(
+            &self.crypto_service,
+            &master_key,
+            envelope.expose_secret(),
+            &aad,
+        )
+        .await?;
 
         self.audit_service
             .record_event(
@@ -501,6 +484,7 @@ mod tests {
     };
     use crate::repositories::user_repository::UserRepository;
     use crate::repositories::vault_repository::VaultRepository;
+    use crate::services::aad::AadContext;
     use crate::services::audit_log_service::AuditLogService;
     use crate::services::crypto_service::{CryptoService, EncryptedPayload, NONCE_LEN};
 
@@ -706,10 +690,11 @@ mod tests {
             Ok(SecretBox::new(Box::new(vec![2_u8; 32])))
         }
 
-        async fn encrypt(
+        async fn encrypt_with_aad(
             &self,
             plaintext: &SecretBox<Vec<u8>>,
             _key: &SecretBox<Vec<u8>>,
+            _aad: &AadContext,
         ) -> Result<EncryptedPayload, AppError> {
             let mut nonce = [0_u8; NONCE_LEN];
             nonce[0] = 42;
@@ -723,14 +708,25 @@ mod tests {
             })
         }
 
-        async fn decrypt(
+        async fn decrypt_with_aad(
             &self,
             payload: &EncryptedPayload,
             _key: &SecretBox<Vec<u8>>,
+            _aad: &AadContext,
         ) -> Result<SecretBox<Vec<u8>>, AppError> {
             let mut plaintext = payload.ciphertext.expose_secret().clone();
             plaintext.reverse();
             Ok(SecretBox::new(Box::new(plaintext)))
+        }
+
+        async fn decrypt_unbound(
+            &self,
+            _payload: &EncryptedPayload,
+            _key: &SecretBox<Vec<u8>>,
+        ) -> Result<SecretBox<Vec<u8>>, AppError> {
+            Err(AppError::Crypto(
+                "this service reads no value written before the binding".to_string(),
+            ))
         }
     }
 
@@ -781,7 +777,9 @@ mod tests {
         async fn update_user_role(&self, _: Uuid, _: &UserRole) -> Result<(), AppError> {
             Ok(())
         }
-        async fn list_all_password_envelopes(&self) -> Result<Vec<(String, Vec<u8>)>, AppError> {
+        async fn list_all_password_envelopes(
+            &self,
+        ) -> Result<Vec<(Uuid, String, Vec<u8>)>, AppError> {
             Ok(vec![])
         }
         async fn get_password_envelope_by_user_id(

@@ -1,3 +1,4 @@
+pub mod aad;
 pub mod access_control;
 pub mod account_key;
 pub mod admin_service;
@@ -16,6 +17,7 @@ pub mod login_history_service;
 pub mod password_generator;
 pub mod password_service;
 pub mod pin_cache_service;
+pub(crate) mod record_binding;
 pub mod recovery_service;
 pub mod rekey_service;
 pub(crate) mod sealed_field;

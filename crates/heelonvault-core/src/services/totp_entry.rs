@@ -17,11 +17,12 @@ use totp_rs::{Algorithm, Builder, Secret, Totp, TotpError};
 use zeroize::Zeroizing;
 
 use crate::errors::AppError;
+use crate::services::aad::{SealedField, SecretRef};
 use crate::services::crypto_service::CryptoService;
 use crate::services::sealed_field::{self, parse_object};
 
 /// Metadata key holding the sealed TOTP configuration of a password entry.
-pub const SEALED_METADATA_KEY: &str = "totp_sealed";
+pub const SEALED_METADATA_KEY: &str = SealedField::Totp.json_key();
 /// Metadata key holding the code period in seconds, in clear: not secret, it lets the list
 /// draw the countdown without opening the key.
 pub const PERIOD_METADATA_KEY: &str = "totp_period";
@@ -360,24 +361,33 @@ pub fn has_totp(metadata: &Value) -> bool {
 pub async fn seal<C>(
     crypto: &C,
     vault_key: &SecretBox<Vec<u8>>,
+    secret: SecretRef,
     config: &TotpConfig,
 ) -> Result<String, AppError>
 where
     C: CryptoService + Sync,
 {
-    sealed_field::seal(crypto, vault_key, &config.to_uri()).await
+    sealed_field::seal(
+        crypto,
+        vault_key,
+        secret,
+        SealedField::Totp,
+        &config.to_uri(),
+    )
+    .await
 }
 
 /// Opens a value produced by [`seal`].
 pub async fn open<C>(
     crypto: &C,
     vault_key: &SecretBox<Vec<u8>>,
+    secret: SecretRef,
     sealed: &str,
 ) -> Result<TotpConfig, AppError>
 where
     C: CryptoService + Sync,
 {
-    let uri = sealed_field::open(crypto, vault_key, sealed).await?;
+    let uri = sealed_field::open(crypto, vault_key, secret, SealedField::Totp, sealed).await?;
     TotpConfig::parse(&uri)
         .map_err(|_| AppError::Validation("stored TOTP configuration is not valid".to_string()))
 }
@@ -386,6 +396,7 @@ where
 pub async fn open_from_metadata<C>(
     crypto: &C,
     vault_key: &SecretBox<Vec<u8>>,
+    secret: SecretRef,
     metadata_json: Option<&str>,
 ) -> Result<Option<TotpConfig>, AppError>
 where
@@ -399,7 +410,7 @@ where
         .and_then(Value::as_str)
         .filter(|sealed| !sealed.is_empty())
     {
-        Some(sealed) => open(crypto, vault_key, sealed).await.map(Some),
+        Some(sealed) => open(crypto, vault_key, secret, sealed).await.map(Some),
         None => Ok(None),
     }
 }
@@ -407,11 +418,13 @@ where
 /// Applies `change` to the metadata about to be saved for a password entry.
 ///
 /// `metadata_json` is the new metadata built by the caller; any TOTP key in it is dropped.
+/// `secret` is the item and the vault it is saved in: the sealed value only opens there.
 /// `current_metadata_json` is the entry's metadata as stored now (read after any vault
 /// move, so a kept value is sealed under `vault_key`); `None` for a new entry.
 pub async fn apply_change<C>(
     crypto: &C,
     vault_key: &SecretBox<Vec<u8>>,
+    secret: SecretRef,
     metadata_json: Option<String>,
     current_metadata_json: Option<&str>,
     change: TotpChange,
@@ -430,7 +443,7 @@ where
     let stored = match change {
         TotpChange::Clear => None,
         TotpChange::Set(config) => Some((
-            seal(crypto, vault_key, &config).await?,
+            seal(crypto, vault_key, secret, &config).await?,
             TotpDisplay {
                 period: config.period(),
                 digits: config.digits(),
@@ -459,7 +472,9 @@ where
 pub async fn reseal_for_move<C>(
     crypto: &C,
     source_key: &SecretBox<Vec<u8>>,
+    source: SecretRef,
     target_key: &SecretBox<Vec<u8>>,
+    target: SecretRef,
     metadata_json: Option<&str>,
 ) -> Result<Option<String>, AppError>
 where
@@ -475,10 +490,10 @@ where
     else {
         return Ok(None);
     };
-    let config = open(crypto, source_key, sealed).await?;
+    let config = open(crypto, source_key, source, sealed).await?;
     object.insert(
         SEALED_METADATA_KEY.to_string(),
-        Value::String(seal(crypto, target_key, &config).await?),
+        Value::String(seal(crypto, target_key, target, &config).await?),
     );
     Ok(Some(Value::Object(object).to_string()))
 }
@@ -492,6 +507,16 @@ mod tests {
     const SEED_SHA1: &str = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
     const SEED_SHA256: &str = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA";
     const SEED_SHA512: &str = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA";
+
+    const SECRET: SecretRef = SecretRef {
+        secret_id: uuid::Uuid::from_u128(1),
+        vault_id: uuid::Uuid::from_u128(2),
+    };
+    /// The same secret after a move to another vault.
+    const MOVED: SecretRef = SecretRef {
+        secret_id: uuid::Uuid::from_u128(1),
+        vault_id: uuid::Uuid::from_u128(3),
+    };
 
     fn block_on(
         test: impl std::future::Future<Output = Result<(), AppError>>,
@@ -645,6 +670,7 @@ mod tests {
             let saved = apply_change(
                 &crypto,
                 &key(1),
+                SECRET,
                 built,
                 None,
                 TotpChange::Set(config(SEED_SHA1)?),
@@ -663,7 +689,7 @@ mod tests {
                 })
             );
             assert_eq!(value["login"], "alice");
-            let opened = open_from_metadata(&crypto, &key(1), Some(&saved))
+            let opened = open_from_metadata(&crypto, &key(1), SECRET, Some(&saved))
                 .await?
                 .ok_or_else(|| AppError::Validation("no TOTP".to_string()))?;
             assert_eq!(
@@ -674,13 +700,14 @@ mod tests {
             let kept = apply_change(
                 &crypto,
                 &key(1),
+                SECRET,
                 Some(r#"{"login":"bob"}"#.to_string()),
                 Some(&saved),
                 TotpChange::Keep,
             )
             .await?;
             assert!(
-                open_from_metadata(&crypto, &key(1), kept.as_deref())
+                open_from_metadata(&crypto, &key(1), SECRET, kept.as_deref())
                     .await?
                     .is_some()
             );
@@ -689,10 +716,17 @@ mod tests {
                 .map_err(|_| AppError::Validation("metadata".to_string()))?;
             assert_eq!(kept_value[PERIOD_METADATA_KEY], 30);
 
-            let cleared =
-                apply_change(&crypto, &key(1), None, Some(&saved), TotpChange::Clear).await?;
+            let cleared = apply_change(
+                &crypto,
+                &key(1),
+                SECRET,
+                None,
+                Some(&saved),
+                TotpChange::Clear,
+            )
+            .await?;
             assert_eq!(cleared.as_deref(), Some("{}"));
-            let none = apply_change(&crypto, &key(1), None, None, TotpChange::Keep).await?;
+            let none = apply_change(&crypto, &key(1), SECRET, None, None, TotpChange::Keep).await?;
             assert_eq!(none.as_deref(), Some("{}"));
             Ok(())
         })
@@ -704,21 +738,30 @@ mod tests {
             let crypto = CryptoServiceImpl::default();
             let source = format!(
                 r#"{{"notes":"n","{SEALED_METADATA_KEY}":"{}"}}"#,
-                seal(&crypto, &key(1), &config(SEED_SHA1)?).await?
+                seal(&crypto, &key(1), SECRET, &config(SEED_SHA1)?).await?
             );
-            let moved = reseal_for_move(&crypto, &key(1), &key(2), Some(&source)).await?;
+            let moved =
+                reseal_for_move(&crypto, &key(1), SECRET, &key(2), MOVED, Some(&source)).await?;
             assert!(
-                open_from_metadata(&crypto, &key(2), moved.as_deref())
+                open_from_metadata(&crypto, &key(2), MOVED, moved.as_deref())
                     .await?
                     .is_some()
             );
             assert!(
-                open_from_metadata(&crypto, &key(1), moved.as_deref())
+                open_from_metadata(&crypto, &key(1), SECRET, moved.as_deref())
                     .await
                     .is_err()
             );
             assert_eq!(
-                reseal_for_move(&crypto, &key(1), &key(2), Some(r#"{"notes":"n"}"#)).await?,
+                reseal_for_move(
+                    &crypto,
+                    &key(1),
+                    SECRET,
+                    &key(2),
+                    MOVED,
+                    Some(r#"{"notes":"n"}"#)
+                )
+                .await?,
                 None
             );
             Ok(())

@@ -572,10 +572,12 @@ async fn test_password_comparison_behaves_correctly_for_right_and_wrong_password
 
     let crypto = CryptoServiceImpl::with_defaults();
     let password = "correct_password_123";
+    let user_id = uuid::Uuid::new_v4();
 
     let account_key = generate_account_key().context("Failed to generate account key")?;
     let password_envelope = heelonvault_core::services::auth_service::wrap_account_key(
         &crypto,
+        user_id,
         &SecretString::new(password.to_string().into()),
         &account_key,
     )
@@ -589,6 +591,7 @@ async fn test_password_comparison_behaves_correctly_for_right_and_wrong_password
 
     let correct_result = unlock_password_envelope(
         &crypto,
+        user_id,
         &decoded,
         &SecretString::new(password.to_string().into()),
     )
@@ -601,6 +604,7 @@ async fn test_password_comparison_behaves_correctly_for_right_and_wrong_password
 
     let wrong_result = unlock_password_envelope(
         &crypto,
+        user_id,
         &decoded,
         &SecretString::new("wrong_password".to_string().into()),
     )

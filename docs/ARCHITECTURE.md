@@ -144,6 +144,73 @@ pré-remplit l'identifiant.
   propriétaire et, pour un coffre partagé, par celle de chaque membre.
 - **Secrets** : chiffrés en AES-256-GCM sous la clé de leur coffre.
 
+### Liaison des valeurs chiffrées
+
+Chaque valeur chiffrée de la base est authentifiée avec l'emplacement pour
+lequel elle a été écrite (`services::aad`). Il n'existe aucun moyen de chiffrer
+sans contexte (`AadContext`). Les données associées sont, dans cet ordre :
+
+```text
+len || "heelonvault-sqlite"
+version (1 octet)
+len || table
+len || colonne           (champ scellé : metadata_json/<clé JSON>)
+len || id enregistrement (16 octets)
+len || portée            (type : 0 aucune, 1 compte, 2 coffre ; puis id, 16 octets)
+```
+
+Chaque `len` est un entier de 32 bits gros-boutiste : deux contextes différents
+ne donnent jamais les mêmes octets. La valeur enregistrée est
+`"HVRB" || version || nonce (12) || chiffré et tag`.
+
+<!-- markdownlint-disable MD013 -->
+
+| Valeur | Enregistrement | Portée |
+| ------ | -------------- | ------ |
+| `users` : `password_envelope`, `recovery_key_envelope`, `recovery_phrase_envelope`, `totp_secret` | compte | aucune |
+| `vaults.vault_key_envelope` | coffre | propriétaire |
+| `vault_key_shares.key_envelope` | coffre | destinataire |
+| `secret_items` : `secret_blob`, `file_blob_ref`, `ssh_passphrase_sealed`, `totp_sealed` | secret | coffre |
+| `password_history.encrypted_secret_blob` | secret | coffre |
+
+<!-- markdownlint-enable MD013 -->
+
+Les enveloppes de mot de passe et de clé de récupération gardent leur propre
+structure, avec un octet de version, et utilisent les mêmes données associées.
+Une enveloppe de clé de récupération au format v1 reste lisible avec la phrase,
+mais n'est convertie au format lié que lorsque la phrase est ressaisie :
+réinitialisation par le parcours de récupération, ou export de sauvegarde après
+vérification de la phrase.
+
+- **Anciennes valeurs** : elles ne portent aucun contexte. La première connexion
+  les lie (`services::record_binding`), une transaction par coffre, corbeille et
+  historique compris, puis écrit une enveloppe de mot de passe de version 3.
+  Cette version signifie que toutes les valeurs sont liées : une valeur sans
+  marqueur est alors refusée, jamais relue à l'ancienne. Si un coffre ne s'ouvre
+  pas, le compte garde son enveloppe de version 2 et la migration est retentée à
+  la connexion suivante.
+- **Compte legacy d'une base multi-comptes** : un compte encore au format
+  legacy (clé maître dérivée du mot de passe) dans une base qui contient
+  plusieurs comptes garde son enveloppe, à la connexion comme au changement de
+  mot de passe. Une enveloppe legacy ne peut pas enregistrer que la liaison est
+  faite : ses valeurs sont liées puis revérifiées à chaque connexion. Le
+  passage à une clé de compte à la première connexion n'a lieu que si le compte
+  est le seul de la base.
+- **Fichiers de sauvegarde** : ils utilisent d'autres données associées, sous
+  d'autres clés : l'en-tête du fichier pour le contenu des `.hvb` et `.hvba`, un
+  libellé et le compte pour la clé de données des `.hvba`. Aucune ne peut égaler
+  celle d'une valeur de la base, qui commence toujours par un octet nul.
+- **Historique des mots de passe** : la donnée associée de
+  `password_history.encrypted_secret_blob` lie la valeur au secret, pas à la
+  ligne d'historique : les entrées d'un même secret sont interchangeables et
+  leur ordre n'est pas authentifié.
+- **Limites** : un échange fait avant la migration n'est pas détectable, ni le
+  remplacement de toute la base par une copie plus ancienne. Réinjecter une
+  ancienne enveloppe de mot de passe de version 2 rouvre la migration à la
+  connexion suivante et rend à nouveau lisibles les valeurs non liées remises
+  en place : quiconque peut écrire dans le fichier de base local peut restaurer
+  un état antérieur, comme en remplaçant toute la base.
+
 Conséquences :
 
 - **Changement de mot de passe maître** (`UserService::change_master_password`)

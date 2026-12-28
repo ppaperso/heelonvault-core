@@ -134,6 +134,70 @@ username.
   shared vault, by each member's.
 - **Secrets**: AES-256-GCM encrypted under their vault key.
 
+### Binding of encrypted values
+
+Every encrypted value of the database is authenticated together with the place
+it was written for (`services::aad`). There is no way to encrypt without a
+context (`AadContext`). The associated data is, in this order:
+
+```text
+len || "heelonvault-sqlite"
+version (1 byte)
+len || table
+len || column            (for a sealed field: metadata_json/<JSON key>)
+len || record id         (16 bytes)
+len || scope             (kind: 0 none, 1 account, 2 vault; then 16-byte id)
+```
+
+Each `len` is a 32-bit big-endian integer, so two different contexts never give
+the same bytes. The stored value is
+`"HVRB" || version || nonce (12) || ciphertext and tag`.
+
+<!-- markdownlint-disable MD013 -->
+
+| Value | Record | Scope |
+| ----- | ------ | ----- |
+| `users`: `password_envelope`, `recovery_key_envelope`, `recovery_phrase_envelope`, `totp_secret` | account | none |
+| `vaults.vault_key_envelope` | vault | owner |
+| `vault_key_shares.key_envelope` | vault | recipient |
+| `secret_items`: `secret_blob`, `file_blob_ref`, `ssh_passphrase_sealed`, `totp_sealed` | secret | vault |
+| `password_history.encrypted_secret_blob` | secret | vault |
+
+<!-- markdownlint-enable MD013 -->
+
+The password and recovery-key envelopes keep their own layout, with a version
+byte, and use the same associated data. A recovery-key envelope at format v1
+stays readable with the phrase, but is only converted to the bound format when
+the phrase is typed again: reset through the recovery flow, or backup export
+after the phrase is verified.
+
+- **Older values** carry no context. The first sign-in binds them
+  (`services::record_binding`), one transaction per vault, trash and history
+  included, then writes a password envelope of version 3. That version means
+  every value is bound: a value without the marker is then refused, never read
+  the older way. If a vault does not open, the account keeps its version 2
+  envelope and the migration is tried again at the next sign-in.
+- **Legacy account of a multi-account database**: an account still at the
+  legacy format (master key derived from the password) in a database that holds
+  several accounts keeps its envelope, at sign-in and at password change alike.
+  A legacy envelope cannot record that the binding is done: its values are
+  bound and re-checked at every sign-in. Moving to an account key at the first
+  sign-in only happens when the account is the only one in the database.
+- **Backup files** use other associated data under other keys: the header of the
+  file for the content of `.hvb` and `.hvba`, a label and the account for the
+  data key of `.hvba`. None of them can equal that of a database value, which
+  always starts with a zero byte.
+- **Password history**: the associated data of
+  `password_history.encrypted_secret_blob` binds the value to the secret, not
+  to the history row: entries of the same secret are interchangeable and their
+  order is not authenticated.
+- **Limits**: a swap made before the migration cannot be detected, nor can the
+  replacement of the whole database by an older copy. Reinjecting an older
+  version 2 password envelope reopens the migration at the next sign-in and
+  makes the unbound values put back readable again: anyone who can write to the
+  local database file can restore an earlier state, as by replacing the whole
+  database.
+
 Consequences:
 
 - **Master password change** (`UserService::change_master_password`): the

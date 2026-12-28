@@ -22,9 +22,9 @@ pub trait LocalUserRepository {
     ) -> Result<(), AppError>;
     async fn delete_user(&self, user_id: Uuid) -> Result<(), AppError>;
     async fn update_user_role(&self, user_id: Uuid, role: &UserRole) -> Result<(), AppError>;
-    /// Returns (username, password_envelope_bytes) for every user that has an envelope.
+    /// Returns (user id, username, password envelope bytes) for every user that has an envelope.
     /// Used at startup to populate the in-memory AuthService for all users.
-    async fn list_all_password_envelopes(&self) -> Result<Vec<(String, Vec<u8>)>, AppError>;
+    async fn list_all_password_envelopes(&self) -> Result<Vec<(Uuid, String, Vec<u8>)>, AppError>;
     async fn get_password_envelope_by_user_id(
         &self,
         user_id: Uuid,
@@ -76,7 +76,7 @@ pub trait LocalUserRepository {
 /// Per-user key material beyond the core user record.
 #[trait_variant::make(UserKeyMaterialRepository: Send)]
 pub trait LocalUserKeyMaterialRepository {
-    /// TOTP secret (`nonce || ciphertext`), when two-factor authentication is enabled.
+    /// Encrypted TOTP secret, when two-factor authentication is enabled.
     async fn get_totp_secret(&self, user_id: Uuid) -> Result<Option<SecretBox<Vec<u8>>>, AppError>;
     /// Account key sealed with the recovery phrase (`account_key::seal_with_recovery_phrase`).
     async fn get_recovery_key_envelope(
@@ -593,9 +593,9 @@ impl UserRepository for SqlxUserRepository {
         Ok(())
     }
 
-    async fn list_all_password_envelopes(&self) -> Result<Vec<(String, Vec<u8>)>, AppError> {
+    async fn list_all_password_envelopes(&self) -> Result<Vec<(Uuid, String, Vec<u8>)>, AppError> {
         let rows = sqlx::query(
-            "SELECT username, password_envelope FROM users \
+            "SELECT id, username, password_envelope FROM users \
              WHERE password_envelope IS NOT NULL",
         )
         .fetch_all(&self.pool)
@@ -605,7 +605,10 @@ impl UserRepository for SqlxUserRepository {
         for row in rows {
             let username: String = row.try_get("username")?;
             let envelope: Vec<u8> = row.try_get("password_envelope")?;
-            result.push((username, envelope));
+            let id: String = row.try_get("id")?;
+            let user_id = Uuid::parse_str(&id)
+                .map_err(|err| AppError::Storage(format!("parse user id: {err}")))?;
+            result.push((user_id, username, envelope));
         }
         Ok(result)
     }

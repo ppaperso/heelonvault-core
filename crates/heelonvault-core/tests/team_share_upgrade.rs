@@ -11,6 +11,7 @@ use heelonvault_core::models::UserRole;
 use heelonvault_core::repositories::secret_repository::SqlxSecretRepository;
 use heelonvault_core::repositories::user_repository::{SqlxUserRepository, UserRepository};
 use heelonvault_core::repositories::vault_repository::SqlxVaultRepository;
+use heelonvault_core::services::aad::AadContext;
 use heelonvault_core::services::audit_log_service::NoOpAuditLogService;
 use heelonvault_core::services::secret_service::{SecretService, SecretServiceImpl};
 use heelonvault_core::services::vault_service::{VaultService, VaultServiceImpl};
@@ -86,14 +87,24 @@ fn legacy_team_shares_grant_nothing_and_keep_owned_vaults_readable() -> TestResu
             &pool,
             foreign,
             owner,
-            support::encrypt_with(&account.account_key, &other_vault_key).await?,
+            support::encrypt_with(
+                &account.account_key,
+                &other_vault_key,
+                &AadContext::vault_key_share(foreign, owner),
+            )
+            .await?,
         )
         .await?;
         insert_legacy_team_share(
             &pool,
             owned,
             other,
-            support::encrypt_with(&other_master, &owned_key).await?,
+            support::encrypt_with(
+                &other_master,
+                &owned_key,
+                &AadContext::vault_key_share(owned, other),
+            )
+            .await?,
         )
         .await?;
 

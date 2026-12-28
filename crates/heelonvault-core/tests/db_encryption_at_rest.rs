@@ -17,15 +17,14 @@ use heelonvault_core::models::secret_item::{BlobStorage, SecretItem, SecretType}
 use heelonvault_core::repositories::secret_repository::{SecretRepository, SqlxSecretRepository};
 use heelonvault_core::repositories::user_repository::{SqlxUserRepository, UserRepository};
 use heelonvault_core::repositories::vault_repository::{SqlxVaultRepository, VaultRepository};
+use heelonvault_core::services::aad::{
+    AAD_VERSION, AadContext, BOUND_BLOB_MAGIC, SecretRef, seal_blob,
+};
 use heelonvault_core::services::admin_service::bootstrap_first_admin_with_recovery;
 use heelonvault_core::services::auth_service::AuthServiceImpl;
 use heelonvault_core::services::backup_service::{BackupService, BackupServiceImpl};
-use heelonvault_core::services::crypto_service::{
-    CryptoService, CryptoServiceImpl, KdfConfig, NONCE_LEN,
-};
-use heelonvault_core::services::vault_service::{
-    VaultKeyEnvelopeRepository, deserialize_vault_key_envelope, serialize_vault_key_envelope,
-};
+use heelonvault_core::services::crypto_service::{CryptoServiceImpl, KdfConfig, NONCE_LEN};
+use heelonvault_core::services::vault_service::VaultKeyEnvelopeRepository;
 use secrecy::{ExposeSecret, SecretBox};
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
@@ -37,6 +36,8 @@ const USERNAME: &str = "test_user";
 const PASSWORD: &str = "test_password_1234567890";
 const VAULT_NAME: &str = "test_vault";
 const VAULT_KEY: [u8; 32] = [7; 32];
+/// Marker, version and nonce of a stored value.
+const HEADER_LEN: usize = BOUND_BLOB_MAGIC.len() + 1 + NONCE_LEN;
 
 fn fast_crypto() -> CryptoServiceImpl {
     CryptoServiceImpl::new(KdfConfig {
@@ -72,21 +73,23 @@ async fn open_pool(path: &Path) -> anyhow::Result<SqlitePool> {
     Ok(pool)
 }
 
-async fn encrypt_with(key: &[u8], plaintext: &[u8]) -> anyhow::Result<SecretBox<Vec<u8>>> {
-    let payload = fast_crypto()
-        .encrypt(
-            &SecretBox::new(Box::new(plaintext.to_vec())),
-            &SecretBox::new(Box::new(key.to_vec())),
-        )
-        .await
-        .context("encrypt")?;
-    Ok(
-        // Real production code stores vault-key envelopes and secret blobs as `nonce ||
-        // ciphertext` (via `serialize_vault_key_envelope` / secret_service's identical private
-        // helper), not the version-prefixed `crypto_service::encode_envelope` format (a legacy
-        // format `rekey_service.rs` still knows how to read).
-        serialize_vault_key_envelope(&payload),
+fn secret_context(item: &SecretItem) -> AadContext {
+    AadContext::secret_blob(SecretRef::from(item), item.blob_storage)
+}
+
+async fn encrypt_with(
+    key: &[u8],
+    plaintext: &[u8],
+    aad: &AadContext,
+) -> anyhow::Result<SecretBox<Vec<u8>>> {
+    seal_blob(
+        &fast_crypto(),
+        &SecretBox::new(Box::new(key.to_vec())),
+        &SecretBox::new(Box::new(plaintext.to_vec())),
+        aad,
     )
+    .await
+    .context("encrypt")
 }
 
 fn file_contains(path: &Path, needle: &[u8]) -> anyhow::Result<bool> {
@@ -138,7 +141,12 @@ async fn setup() -> anyhow::Result<Env> {
                 owner_user_id: boot.user_id,
                 name: VAULT_NAME.to_string(),
             },
-            encrypt_with(&key, &VAULT_KEY).await?,
+            encrypt_with(
+                &key,
+                &VAULT_KEY,
+                &AadContext::vault_key_envelope(vault_id, boot.user_id),
+            )
+            .await?,
         )
         .await
         .context("vault")?;
@@ -170,7 +178,10 @@ async fn insert_secret(pool: &SqlitePool, vault_id: Uuid, plaintext: &str) -> an
         deleted_at: None,
     };
     SqlxSecretRepository::new(pool.clone())
-        .insert_secret_blob(&item, encrypt_with(&VAULT_KEY, plaintext.as_bytes()).await?)
+        .insert_secret_blob(
+            &item,
+            encrypt_with(&VAULT_KEY, plaintext.as_bytes(), &secret_context(&item)).await?,
+        )
         .await
         .context("insert secret")?;
     Ok(secret_id)
@@ -231,12 +242,10 @@ async fn test_secret_blob_is_encrypted_in_db() -> anyhow::Result<()> {
             .any(|w| w == plaintext.as_bytes()),
         "Plaintext found in encrypted blob! This is a critical security issue!"
     );
-    // Real secret blobs are `nonce(12) || ciphertext` (see `secret_service.rs`'s private
-    // `serialize_payload`/`deserialize_payload`, and `serialize_vault_key_envelope`, whose
-    // logic is byte-for-byte identical) — no version byte, unlike `crypto_service::
-    // encode_envelope`. A blob no longer than the bare nonce couldn't hold any ciphertext.
+    // Stored values are `"HVRB" || version || nonce(12) || ciphertext` (see `services::aad`).
+    // A blob no longer than its header couldn't hold any ciphertext.
     assert!(
-        blob.len() > NONCE_LEN,
+        blob.len() > HEADER_LEN,
         "Blob too short to contain a nonce and ciphertext"
     );
     Ok(())
@@ -248,11 +257,11 @@ async fn test_vault_key_is_encrypted_in_db() -> anyhow::Result<()> {
     let envelope = vault_key_envelope(&env.pool, env.vault_id).await?;
 
     assert!(
-        envelope.len() > NONCE_LEN,
+        envelope.len() > HEADER_LEN,
         "Vault key envelope too short to contain a nonce and ciphertext"
     );
     // A raw AES-256 key would be exactly 32 bytes; an encrypted envelope must be longer
-    // (nonce + ciphertext + auth tag, no version byte — see `serialize_vault_key_envelope`).
+    // (header + ciphertext + auth tag, see `services::aad`).
     assert!(
         envelope.len() > 32,
         "Vault key envelope appears to be unencrypted 32-byte key!"
@@ -275,8 +284,8 @@ async fn test_password_envelope_is_not_plaintext() -> anyhow::Result<()> {
     assert!(envelope.len() >= 5, "Envelope header missing");
     let version = envelope[0];
     assert!(
-        version == 1 || version == 2,
-        "Invalid envelope version: {}. Expected 1 (legacy) or 2 (account key)",
+        version == 1 || version == 3,
+        "Invalid envelope version: {}. Expected 1 (legacy) or 3 (account key)",
         version
     );
     Ok(())
@@ -284,15 +293,13 @@ async fn test_password_envelope_is_not_plaintext() -> anyhow::Result<()> {
 
 #[tokio::test]
 async fn test_all_envelopes_are_structured_ciphertext_not_raw_bytes() -> anyhow::Result<()> {
-    // Only `users.password_envelope` carries a version byte (see
-    // `test_password_envelope_structure_v2`, and `auth_service.rs`'s own versioning).
-    // `secrets.secret_blob` and `vaults.vault_key_envelope` use the shorter `nonce ||
-    // ciphertext` form — this test checks that every one of them is at least long enough to
-    // hold real structure (nonce + auth tag), i.e. isn't an empty or truncated placeholder.
+    // `users.password_envelope` has its own header (see `test_password_envelope_structure_v3`).
+    // The other values share the bound layout of `services::aad` — this test checks that every
+    // one of them carries its marker and is long enough to hold a nonce and a tag.
     let env = setup().await?;
     let secret_id = insert_secret(&env.pool, env.vault_id, "test").await?;
 
-    let nonce_ciphertext_blobs = [
+    let bound_blobs = [
         (
             "secrets.secret_blob",
             secret_blob(&env.pool, env.vault_id, secret_id).await?,
@@ -302,9 +309,10 @@ async fn test_all_envelopes_are_structured_ciphertext_not_raw_bytes() -> anyhow:
             vault_key_envelope(&env.pool, env.vault_id).await?,
         ),
     ];
-    for (label, blob) in nonce_ciphertext_blobs {
+    for (label, blob) in bound_blobs {
+        assert!(blob.starts_with(&BOUND_BLOB_MAGIC), "{label} is not bound");
         assert!(
-            blob.len() > NONCE_LEN,
+            blob.len() > HEADER_LEN,
             "{label} too short to contain a nonce and ciphertext: {} bytes",
             blob.len()
         );
@@ -316,7 +324,7 @@ async fn test_all_envelopes_are_structured_ciphertext_not_raw_bytes() -> anyhow:
         "Empty users.password_envelope"
     );
     assert!(
-        password_envelope[0] == 1 || password_envelope[0] == 2,
+        password_envelope[0] == 1 || password_envelope[0] == 3,
         "Invalid version in users.password_envelope: got {}",
         password_envelope[0]
     );
@@ -339,11 +347,10 @@ async fn test_envelope_nonce_uniqueness() -> anyhow::Result<()> {
     for id in &secret_ids {
         let blob = secret_blob(&env.pool, env.vault_id, *id).await?;
         assert!(
-            blob.len() > NONCE_LEN,
+            blob.len() > HEADER_LEN,
             "Blob too short to contain nonce for secret {id}"
         );
-        // `nonce || ciphertext`, no leading version byte — see `serialize_vault_key_envelope`.
-        nonces.push(blob[0..NONCE_LEN].to_vec());
+        nonces.push(blob[HEADER_LEN - NONCE_LEN..HEADER_LEN].to_vec());
     }
 
     use std::collections::HashSet;
@@ -358,14 +365,15 @@ async fn test_envelope_nonce_uniqueness() -> anyhow::Result<()> {
 }
 
 #[tokio::test]
-async fn test_password_envelope_structure_v2() -> anyhow::Result<()> {
+async fn test_password_envelope_structure_v3() -> anyhow::Result<()> {
     let env = setup().await?;
     let envelope = password_envelope(&env.pool, env.user_id).await?;
 
-    // V2 envelope structure: version(1) || salt_len(2) || body_len(2) || salt(salt_len) || nonce(12) || ciphertext
+    // V3 envelope structure: version(1) || salt_len(2) || body_len(2) || salt(salt_len) || bound
+    // value (header(5) || nonce(12) || ciphertext)
     assert_eq!(
-        envelope[0], 2,
-        "Expected password envelope version 2 (account key)"
+        envelope[0], 3,
+        "Expected password envelope version 3 (account key)"
     );
 
     let salt_len = u16::from_be_bytes([envelope[1], envelope[2]]) as usize;
@@ -380,7 +388,7 @@ async fn test_password_envelope_structure_v2() -> anyhow::Result<()> {
         envelope.len()
     );
     assert!(
-        body_len >= 12,
+        body_len > HEADER_LEN,
         "Password envelope body too short to contain nonce"
     );
     Ok(())
@@ -394,13 +402,10 @@ async fn test_secret_blob_contains_valid_envelope() -> anyhow::Result<()> {
         secret_blob(&env.pool, env.vault_id, secret_id).await?,
     ));
 
-    let payload =
-        deserialize_vault_key_envelope(&blob).context("Failed to decode secret blob envelope")?;
-    assert_eq!(payload.nonce.len(), 12, "Nonce must be 12 bytes");
-    assert!(
-        !payload.ciphertext.expose_secret().is_empty(),
-        "Ciphertext must not be empty"
-    );
+    let blob = blob.expose_secret();
+    assert!(blob.starts_with(&BOUND_BLOB_MAGIC), "missing marker");
+    assert_eq!(blob[BOUND_BLOB_MAGIC.len()], AAD_VERSION, "context version");
+    assert!(blob.len() > HEADER_LEN, "Ciphertext must not be empty");
     Ok(())
 }
 
@@ -409,13 +414,10 @@ async fn test_vault_key_envelope_contains_valid_envelope() -> anyhow::Result<()>
     let env = setup().await?;
     let blob = SecretBox::new(Box::new(vault_key_envelope(&env.pool, env.vault_id).await?));
 
-    let payload =
-        deserialize_vault_key_envelope(&blob).context("Failed to decode vault key envelope")?;
-    assert_eq!(payload.nonce.len(), 12, "Nonce must be 12 bytes");
-    assert!(
-        !payload.ciphertext.expose_secret().is_empty(),
-        "Ciphertext must not be empty"
-    );
+    let blob = blob.expose_secret();
+    assert!(blob.starts_with(&BOUND_BLOB_MAGIC), "missing marker");
+    assert_eq!(blob[BOUND_BLOB_MAGIC.len()], AAD_VERSION, "context version");
+    assert!(blob.len() > HEADER_LEN, "Ciphertext must not be empty");
     Ok(())
 }
 

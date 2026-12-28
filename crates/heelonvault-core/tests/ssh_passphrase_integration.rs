@@ -13,6 +13,7 @@ use heelonvault_core::repositories::secret_repository::{
 };
 use heelonvault_core::repositories::user_repository::SqlxUserRepository;
 use heelonvault_core::repositories::vault_repository::SqlxVaultRepository;
+use heelonvault_core::services::aad::SecretRef;
 use heelonvault_core::services::audit_log_service::NoOpAuditLogService;
 use heelonvault_core::services::secret_service::{SecretService, SecretServiceImpl};
 use heelonvault_core::services::ssh_passphrase::{
@@ -177,8 +178,13 @@ fn legacy_passphrases_are_sealed_and_follow_vault_moves() -> TestResult {
             assert!(stored.contains(SEALED_METADATA_KEY));
             assert!(!stored.contains(&format!(r#""{LEGACY_METADATA_KEY}""#)));
             assert!(!stored.contains(PASSPHRASE));
-            let opened =
-                ssh_passphrase::open_from_metadata(&crypto, &key(&key_a), Some(&stored)).await?;
+            let opened = ssh_passphrase::open_from_metadata(
+                &crypto,
+                &key(&key_a),
+                SecretRef::new(id, vault_a),
+                Some(&stored),
+            )
+            .await?;
             assert_eq!(opened.as_deref().map(String::as_str), Some(PASSPHRASE));
         }
         // secure_delete overwrote the clear value; after a checkpoint no file holds it.
@@ -195,13 +201,23 @@ fn legacy_passphrases_are_sealed_and_follow_vault_moves() -> TestResult {
             .move_secret(active, vault_b, key(&key_a), key(&key_b))
             .await?;
         let moved = metadata_of(&pool, active).await?;
-        let opened =
-            ssh_passphrase::open_from_metadata(&crypto, &key(&key_b), Some(&moved)).await?;
+        let opened = ssh_passphrase::open_from_metadata(
+            &crypto,
+            &key(&key_b),
+            SecretRef::new(active, vault_b),
+            Some(&moved),
+        )
+        .await?;
         assert_eq!(opened.as_deref().map(String::as_str), Some(PASSPHRASE));
         assert!(
-            ssh_passphrase::open_from_metadata(&crypto, &key(&key_a), Some(&moved))
-                .await
-                .is_err()
+            ssh_passphrase::open_from_metadata(
+                &crypto,
+                &key(&key_a),
+                SecretRef::new(active, vault_b),
+                Some(&moved)
+            )
+            .await
+            .is_err()
         );
         let value = secrets.get_secret(active, key(&key_b)).await?;
         assert_eq!(

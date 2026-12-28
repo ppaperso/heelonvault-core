@@ -1011,11 +1011,19 @@
                             .and_then(|item| item.metadata_json),
                         _ => None,
                     };
+                    // Sealed values are bound to the id of their secret and to its vault, so
+                    // the id of a new secret is chosen before they are sealed.
+                    let secret_id = match mode_for_save {
+                        DialogMode::Edit(secret_id) => secret_id,
+                        DialogMode::Create | DialogMode::CreateInVault(_) => Uuid::new_v4(),
+                    };
+                    let sealed_for = SecretRef::new(secret_id, effective_target_vault_id);
                     let metadata_for_task = match passphrase_change {
                         Some(change) => {
                             ssh_passphrase::apply_change(
                                 &CryptoServiceImpl::default(),
                                 &vault_key,
+                                sealed_for,
                                 metadata_for_task,
                                 current.as_deref(),
                                 change,
@@ -1029,6 +1037,7 @@
                             totp_entry::apply_change(
                                 &CryptoServiceImpl::default(),
                                 &vault_key,
+                                sealed_for,
                                 metadata_for_task,
                                 current.as_deref(),
                                 change,
@@ -1041,7 +1050,8 @@
                     match mode_for_save {
                         DialogMode::Create | DialogMode::CreateInVault(_) => {
                             secret_service_for_task
-                                .create_secret(
+                                .create_secret_with_id(
+                                    secret_id,
                                     effective_target_vault_id,
                                     secret_type,
                                     Some(title_for_task),

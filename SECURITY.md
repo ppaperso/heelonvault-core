@@ -157,6 +157,11 @@ Data encrypted with AES-256-GCM:
 - key envelopes used by vault service
 - persisted password envelopes for authentication material
 
+Each encrypted database value is bound to its table, column, record and owning
+vault or account: moved elsewhere, it no longer decrypts. See
+[Binding of encrypted values](docs/ARCHITECTURE.en.md#binding-of-encrypted-values),
+which also lists the limits.
+
 Data that may remain in clear text for UX/indexing reasons:
 
 - some metadata fields such as labels/titles/tags/URLs.

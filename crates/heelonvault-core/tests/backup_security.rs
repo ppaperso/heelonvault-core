@@ -23,13 +23,12 @@ use heelonvault_core::models::secret_item::{BlobStorage, SecretItem, SecretType}
 use heelonvault_core::repositories::secret_repository::{SecretRepository, SqlxSecretRepository};
 use heelonvault_core::repositories::user_repository::{SqlxUserRepository, UserRepository};
 use heelonvault_core::repositories::vault_repository::{SqlxVaultRepository, VaultRepository};
+use heelonvault_core::services::aad::{AadContext, SecretRef, open_blob, seal_blob};
 use heelonvault_core::services::admin_service::bootstrap_first_admin_with_recovery;
 use heelonvault_core::services::auth_service::{AuthService, AuthServiceImpl};
 use heelonvault_core::services::backup_service::{BackupService, BackupServiceImpl};
-use heelonvault_core::services::crypto_service::{CryptoService, CryptoServiceImpl, KdfConfig};
-use heelonvault_core::services::vault_service::{
-    VaultKeyEnvelopeRepository, deserialize_vault_key_envelope, serialize_vault_key_envelope,
-};
+use heelonvault_core::services::crypto_service::{CryptoServiceImpl, KdfConfig};
+use heelonvault_core::services::vault_service::VaultKeyEnvelopeRepository;
 use secrecy::{ExposeSecret, SecretBox, SecretString};
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
@@ -76,21 +75,23 @@ async fn open_pool(path: &Path) -> anyhow::Result<SqlitePool> {
     Ok(pool)
 }
 
-async fn encrypt_with(key: &[u8], plaintext: &[u8]) -> anyhow::Result<SecretBox<Vec<u8>>> {
-    let payload = fast_crypto()
-        .encrypt(
-            &SecretBox::new(Box::new(plaintext.to_vec())),
-            &SecretBox::new(Box::new(key.to_vec())),
-        )
-        .await
-        .context("encrypt")?;
-    Ok(
-        // Real production code stores both vault-key envelopes and secret blobs as
-        // `nonce || ciphertext` (via `serialize_vault_key_envelope` / `secret_service`'s own
-        // identical private helper) — not the version-prefixed `crypto_service::encode_envelope`
-        // format, which is only a legacy format `rekey_service.rs` still knows how to read.
-        serialize_vault_key_envelope(&payload),
+fn secret_context(item: &SecretItem) -> AadContext {
+    AadContext::secret_blob(SecretRef::from(item), item.blob_storage)
+}
+
+async fn encrypt_with(
+    key: &[u8],
+    plaintext: &[u8],
+    aad: &AadContext,
+) -> anyhow::Result<SecretBox<Vec<u8>>> {
+    seal_blob(
+        &fast_crypto(),
+        &SecretBox::new(Box::new(key.to_vec())),
+        &SecretBox::new(Box::new(plaintext.to_vec())),
+        aad,
     )
+    .await
+    .context("encrypt")
 }
 
 struct Seed {
@@ -134,7 +135,12 @@ async fn seed() -> anyhow::Result<Seed> {
                 owner_user_id: boot.user_id,
                 name: "Perso".to_string(),
             },
-            encrypt_with(&key, &VAULT_KEY).await?,
+            encrypt_with(
+                &key,
+                &VAULT_KEY,
+                &AadContext::vault_key_envelope(vault_id, boot.user_id),
+            )
+            .await?,
         )
         .await
         .context("vault")?;
@@ -155,7 +161,10 @@ async fn seed() -> anyhow::Result<Seed> {
         deleted_at: None,
     };
     SqlxSecretRepository::new(pool.clone())
-        .insert_secret_blob(&item, encrypt_with(&VAULT_KEY, SECRET_PLAINTEXT).await?)
+        .insert_secret_blob(
+            &item,
+            encrypt_with(&VAULT_KEY, SECRET_PLAINTEXT, &secret_context(&item)).await?,
+        )
         .await
         .context("secret")?;
 
@@ -221,7 +230,7 @@ async fn test_backup_roundtrip_restores_the_real_secret_and_never_leaks_it_in_cl
         .await
         .context("query envelope")?
         .context("envelope present after restore")?;
-    auth.upsert_password_envelope(USERNAME, stored_envelope)
+    auth.upsert_password_envelope(USERNAME, seed.user_id, stored_envelope)
         .await
         .context("load credentials")?;
     let account_key = auth
@@ -235,12 +244,14 @@ async fn test_backup_roundtrip_restores_the_real_secret_and_never_leaks_it_in_cl
         .await
         .context("query vault")?
         .context("vault envelope present")?;
-    let vault_payload =
-        deserialize_vault_key_envelope(&vault_envelope).context("decode vault envelope")?;
-    let vault_key = fast_crypto()
-        .decrypt(&vault_payload, &account_key)
-        .await
-        .context("decrypt vault key")?;
+    let vault_key = open_blob(
+        &fast_crypto(),
+        &account_key,
+        vault_envelope.expose_secret(),
+        &AadContext::vault_key_envelope(seed.vault_id, seed.user_id),
+    )
+    .await
+    .context("decrypt vault key")?;
 
     let stored = SqlxSecretRepository::new(pool.clone())
         .list_by_vault_id(seed.vault_id)
@@ -249,12 +260,14 @@ async fn test_backup_roundtrip_restores_the_real_secret_and_never_leaks_it_in_cl
     let item = stored
         .first()
         .context("restored vault should still hold its secret")?;
-    let secret_payload =
-        deserialize_vault_key_envelope(&item.secret_blob).context("decode secret envelope")?;
-    let decrypted = fast_crypto()
-        .decrypt(&secret_payload, &vault_key)
-        .await
-        .context("decrypt secret")?;
+    let decrypted = open_blob(
+        &fast_crypto(),
+        &vault_key,
+        item.secret_blob.expose_secret(),
+        &secret_context(item),
+    )
+    .await
+    .context("decrypt secret")?;
 
     assert_eq!(
         decrypted.expose_secret(),

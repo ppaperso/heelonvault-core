@@ -1,5 +1,7 @@
 use crate::errors::AppError;
-use crate::models::{AccessibleVault, Vault, VaultAccessKind, VaultShareRole};
+use crate::models::{AccessibleVault, BlobStorage, Vault, VaultAccessKind, VaultShareRole};
+use crate::repositories::secret_repository::MetadataReplacement;
+use crate::services::aad::BOUND_BLOB_MAGIC;
 use crate::services::vault_service::VaultKeyEnvelopeRepository;
 use crate::utils::sqlx_helpers::sqlx_bind_secret;
 use secrecy::SecretBox;
@@ -35,6 +37,101 @@ pub struct UserKeyMaterialUpdate {
     pub recovery_key_envelope: UserEnvelopeChange,
 }
 
+/// The key of a vault held by a user, as its owner or through a share.
+#[derive(Debug)]
+pub struct VaultKeyRecord {
+    pub vault_id: Uuid,
+    /// Owned by the user, otherwise shared with them.
+    pub owned: bool,
+    /// The vault is deleted; restoring one of its secrets brings it back.
+    pub deleted: bool,
+    pub key_envelope: Option<SecretBox<Vec<u8>>>,
+}
+
+/// A ciphertext and the one that replaces it, only if it is still stored.
+#[derive(Debug)]
+pub struct BlobReplacement {
+    pub previous: SecretBox<Vec<u8>>,
+    pub bound: SecretBox<Vec<u8>>,
+}
+
+/// A secret, active or in the trash, with values possibly not bound to it yet.
+#[derive(Debug)]
+pub struct UnboundSecretRecord {
+    pub secret_id: Uuid,
+    pub blob_storage: BlobStorage,
+    /// The stored value, when it is not bound.
+    pub unbound_blob: Option<SecretBox<Vec<u8>>>,
+    /// The metadata, when it seems to hold a sealed field.
+    pub sealed_metadata_json: Option<String>,
+}
+
+/// A previous password that is not bound to its secret yet.
+#[derive(Debug)]
+pub struct UnboundHistoryRecord {
+    pub row_id: i64,
+    pub secret_id: Uuid,
+    pub blob: SecretBox<Vec<u8>>,
+}
+
+#[derive(Debug, Default)]
+pub struct UnboundVaultRecords {
+    pub secrets: Vec<UnboundSecretRecord>,
+    pub history: Vec<UnboundHistoryRecord>,
+}
+
+#[derive(Debug)]
+pub struct VaultKeyBinding {
+    /// The recipient whose share is replaced; `None` for the owner's envelope.
+    pub shared_with: Option<Uuid>,
+    pub envelope: BlobReplacement,
+}
+
+#[derive(Debug)]
+pub struct SecretBlobBinding {
+    pub secret_id: Uuid,
+    pub blob_storage: BlobStorage,
+    pub blob: BlobReplacement,
+}
+
+#[derive(Debug)]
+pub struct HistoryBinding {
+    pub row_id: i64,
+    pub blob: BlobReplacement,
+}
+
+/// Values of one vault rewritten to be bound to their records, all or none.
+#[derive(Default)]
+pub struct VaultBinding {
+    pub vault_id: Uuid,
+    pub key: Option<VaultKeyBinding>,
+    pub secret_blobs: Vec<SecretBlobBinding>,
+    pub metadata: Vec<MetadataReplacement>,
+    pub history: Vec<HistoryBinding>,
+}
+
+impl VaultBinding {
+    pub fn is_empty(&self) -> bool {
+        self.key.is_none()
+            && self.secret_blobs.is_empty()
+            && self.metadata.is_empty()
+            && self.history.is_empty()
+    }
+}
+
+/// Values of a user row rewritten to be bound to it.
+#[derive(Debug, Default)]
+pub struct UserBinding {
+    pub totp_secret: Option<BlobReplacement>,
+    pub recovery_phrase_envelope: Option<BlobReplacement>,
+}
+
+impl UserBinding {
+    pub fn is_empty(&self) -> bool {
+        self.totp_secret.is_none() && self.recovery_phrase_envelope.is_none()
+    }
+}
+
 #[trait_variant::make(MasterKeyRotationRepository: Send)]
 pub trait LocalMasterKeyRotationRepository {
     async fn apply_master_key_rotation_atomically(
@@ -45,6 +142,16 @@ pub trait LocalMasterKeyRotationRepository {
         shared_updates: Vec<VaultShareEnvelopeUpdate>,
         user_key_material: UserKeyMaterialUpdate,
     ) -> Result<(), AppError>;
+    /// The vault keys `user_id` holds, those of deleted vaults included. Shares left by the
+    /// removed team feature open nothing and are not listed.
+    async fn list_vault_keys(&self, user_id: Uuid) -> Result<Vec<VaultKeyRecord>, AppError>;
+    /// The values of a vault that may still have to be bound to their records.
+    async fn list_unbound_records(&self, vault_id: Uuid) -> Result<UnboundVaultRecords, AppError>;
+    /// Applies `binding` in one transaction; nothing is written if any value changed.
+    async fn apply_vault_binding(&self, binding: VaultBinding) -> Result<(), AppError>;
+    /// Applies `binding` in one transaction; nothing is written if any value changed.
+    async fn apply_user_binding(&self, user_id: Uuid, binding: UserBinding)
+    -> Result<(), AppError>;
 }
 
 #[trait_variant::make(VaultRepository: Send)]
@@ -145,6 +252,38 @@ impl SqlxVaultRepository {
             }
         }
         Ok(())
+    }
+
+    /// Runs a replacement bound as `?1 = new`, `?2 = previous`, then the ids from `?3`.
+    async fn replace_blob(
+        conn: &mut sqlx::SqliteConnection,
+        sql: &'static str,
+        ids: &[&str],
+        blob: &BlobReplacement,
+    ) -> Result<(), AppError> {
+        let mut query = sqlx::query(sql)
+            .bind(sqlx_bind_secret(&blob.bound))
+            .bind(sqlx_bind_secret(&blob.previous));
+        for id in ids {
+            query = query.bind(*id);
+        }
+        let result = query.execute(&mut *conn).await?;
+        Self::require_one_row(result.rows_affected())
+    }
+
+    fn require_one_row(rows_affected: u64) -> Result<(), AppError> {
+        if rows_affected == 1 {
+            Ok(())
+        } else {
+            Err(AppError::Conflict(
+                "an encrypted value changed while it was bound to its record".to_string(),
+            ))
+        }
+    }
+
+    fn parse_id(row: &sqlx::sqlite::SqliteRow, column: &str) -> Result<Uuid, AppError> {
+        let raw: String = row.try_get(column)?;
+        Uuid::parse_str(&raw).map_err(|err| AppError::Storage(format!("parse {column}: {err}")))
     }
 
     fn rows_to_vaults(rows: Vec<sqlx::sqlite::SqliteRow>) -> Result<Vec<Vault>, sqlx::Error> {
@@ -628,6 +767,175 @@ impl MasterKeyRotationRepository for SqlxVaultRepository {
             }
         }
 
+        tx.commit().await?;
+        Ok(())
+    }
+
+    async fn list_vault_keys(&self, user_id: Uuid) -> Result<Vec<VaultKeyRecord>, AppError> {
+        let rows = sqlx::query(
+            "SELECT id AS vault_id, 1 AS owned, deleted_at IS NOT NULL AS deleted,
+                    vault_key_envelope AS envelope
+             FROM vaults WHERE owner_user_id = ?1
+             UNION ALL
+             SELECT v.id, 0, v.deleted_at IS NOT NULL, s.key_envelope
+             FROM vault_key_shares s
+             INNER JOIN vaults v ON v.id = s.vault_id
+             WHERE s.user_id = ?1 AND v.owner_user_id <> s.user_id
+               AND s.granted_via_team IS NULL",
+        )
+        .bind(user_id.to_string())
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter()
+            .map(|row| {
+                let envelope: Option<Vec<u8>> = row.try_get("envelope")?;
+                Ok(VaultKeyRecord {
+                    vault_id: Self::parse_id(row, "vault_id")?,
+                    owned: row.try_get("owned")?,
+                    deleted: row.try_get("deleted")?,
+                    key_envelope: envelope.map(|bytes| SecretBox::new(Box::new(bytes))),
+                })
+            })
+            .collect()
+    }
+
+    async fn list_unbound_records(&self, vault_id: Uuid) -> Result<UnboundVaultRecords, AppError> {
+        let secret_rows = sqlx::query(
+            "SELECT id, blob_storage, unbound_blob, sealed_metadata FROM (
+                 SELECT id, blob_storage,
+                        CASE WHEN substr(value, 1, 4) <> ?2 THEN value END AS unbound_blob,
+                        CASE WHEN instr(metadata_json, '_sealed') > 0
+                             THEN metadata_json END AS sealed_metadata
+                 FROM (SELECT id, blob_storage, metadata_json,
+                              CASE blob_storage WHEN 'file' THEN file_blob_ref
+                                                ELSE secret_blob END AS value
+                       FROM secret_items WHERE vault_id = ?1)
+             )
+             WHERE unbound_blob IS NOT NULL OR sealed_metadata IS NOT NULL",
+        )
+        .bind(vault_id.to_string())
+        .bind(BOUND_BLOB_MAGIC.as_slice())
+        .fetch_all(&self.pool)
+        .await?;
+        let mut records = UnboundVaultRecords::default();
+        for row in &secret_rows {
+            let storage: String = row.try_get("blob_storage")?;
+            let blob: Option<Vec<u8>> = row.try_get("unbound_blob")?;
+            records.secrets.push(UnboundSecretRecord {
+                secret_id: Self::parse_id(row, "id")?,
+                blob_storage: if storage == "file" {
+                    BlobStorage::File
+                } else {
+                    BlobStorage::Inline
+                },
+                unbound_blob: blob.map(|bytes| SecretBox::new(Box::new(bytes))),
+                sealed_metadata_json: row.try_get("sealed_metadata")?,
+            });
+        }
+
+        let history_rows = sqlx::query(
+            "SELECT h.id, h.secret_id, h.encrypted_secret_blob
+             FROM password_history h
+             INNER JOIN secret_items s ON s.id = h.secret_id
+             WHERE s.vault_id = ?1 AND substr(h.encrypted_secret_blob, 1, 4) <> ?2",
+        )
+        .bind(vault_id.to_string())
+        .bind(BOUND_BLOB_MAGIC.as_slice())
+        .fetch_all(&self.pool)
+        .await?;
+        for row in &history_rows {
+            let blob: Vec<u8> = row.try_get("encrypted_secret_blob")?;
+            records.history.push(UnboundHistoryRecord {
+                row_id: row.try_get("id")?,
+                secret_id: Self::parse_id(row, "secret_id")?,
+                blob: SecretBox::new(Box::new(blob)),
+            });
+        }
+        Ok(records)
+    }
+
+    async fn apply_vault_binding(&self, binding: VaultBinding) -> Result<(), AppError> {
+        let mut tx = self.pool.begin().await?;
+        let vault_id = binding.vault_id.to_string();
+
+        if let Some(key) = &binding.key {
+            if let Some(user_id) = key.shared_with {
+                let sql = "UPDATE vault_key_shares SET key_envelope = ?1
+                           WHERE key_envelope = ?2 AND vault_id = ?3 AND user_id = ?4";
+                let ids = [vault_id.as_str(), &user_id.to_string()];
+                Self::replace_blob(&mut tx, sql, &ids, &key.envelope).await?;
+            } else {
+                let sql = "UPDATE vaults SET vault_key_envelope = ?1
+                           WHERE vault_key_envelope = ?2 AND id = ?3";
+                Self::replace_blob(&mut tx, sql, &[&vault_id], &key.envelope).await?;
+            }
+        }
+        for secret in &binding.secret_blobs {
+            let sql = match secret.blob_storage {
+                BlobStorage::Inline => {
+                    "UPDATE secret_items SET secret_blob = ?1
+                     WHERE secret_blob = ?2 AND vault_id = ?3 AND id = ?4"
+                }
+                BlobStorage::File => {
+                    "UPDATE secret_items SET file_blob_ref = ?1
+                     WHERE file_blob_ref = ?2 AND vault_id = ?3 AND id = ?4"
+                }
+            };
+            let ids = [vault_id.as_str(), &secret.secret_id.to_string()];
+            Self::replace_blob(&mut tx, sql, &ids, &secret.blob).await?;
+        }
+        for metadata in &binding.metadata {
+            let result = sqlx::query(
+                "UPDATE secret_items SET metadata_json = ?1
+                 WHERE id = ?2 AND vault_id = ?3 AND metadata_json = ?4",
+            )
+            .bind(&metadata.metadata_json)
+            .bind(metadata.secret_id.to_string())
+            .bind(&vault_id)
+            .bind(&metadata.expected_metadata_json)
+            .execute(&mut *tx)
+            .await?;
+            Self::require_one_row(result.rows_affected())?;
+        }
+        for entry in &binding.history {
+            let result = sqlx::query(
+                "UPDATE password_history SET encrypted_secret_blob = ?1
+                 WHERE id = ?2 AND encrypted_secret_blob = ?3",
+            )
+            .bind(sqlx_bind_secret(&entry.blob.bound))
+            .bind(entry.row_id)
+            .bind(sqlx_bind_secret(&entry.blob.previous))
+            .execute(&mut *tx)
+            .await?;
+            Self::require_one_row(result.rows_affected())?;
+        }
+
+        tx.commit().await?;
+        Ok(())
+    }
+
+    async fn apply_user_binding(
+        &self,
+        user_id: Uuid,
+        binding: UserBinding,
+    ) -> Result<(), AppError> {
+        let mut tx = self.pool.begin().await?;
+        let changes = [
+            (
+                "UPDATE users SET totp_secret = ?1 WHERE totp_secret = ?2 AND id = ?3",
+                binding.totp_secret,
+            ),
+            (
+                "UPDATE users SET recovery_phrase_envelope = ?1
+                 WHERE recovery_phrase_envelope = ?2 AND id = ?3",
+                binding.recovery_phrase_envelope,
+            ),
+        ];
+        for (sql, change) in changes {
+            if let Some(blob) = change {
+                Self::replace_blob(&mut tx, sql, &[&user_id.to_string()], &blob).await?;
+            }
+        }
         tx.commit().await?;
         Ok(())
     }

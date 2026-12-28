@@ -8,8 +8,19 @@
 
 use anyhow::Context as _;
 use heelonvault_core::errors::AppError;
+use heelonvault_core::models::BlobStorage;
+use heelonvault_core::services::aad::{AadContext, SecretRef};
 use heelonvault_core::services::crypto_service::{CryptoService, KdfConfig};
 use secrecy::{ExposeSecret, SecretBox, SecretString};
+use uuid::Uuid;
+
+/// The context of a secret value, as `SecretService` uses it.
+fn context() -> AadContext {
+    AadContext::secret_blob(
+        SecretRef::new(Uuid::from_u128(0x51), Uuid::from_u128(0x52)),
+        BlobStorage::Inline,
+    )
+}
 
 // ============================================================================
 // Catégorie 8 : Tests de validation des entrées
@@ -84,11 +95,12 @@ async fn test_password_envelope_version_validation() -> anyhow::Result<()> {
         output_len: 32,
     });
 
-    // Créer un envelope v2 valide
+    // Créer un envelope v3 valide
     let password = SecretString::new("test_password".to_string().into());
     let account_key = SecretBox::new(Box::new(vec![0x42; 32]));
     let envelope = heelonvault_core::services::auth_service::wrap_account_key(
         &crypto,
+        Uuid::from_u128(1),
         &password,
         &account_key,
     )
@@ -96,10 +108,10 @@ async fn test_password_envelope_version_validation() -> anyhow::Result<()> {
     .context("Failed to wrap")?;
 
     let encoded = encode_password_envelope(&envelope);
-    let decoded = decode_password_envelope(&encoded).context("Should decode v2")?;
+    let decoded = decode_password_envelope(&encoded).context("Should decode v3")?;
     assert!(
         matches!(decoded, PasswordEnvelope::AccountKey { .. }),
-        "Should be v2"
+        "Should be v3"
     );
 
     // Corrompre la version pour faire un v0 invalide
@@ -108,11 +120,11 @@ async fn test_password_envelope_version_validation() -> anyhow::Result<()> {
     let result = decode_password_envelope(&SecretBox::new(Box::new(corrupted)));
     assert!(result.is_err(), "Should reject v0");
 
-    // Corrompre la version pour faire un v3 invalide
-    let mut corrupted_v3 = encoded.expose_secret().clone();
-    corrupted_v3[0] = 3;
-    let result = decode_password_envelope(&SecretBox::new(Box::new(corrupted_v3)));
-    assert!(result.is_err(), "Should reject v3");
+    // Corrompre la version pour faire un v4 invalide
+    let mut corrupted_v4 = encoded.expose_secret().clone();
+    corrupted_v4[0] = 4;
+    let result = decode_password_envelope(&SecretBox::new(Box::new(corrupted_v4)));
+    assert!(result.is_err(), "Should reject v4");
     Ok(())
 }
 
@@ -135,7 +147,9 @@ async fn test_crypto_operations_reject_invalid_inputs() {
         ciphertext: SecretBox::new(Box::new(b"test".to_vec())),
     };
     let short_key = SecretBox::new(Box::new(vec![0u8; 16])); // 16 octets au lieu de 32
-    let result = service.decrypt(&payload, &short_key).await;
+    let result = service
+        .decrypt_with_aad(&payload, &short_key, &context())
+        .await;
     assert!(
         result.is_err(),
         "Should reject invalid key length (16 bytes)"
@@ -143,7 +157,9 @@ async fn test_crypto_operations_reject_invalid_inputs() {
 
     // Déchiffrer avec une clé vide
     let empty_key = SecretBox::new(Box::new(Vec::new()));
-    let result = service.decrypt(&payload, &empty_key).await;
+    let result = service
+        .decrypt_with_aad(&payload, &empty_key, &context())
+        .await;
     assert!(result.is_err(), "Should reject empty key");
 }
 
@@ -159,7 +175,9 @@ async fn test_encryption_rejects_empty_plaintext_with_validation() {
     let empty_plaintext = SecretBox::new(Box::new(Vec::new()));
 
     // Cela devrait fonctionner (chiffrement d'un plaintext vide)
-    let result = service.encrypt(&empty_plaintext, &key).await;
+    let result = service
+        .encrypt_with_aad(&empty_plaintext, &key, &context())
+        .await;
     assert!(result.is_ok(), "Empty plaintext should be encryptable");
 }
 
@@ -183,6 +201,7 @@ async fn test_recovery_phrase_format_validation() -> anyhow::Result<()> {
     let account_key = SecretBox::new(Box::new(vec![0x42; 32]));
     let envelope = seal_with_recovery_phrase(
         &crypto,
+        Uuid::from_u128(1),
         &SecretString::new(valid_phrase.to_string().into()),
         &account_key,
     )
@@ -192,6 +211,7 @@ async fn test_recovery_phrase_format_validation() -> anyhow::Result<()> {
     // Ouvrir avec la même phrase devrait fonctionner
     let result = open_with_recovery_phrase(
         &crypto,
+        Uuid::from_u128(1),
         &SecretString::new(valid_phrase.to_string().into()),
         &envelope,
     )
@@ -201,6 +221,7 @@ async fn test_recovery_phrase_format_validation() -> anyhow::Result<()> {
     // Ouvrir avec une phrase invalide devrait échouer
     let result = open_with_recovery_phrase(
         &crypto,
+        Uuid::from_u128(1),
         &SecretString::new("invalid phrase".to_string().into()),
         &envelope,
     )
@@ -354,7 +375,7 @@ async fn test_sql_injection_like_inputs() -> anyhow::Result<()> {
 
     // Essayer de chiffrer une chaîne qui ressemble à une injection SQL
     let sql_like = SecretBox::new(Box::new(b"'; DROP TABLE users; --".to_vec()));
-    let result = service.encrypt(&sql_like, &key).await;
+    let result = service.encrypt_with_aad(&sql_like, &key, &context()).await;
     assert!(
         result.is_ok(),
         "Should be able to encrypt SQL-like strings (they're just data)"

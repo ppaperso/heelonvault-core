@@ -4,6 +4,8 @@
 //! Each test binary includes this module with `mod support;` and uses only part of it.
 #![allow(dead_code)] // shared across test binaries, each one uses a different subset
 
+pub mod legacy;
+
 use anyhow::Context as _;
 use std::path::{Path, PathBuf};
 
@@ -12,11 +14,11 @@ use heelonvault_core::models::secret_item::{BlobStorage, SecretItem, SecretType}
 use heelonvault_core::repositories::secret_repository::{SecretRepository, SqlxSecretRepository};
 use heelonvault_core::repositories::user_repository::SqlxUserRepository;
 use heelonvault_core::repositories::vault_repository::{SqlxVaultRepository, VaultRepository};
+use heelonvault_core::services::aad::{AadContext, SecretRef, seal_blob};
 use heelonvault_core::services::admin_service::bootstrap_first_admin_with_recovery;
 use heelonvault_core::services::auth_service::AuthServiceImpl;
 use heelonvault_core::services::backup_service::{BackupService, BackupServiceImpl};
-use heelonvault_core::services::crypto_service::{CryptoService, CryptoServiceImpl, KdfConfig};
-use heelonvault_core::services::vault_service::serialize_vault_key_envelope;
+use heelonvault_core::services::crypto_service::{CryptoServiceImpl, KdfConfig};
 use secrecy::{ExposeSecret, SecretBox, SecretString};
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
@@ -64,16 +66,20 @@ pub async fn open_pool(path: &Path) -> anyhow::Result<SqlitePool> {
     Ok(pool)
 }
 
-/// Vault keys and secret blobs are stored as `nonce || ciphertext` in production.
-pub async fn encrypt_with(key: &[u8], plaintext: &[u8]) -> anyhow::Result<SecretBox<Vec<u8>>> {
-    let payload = fast_crypto()
-        .encrypt(
-            &SecretBox::new(Box::new(plaintext.to_vec())),
-            &SecretBox::new(Box::new(key.to_vec())),
-        )
-        .await
-        .context("encrypt")?;
-    Ok(serialize_vault_key_envelope(&payload))
+/// A value encrypted for the place described by `aad`, as production stores it.
+pub async fn encrypt_with(
+    key: &[u8],
+    plaintext: &[u8],
+    aad: &AadContext,
+) -> anyhow::Result<SecretBox<Vec<u8>>> {
+    seal_blob(
+        &fast_crypto(),
+        &SecretBox::new(Box::new(key.to_vec())),
+        &SecretBox::new(Box::new(plaintext.to_vec())),
+        aad,
+    )
+    .await
+    .context("encrypt")
 }
 
 pub fn contains(haystack: &[u8], needle: &[u8]) -> bool {
@@ -153,7 +159,12 @@ pub async fn create_vault(
                 owner_user_id: owner,
                 name: "Perso".to_string(),
             },
-            encrypt_with(account_key, vault_key).await?,
+            encrypt_with(
+                account_key,
+                vault_key,
+                &AadContext::vault_key_envelope(vault_id, owner),
+            )
+            .await?,
         )
         .await
         .context("vault")?;
@@ -182,7 +193,8 @@ pub async fn insert_secret(
         secret_blob: SecretBox::new(Box::new(Vec::new())),
         deleted_at: None,
     };
-    let blob = encrypt_with(vault_key, plaintext).await?;
+    let aad = AadContext::secret_blob(SecretRef::from(&item), item.blob_storage);
+    let blob = encrypt_with(vault_key, plaintext, &aad).await?;
     let stored = blob.expose_secret().clone();
     SqlxSecretRepository::new(pool.clone())
         .insert_secret_blob(&item, blob)

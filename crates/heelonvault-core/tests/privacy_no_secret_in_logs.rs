@@ -126,7 +126,7 @@ async fn authentication_and_password_change_never_log_a_secret() -> anyhow::Resu
         .await
         .context("query")?
         .context("envelope")?;
-    auth.upsert_password_envelope(USERNAME, envelope)
+    auth.upsert_password_envelope(USERNAME, account.user_id, envelope)
         .await
         .context("load credentials")?;
 
@@ -276,7 +276,7 @@ async fn second_factor_verification_never_logs_the_totp_secret() -> anyhow::Resu
         .await
         .context("query")?
         .context("envelope")?;
-    auth.upsert_password_envelope(USERNAME, envelope)
+    auth.upsert_password_envelope(USERNAME, account.user_id, envelope)
         .await
         .context("load credentials")?;
     let totp: SqliteTotpService<AuthServiceImpl<CryptoServiceImpl>, CryptoServiceImpl> =

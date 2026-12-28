@@ -288,13 +288,20 @@ async fn an_altered_backup_is_refused() -> anyhow::Result<()> {
         .run(&AutoBackupSettings::default(), BackupTrigger::Manual)
         .await?;
     let mut bytes = local_backup(&account, &record)?;
-    // Inside the JSON header: authenticated as AAD.
-    let header_byte = bytes
-        .iter()
-        .position(|byte| *byte == b'"')
+    // A value changed in a header that stays valid JSON: only the AAD can tell.
+    let field = br#""plaintext_size":"#;
+    let position = bytes
+        .windows(field.len())
+        .position(|part| part == field)
         .context("header")?;
-    bytes[header_byte + 1] ^= 0x01;
-    assert!(container::open_with_account_key(&bytes, &account.account_key).is_err());
+    bytes[position + field.len()] ^= 0x01;
+    assert!(container::read_info(&bytes).is_ok());
+    assert!(matches!(
+        container::open_with_account_key(&bytes, &account.account_key),
+        Err(AppError::Recovery(
+            RecoveryFailure::WrongPhraseOrAlteredFile
+        ))
+    ));
 
     let mut tail = local_backup(&account, &record)?;
     if let Some(last) = tail.last_mut() {

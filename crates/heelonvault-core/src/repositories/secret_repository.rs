@@ -14,6 +14,9 @@ pub struct PasswordRotation {
     pub tags: Option<String>,
     pub expires_at: Option<String>,
     pub previous_blob: SecretBox<Vec<u8>>,
+    /// The previous value encrypted for `password_history`: a ciphertext is bound to its
+    /// column, so `previous_blob` itself would not open there.
+    pub history_blob: SecretBox<Vec<u8>>,
     pub new_blob: SecretBox<Vec<u8>>,
 }
 
@@ -102,7 +105,7 @@ pub trait LocalSecretRepository {
             ))
         }
     }
-    /// Replaces the current value and metadata, retaining the previous ciphertext atomically.
+    /// Replaces the current value and metadata, retaining the previous value atomically.
     fn rotate_password(
         &self,
         _rotation: PasswordRotation,
@@ -296,7 +299,7 @@ impl SecretRepository for SqlxSecretRepository {
             "INSERT INTO password_history (secret_id, encrypted_secret_blob) VALUES (?1, ?2)",
         )
         .bind(&id)
-        .bind(sqlx_bind_secret(&rotation.previous_blob))
+        .bind(sqlx_bind_secret(&rotation.history_blob))
         .execute(&mut *tx)
         .await?;
         sqlx::query(

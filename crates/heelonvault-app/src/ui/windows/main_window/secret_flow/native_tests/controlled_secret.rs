@@ -36,6 +36,22 @@ impl<T: SecretService + Send + Sync> SecretService for ControlledSecret<T> {
             .create_secret(vault, kind, title, metadata, tags, expires, value, key)
             .await
     }
+    async fn create_secret_with_id(
+        &self,
+        id: Uuid,
+        vault: Uuid,
+        kind: SecretType,
+        title: Option<String>,
+        metadata: Option<String>,
+        tags: Option<String>,
+        expires: Option<String>,
+        value: SecretBox<Vec<u8>>,
+        key: SecretBox<Vec<u8>>,
+    ) -> Result<SecretItem, AppError> {
+        self.inner
+            .create_secret_with_id(id, vault, kind, title, metadata, tags, expires, value, key)
+            .await
+    }
     async fn get_secret(
         &self,
         id: Uuid,

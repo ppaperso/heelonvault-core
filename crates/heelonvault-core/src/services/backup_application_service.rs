@@ -352,7 +352,9 @@ mod tests {
         async fn update_user_role(&self, _: Uuid, _: &UserRole) -> Result<(), AppError> {
             Ok(())
         }
-        async fn list_all_password_envelopes(&self) -> Result<Vec<(String, Vec<u8>)>, AppError> {
+        async fn list_all_password_envelopes(
+            &self,
+        ) -> Result<Vec<(Uuid, String, Vec<u8>)>, AppError> {
             Ok(vec![])
         }
         async fn get_password_envelope_by_user_id(
