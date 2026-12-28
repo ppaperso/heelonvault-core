@@ -32,10 +32,15 @@ base64        = "0.23"
 bcrypt-pbkdf  = "0.11"
 bip39         = { version = "3.0", features = ["french"] }
 ctr           = "0.10"
-getrandom.workspace = true
+getrandom = { workspace = true, features = ["sys_rng"] }
 hex.workspace = true
 secrecy.workspace = true
 sha2.workspace = true
+# Génération de paires de clés SSH (ed25519) et export OpenSSH chiffré.
+# Accord de dépendance tracké dans l'issue de la fonctionnalité (règle 5).
+ssh-key       = { version = "0.7", default-features = false, features = [
+    "ed25519", "encryption"
+] }
 subtle        = "2.6"
 zeroize.workspace = true
 zxcvbn        = "3.1"
