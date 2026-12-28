@@ -119,7 +119,7 @@ job, son déclencheur et la documentation.
 
    ```bash
    cargo fmt -p heelonvault-core -p heelonvault-app -p sqlx -- --check
-   cargo clippy --workspace --all-targets --all-features -- -D warnings
+   cargo clippy --locked --workspace --all-targets --all-features -- -D warnings
    cargo test --workspace --locked
    cargo semver-checks -p heelonvault-core
    cargo publish --dry-run -p heelonvault-core --locked

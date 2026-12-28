@@ -88,6 +88,15 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Security and dependencies
 
+- The pinned development and release toolchain moves from Rust 1.100.0 to
+  1.101.0, while the MSRV remains 1.98. Sixteen locked dependencies are
+  updated, including `flate2` 1.2.0, `tokio` 1.55.1 and `uuid` 1.30.0;
+  `sirocco` 0.4.3 and `adler32furious` 0.1.2 enter the lockfile and the SBOM
+  as an optional `flate2` backend that HeelonVault does not enable, so they are
+  not compiled into the application. `target-lexicon` stays at 0.13.5 because
+  `cfg-expr` requires that exact version. The SBOM is regenerated.
+- The local Windows MSI build now uses `--locked`: it fails instead of silently
+  resolving dependencies that differ from the audited `Cargo.lock`.
 - Login TOTP no longer tries a hard-coded legacy development key. Secrets
   sealed with that public key are rejected instead of being migrated
   automatically; affected early development databases can first sign in with

@@ -97,6 +97,16 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 
 ### Sécurité et dépendances
 
+- La toolchain épinglée de développement et de livraison passe de Rust 1.100.0
+  à 1.101.0, tandis que la MSRV reste 1.98. Seize dépendances verrouillées
+  sont mises à jour, dont `flate2` 1.2.0, `tokio` 1.55.1 et `uuid` 1.30.0 ;
+  `sirocco` 0.4.3 et `adler32furious` 0.1.2 entrent dans le lockfile et le SBOM
+  comme moteur optionnel de `flate2`, que HeelonVault n'active pas : elles ne
+  sont pas compilées dans l'application. `target-lexicon` reste à 0.13.5,
+  version exacte requise par `cfg-expr`. Le SBOM est régénéré.
+- La construction locale du MSI Windows utilise désormais `--locked` : elle
+  échoue au lieu de résoudre silencieusement des dépendances différentes du
+  `Cargo.lock` audité.
 - Le TOTP de connexion n'essaie plus une clé de développement historique
   codée en dur. Les secrets scellés avec cette clé publique sont refusés au
   lieu d'être migrés automatiquement ; les très anciennes bases concernées

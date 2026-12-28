@@ -15,7 +15,7 @@ directement. En cas de divergence, **le workflow a raison**.
 
 `scripts/build-msi.ps1` enchaîne quatre étapes :
 
-1. `cargo build --release -p heelonvault-app`
+1. `cargo build --release --locked -p heelonvault-app`
 2. Staging : l'exe, la fermeture transitive de ses DLL (via `objdump -p`), les
    loaders gdk-pixbuf, `share\{glib-2.0,gtk-4.0,icons,fonts}`, les migrations
    SQL et les ressources applicatives.
@@ -54,7 +54,7 @@ Reproduit l'environnement CI (`windows-msi-rc.yml`) :
 | --- | --- |
 | MSYS2 | installé, puis `pacman -S mingw-w64-ucrt-x86_64-{toolchain,gtk4,libadwaita,pkgconf}` (shell UCRT64 : MSYS2 ne fournit plus GTK4 pour MINGW64) |
 | pkg-config | copier `pkgconf.exe` → `pkg-config.exe` dans `ucrt64\bin` — la crate Rust `pkg-config` ne cherche que ce nom |
-| Rust | `rustup set default-host x86_64-pc-windows-gnu` ; la version est épinglée à 1.100.0 par `rust-toolchain.toml` (MSRV conservée à 1.98) |
+| Rust | `rustup set default-host x86_64-pc-windows-gnu` ; la version est épinglée à 1.101.0 par `rust-toolchain.toml` (MSRV conservée à 1.98) |
 | WiX | v3.14 — zip `wix314-binaries.zip` de la release `wix3141rtm` du dépôt `wixtoolset/wix3`, extrait puis passé via `-WixBin` |
 
 <!-- markdownlint-enable MD013 -->
