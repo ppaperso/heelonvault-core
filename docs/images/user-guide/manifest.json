@@ -1,8 +1,8 @@
 {
-  "source_commit": "72e4025a75f6f2790178ce7d0711986f0f4079c3",
+  "source_commit": "59fa53cf280def94a185054efaad17b2c89f6a71",
   "source_dirty": false,
   "app_version": "4.0.0",
-  "generated_utc": "2026-12-23T15:18:59Z",
+  "generated_utc": "2026-12-28T15:45:38Z",
   "platform": "Linux",
   "renderer": "cairo",
   "scale": 1,
@@ -53,7 +53,7 @@
       "path": "docs/images/user-guide/fr/editor-api.png"
     },
     {
-      "sha256": "2f6512957394b64e2d99f0e0fd73723384b24fd7c3d633c72bafc6f6d8ae4e87",
+      "sha256": "0edd6fc333008f7ccdfdf7de9790ce30e4af1aed18381351f67d6753655c130c",
       "path": "docs/images/user-guide/fr/editor-ssh.png"
     },
     {
@@ -101,7 +101,7 @@
       "path": "docs/images/user-guide/en/editor-api.png"
     },
     {
-      "sha256": "d69f3856bf0fb935332d9385a3465e55941a0d0b7f6de841aa445ba2977523bb",
+      "sha256": "8dac21e5b86ba41ae0048083bf250f496f05d05e11349718cc578bdaa4c49d25",
       "path": "docs/images/user-guide/en/editor-ssh.png"
     },
     {
