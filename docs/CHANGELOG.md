@@ -122,6 +122,15 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 - `heelonvault-core` ajoute `services::ssh_key_generate` (génération de paires
   ed25519, export OpenSSH chiffré avec passphrase optionnelle, revérifié avant
   retour).
+- La fiche d'une clé SSH offre **Exporter…** en modification : un dialog
+  pré-remplit le dossier (`~/.ssh` par défaut) et le nom de fichier (dérivé du
+  titre, modifiable), puis écrit la paire sans jamais écraser un fichier
+  existant — clé privée en `0o600`, ligne publique `.pub` en `0o644`, liens
+  symboliques refusés et message traduit en cas de collision. La clé privée
+  n'est déchiffrée qu'au moment de l'export, hors du thread de l'interface.
+- `heelonvault-core` ajoute `services::ssh_key_export` (destination `~/.ssh`
+  créée en `0o700`, écriture exclusive avec permissions dès la création,
+  refus des collisions et des liens symboliques, nom de fichier assaini).
 - La sauvegarde d'une clé SSH vérifie désormais la passphrase saisie contre la
   clé : une passphrase erronée sur une clé OpenSSH chiffrée bloque la
   sauvegarde avec un message traduit, et une passphrase saisie pour une clé

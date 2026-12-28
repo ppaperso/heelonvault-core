@@ -160,6 +160,13 @@ Open an entry to edit it. Prefer copy actions to leaving a sensitive value
 visible. Copying a password decrypts it on demand and rechecks access to the
 vault.
 
+The **Export…** action of an SSH key (visible while editing, on the public key
+line) writes the pair to the chosen folder — `~/.ssh` by default — without ever
+overwriting an existing file: the private key is created as `0o600`, the `.pub`
+public line as `0o644`, and a refusal (existing file, symbolic link) is
+reported. The private key is decrypted only at export time; a
+passphrase-protected key stays encrypted on disk.
+
 While saving or deleting, the editor stays disabled until the result arrives.
 Wait for completion before opening another editor or closing the window. If the
 operation fails, the form remains available to correct the information or retry.

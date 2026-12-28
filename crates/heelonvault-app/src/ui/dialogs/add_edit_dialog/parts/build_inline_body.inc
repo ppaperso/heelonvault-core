@@ -1178,6 +1178,69 @@
             });
         }
 
+        // SSH key pair export (edit mode only), mirroring the document export:
+        // the pill opens the pre-filled dialog, and accepting it runs the flow
+        // on a worker thread with the vault opened again.
+        if let DialogMode::Edit(secret_id_for_ssh_export) = mode {
+            ssh_panel.set_export_visible(true);
+            let panel = ssh_panel.clone();
+            let operation = operation.clone();
+            let secret_service = Arc::clone(&secret_service);
+            let vault_service = Arc::clone(&vault_service);
+            let runtime = runtime_handle.clone();
+            let master_key = Rc::clone(&editor_master_key);
+            let source_vault = Rc::clone(&source_vault_id_state);
+            let title_for_flow = title_entry.clone();
+            let lifecycle = lifecycle.clone();
+            let on_export: Rc<dyn Fn(std::path::PathBuf, String)> =
+                Rc::new(move |directory, file_name| {
+                    if !lifecycle.ready() {
+                        return;
+                    }
+                    let Some(vault_id) = *source_vault.borrow() else {
+                        return;
+                    };
+                    let Some(pending) = operation.begin() else {
+                        return;
+                    };
+                    let receiver = ssh_export::export_ssh_keypair(
+                        runtime.clone(),
+                        Arc::clone(&secret_service),
+                        Arc::clone(&vault_service),
+                        admin_user_id,
+                        master_key.borrow().clone(),
+                        vault_id,
+                        secret_id_for_ssh_export,
+                        title_for_flow.text().to_string(),
+                        directory,
+                        file_name,
+                    );
+                    let panel = panel.clone();
+                    let lifecycle = lifecycle.clone();
+                    glib::MainContext::default().spawn_local(async move {
+                        let result = pending.wait(receiver).await;
+                        if !lifecycle.active() {
+                            return;
+                        }
+                        let result = result.unwrap_or(Err(
+                            ssh_export::SshExportFailure::Vault(
+                                heelonvault_core::errors::AppError::Internal,
+                            ),
+                        ));
+                        panel.show_export_result(&result);
+                    });
+                });
+            let panel_for_click = ssh_panel.clone();
+            let title_for_click = title_entry.clone();
+            ssh_panel.export_button().connect_clicked(move |_| {
+                ssh_export::show(
+                    &panel_for_click,
+                    title_for_click.text().as_ref(),
+                    Rc::clone(&on_export),
+                );
+            });
+        }
+
         if let DialogMode::Edit(secret_id_for_delete) = mode {
             let operation_for_delete = operation;
             let error_for_delete = error_label.clone();

@@ -114,9 +114,10 @@ frame.add-edit-footer-card {
     font-size: 0.88rem;
 }
 
-/* The import and generation actions sit on the label line: smaller than a form field. */
+/* The import, generation and export actions sit on the label line: smaller than a form field. */
 .add-edit-dialog button.ssh-import-button,
-.add-edit-dialog button.ssh-generate-button {
+.add-edit-dialog button.ssh-generate-button,
+.add-edit-dialog button.ssh-export-button {
     min-height: 0;
     padding: 3px 12px;
     font-size: 0.86rem;

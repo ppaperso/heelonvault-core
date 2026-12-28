@@ -22,6 +22,12 @@
 //! for a key known to be unencrypted (a passphrase would be refused at save time anyway). A
 //! passphrase refused at save time is reported under the passphrase entry, not at the bottom of
 //! the form.
+//!
+//! In edit mode an "Export…" pill sits on the public key line: it opens a small pre-filled
+//! dialog (destination folder, file name) and exports the stored pair on a worker thread
+//! through `super::ssh_export`, which re-opens the vault and decrypts the private key only for
+//! the duration of the write. The result — exact written paths or a localized refusal reason —
+//! is rendered under the public key field.
 
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -31,11 +37,14 @@ use gtk4::prelude::*;
 use gtk4::{Align, Orientation, glib};
 use heelonvault_core::errors::AppError;
 use heelonvault_core::i18n::I18nArg;
+use heelonvault_core::services::ssh_key_export::ExportReport;
 use heelonvault_core::services::ssh_key_file::{
     self, KeyFileError, KeyFileKind, KeyFileRejection, MAX_KEY_FILE_BYTES,
 };
 use heelonvault_core::services::ssh_key_generate;
 use heelonvault_core::services::ssh_key_verify::SshKeyRejection;
+
+use super::ssh_export::{SshExportFailure, SshExportOutcome};
 
 /// Outcome of the last import or generation, kept to re-render it after a language change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,6 +82,11 @@ pub(crate) struct SshKeyPanel {
     import_label: gtk4::Label,
     generate_button: gtk4::Button,
     generate_label: gtk4::Label,
+    export_button: gtk4::Button,
+    export_label: gtk4::Label,
+    export_status_label: gtk4::Label,
+    /// Outcome of the last export, kept to re-render it after a language change.
+    export_outcome: Rc<RefCell<Option<SshExportOutcome>>>,
     encryption_badge: gtk4::Box,
     encryption_icon: gtk4::Image,
     encryption_label: gtk4::Label,
@@ -210,6 +224,26 @@ impl SshKeyPanel {
         let public_label = gtk4::Label::new(None);
         public_label.add_css_class("field-label");
         public_label.set_halign(Align::Start);
+        public_label.set_hexpand(true);
+
+        // Export action (edit mode only): same pill look as import/generate, on the
+        // public key label line so the private key line keeps its two actions.
+        let export_icon = gtk4::Image::from_icon_name("hv-save-symbolic");
+        export_icon.set_pixel_size(14);
+        let export_label = gtk4::Label::new(None);
+        let export_content = gtk4::Box::new(Orientation::Horizontal, 6);
+        export_content.append(&export_icon);
+        export_content.append(&export_label);
+        let export_button = gtk4::Button::new();
+        export_button.set_child(Some(&export_content));
+        export_button.add_css_class("secondary-pill");
+        export_button.add_css_class("ssh-export-button");
+        export_button.set_valign(Align::Center);
+        export_button.set_visible(false);
+        let public_label_row = gtk4::Box::new(Orientation::Horizontal, 8);
+        public_label_row.append(&public_label);
+        public_label_row.append(&export_button);
+
         let public_entry = gtk4::Entry::new();
         public_entry.add_css_class("dialog-ssh-public-entry");
         let public_row = gtk4::Box::builder()
@@ -217,14 +251,22 @@ impl SshKeyPanel {
             .spacing(6)
             .margin_top(4)
             .build();
-        public_row.append(&public_label);
+        public_row.append(&public_label_row);
         public_row.append(&public_entry);
+
+        // Export result: exact written paths on success, localized reason on refusal.
+        let export_status_label = gtk4::Label::new(None);
+        export_status_label.set_wrap(true);
+        export_status_label.set_xalign(0.0);
+        export_status_label.add_css_class("ssh-import-status");
+        export_status_label.set_visible(false);
 
         box_widget.append(&private_label_row);
         box_widget.append(&private_key_scrolled);
         box_widget.append(&status_label);
         box_widget.append(&passphrase_row);
         box_widget.append(&public_row);
+        box_widget.append(&export_status_label);
         frame.set_child(Some(&box_widget));
 
         let panel = Self {
@@ -242,6 +284,10 @@ impl SshKeyPanel {
             import_label,
             generate_button,
             generate_label,
+            export_button,
+            export_label,
+            export_status_label,
+            export_outcome: Rc::new(RefCell::new(None)),
             encryption_badge,
             encryption_icon,
             encryption_label,
@@ -329,9 +375,56 @@ impl SshKeyPanel {
         self.generate_button.set_tooltip_text(Some(
             heelonvault_core::tr!("add-edit-ssh-generate-tooltip").as_str(),
         ));
+        self.export_label
+            .set_text(&heelonvault_core::tr!("add-edit-ssh-export-button"));
+        self.export_button.set_tooltip_text(Some(
+            heelonvault_core::tr!("add-edit-ssh-export-tooltip").as_str(),
+        ));
         self.render_status();
         self.render_encryption();
         self.render_save_error();
+        self.render_export_status();
+    }
+
+    /// The export pill (edit mode only): the editor wiring opens the dialog.
+    pub(crate) fn export_button(&self) -> gtk4::Button {
+        self.export_button.clone()
+    }
+
+    pub(crate) fn set_export_visible(&self, visible: bool) {
+        self.export_button.set_visible(visible);
+    }
+
+    /// Forgets the previous export result (a new export is starting).
+    pub(crate) fn reset_export_status(&self) {
+        *self.export_outcome.borrow_mut() = None;
+        self.render_export_status();
+    }
+
+    /// Renders the outcome of the last export: the exact written paths on
+    /// success, a localized refusal reason on failure.
+    pub(crate) fn show_export_result(&self, result: &Result<ExportReport, SshExportFailure>) {
+        *self.export_outcome.borrow_mut() = Some(super::ssh_export::outcome_of(result));
+        self.render_export_status();
+    }
+
+    fn render_export_status(&self) {
+        self.export_status_label.remove_css_class("success");
+        self.export_status_label.remove_css_class("error");
+        let outcome = self.export_outcome.borrow().clone();
+        let Some(outcome) = outcome else {
+            self.export_status_label.set_visible(false);
+            return;
+        };
+        let class = if matches!(outcome, SshExportOutcome::Done { .. }) {
+            "success"
+        } else {
+            "error"
+        };
+        self.export_status_label.add_css_class(class);
+        self.export_status_label
+            .set_text(&super::ssh_export::outcome_message(&outcome));
+        self.export_status_label.set_visible(true);
     }
 
     /// Edit mode: a key is stored, so the passphrase row stays reachable even when the key text
@@ -1099,6 +1192,58 @@ pub(crate) fn native_ssh_panel_scenario() -> Result<(), Box<dyn std::error::Erro
     assert!(heelonvault_core::i18n::set_language(&language));
     panel.private_text.buffer().set_text("");
     assert!(!panel.status_label.is_visible());
+
+    // 15. The export pill is hidden in creation and shown on demand; a success
+    //     renders the exact written paths, following a language change.
+    assert!(!panel.export_button.is_visible());
+    assert!(!panel.export_status_label.is_visible());
+    panel.set_export_visible(true);
+    assert!(panel.export_button.is_visible());
+    let report = ExportReport {
+        directory: dir.clone(),
+        private_key_path: dir.join("id_ed25519"),
+        public_key_path: Some(dir.join("id_ed25519.pub")),
+    };
+    panel.show_export_result(&Ok(report));
+    assert!(panel.export_status_label.is_visible());
+    assert!(panel.export_status_label.has_css_class("success"));
+    assert!(
+        panel.export_status_label.text().contains("id_ed25519.pub"),
+        "the success message names both written files"
+    );
+    for lang in ["fr", "en"] {
+        assert!(heelonvault_core::i18n::set_language(lang));
+        panel.refresh_i18n();
+        assert!(panel.export_status_label.has_css_class("success"));
+        assert!(panel.export_status_label.text().contains("id_ed25519.pub"));
+    }
+    assert!(heelonvault_core::i18n::set_language(&language));
+
+    // 16. A refusal renders the localized reason, and a private-only success
+    //     names only the private file.
+    panel.show_export_result(&Err(SshExportFailure::Refused(
+        heelonvault_core::services::ssh_key_export::ExportRejection::AlreadyExists,
+    )));
+    assert!(panel.export_status_label.has_css_class("error"));
+    assert_eq!(
+        panel.export_status_label.text().as_str(),
+        heelonvault_core::tr!("add-edit-ssh-export-error-exists")
+    );
+    let private_only = ExportReport {
+        directory: dir.clone(),
+        private_key_path: dir.join("id_ed25519"),
+        public_key_path: None,
+    };
+    panel.show_export_result(&Ok(private_only));
+    assert!(panel.export_status_label.has_css_class("success"));
+    assert!(
+        !panel.export_status_label.text().contains(".pub"),
+        "no public file was written, none is named"
+    );
+
+    // 17. A new export drops the previous result message.
+    panel.reset_export_status();
+    assert!(!panel.export_status_label.is_visible());
 
     std::fs::remove_dir_all(&dir)?;
     Ok(())

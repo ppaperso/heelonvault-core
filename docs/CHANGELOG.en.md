@@ -115,6 +115,15 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 - `heelonvault-core` adds `services::ssh_key_generate` (ed25519 pair
   generation, OpenSSH export encrypted with an optional passphrase,
   re-verified before being returned).
+- The SSH key sheet offers **Export…** while editing: a dialog pre-fills the
+  folder (`~/.ssh` by default) and the file name (derived from the title,
+  editable), then writes the pair without ever overwriting an existing file —
+  private key as `0o600`, `.pub` public line as `0o644`, symbolic links
+  refused, and a translated message on collision. The private key is
+  decrypted only at export time, off the interface thread.
+- `heelonvault-core` adds `services::ssh_key_export` (`~/.ssh` destination
+  created as `0o700`, exclusive creation with permissions from the start,
+  collision and symbolic-link refusal, sanitized file name).
 - Saving an SSH key now verifies an entered passphrase against the key: a
   wrong passphrase on an encrypted OpenSSH key blocks the save with a
   translated message, and a passphrase entered for an unencrypted key is
