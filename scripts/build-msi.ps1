@@ -3,7 +3,7 @@
 .SYNOPSIS
     Build MSI HeelonVault - recette propre en 4 etapes.
 .DESCRIPTION
-    1. cargo build --release
+    1. cargo build --release --locked
     2. Assemblage du staging (exe + runtime GTK bin/lib/share, AUCUNE DLL systeme)
     3. heat.exe  -> staging.wxs   (no -b, no path rewriting)
     4. candle.exe + light.exe     -> HeelonVault-<version>.msi
@@ -102,9 +102,9 @@ Ok "Version: $Version (WiX: $WixVersion)"
 # ---------------------------------------------------------------
 # 1. Build Rust
 # ---------------------------------------------------------------
-Write-Host "`n=== [1/4] cargo build --release ===" -ForegroundColor Cyan
+Write-Host "`n=== [1/4] cargo build --release --locked ===" -ForegroundColor Cyan
 Push-Location $BaseDir
-cargo build --release -p heelonvault-app
+cargo build --release --locked -p heelonvault-app
 if ($LASTEXITCODE -ne 0) { Pop-Location; Die "cargo build failed" }
 Pop-Location
 $exe = Join-Path $BaseDir "target\release\heelonvault.exe"

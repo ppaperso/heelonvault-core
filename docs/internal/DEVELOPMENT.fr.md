@@ -8,7 +8,7 @@ fonctionnement interne, [ARCHITECTURE.md](../ARCHITECTURE.md).
 
 ## Prérequis
 
-- **Rust** : installez [rustup](https://rustup.rs/) ; la toolchain `1.100.0`
+- **Rust** : installez [rustup](https://rustup.rs/) ; la toolchain `1.101.0`
   épinglée par `rust-toolchain.toml` est sélectionnée automatiquement.
 - **Fichiers de développement GTK4 et libadwaita** :
   - Ubuntu / Debian :
@@ -18,9 +18,9 @@ fonctionnement interne, [ARCHITECTURE.md](../ARCHITECTURE.md).
 - Le workspace complet est contenu dans ce dépôt.
 
 ```bash
-rustup toolchain install 1.100.0 --profile minimal \
+rustup toolchain install 1.101.0 --profile minimal \
   --component rustfmt --component clippy
-rustc --version   # 1.100.0
+rustc --version   # 1.101.0
 ```
 
 La version minimale supportée reste Rust 1.98 (`rust-version` dans les
@@ -122,6 +122,13 @@ cargo publish --dry-run -p heelonvault-core --locked
 cargo audit
 cargo deny check advisories
 ```
+
+Pour mettre à jour tout le lockfile, utiliser `cargo update` sans option.
+L'option `--workspace` limite la mise à jour aux membres du workspace et laisse
+les autres dépendances verrouillées inchangées (voir la
+[documentation Cargo][cargo-update]).
+
+[cargo-update]: https://doc.rust-lang.org/cargo/commands/cargo-update.html
 
 Quand les dépendances changent, régénérer le SBOM et le commiter (sinon le job
 CI `check-sbom` échoue) :

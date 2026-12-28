@@ -8,7 +8,7 @@ see [CONTRIBUTING.md](../../CONTRIBUTING.md); for the internals,
 
 ## Prerequisites
 
-- **Rust**: install [rustup](https://rustup.rs/); the `1.100.0` toolchain pinned
+- **Rust**: install [rustup](https://rustup.rs/); the `1.101.0` toolchain pinned
   by `rust-toolchain.toml` is picked up automatically.
 - **GTK4 and libadwaita development files**:
   - Ubuntu / Debian:
@@ -18,9 +18,9 @@ see [CONTRIBUTING.md](../../CONTRIBUTING.md); for the internals,
 - The complete workspace is contained in this repository.
 
 ```bash
-rustup toolchain install 1.100.0 --profile minimal \
+rustup toolchain install 1.101.0 --profile minimal \
   --component rustfmt --component clippy
-rustc --version   # 1.100.0
+rustc --version   # 1.101.0
 ```
 
 The minimum supported Rust version remains 1.98 (`rust-version` in the
@@ -119,6 +119,12 @@ cargo publish --dry-run -p heelonvault-core --locked
 cargo audit
 cargo deny check advisories
 ```
+
+Refresh the whole lockfile with plain `cargo update`. The `--workspace` option
+limits updates to workspace members and leaves other locked dependencies
+unchanged (see the [Cargo update documentation][cargo-update]).
+
+[cargo-update]: https://doc.rust-lang.org/cargo/commands/cargo-update.html
 
 When dependencies change, regenerate the SBOM and commit it (the `check-sbom` CI
 job fails otherwise):

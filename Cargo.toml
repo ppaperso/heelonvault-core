@@ -7,6 +7,37 @@ members = [
 ]
 resolver = "2"
 
+[workspace.package]
+edition = "2024"
+rust-version = "1.98"
+authors = ["ppaperso <ppaperso@users.noreply.github.com>"]
+license = "Apache-2.0"
+repository = "https://github.com/ppaperso/heelonvault-core"
+# `version` is deliberately NOT factored here: release scripts
+# (install-core.sh, build-msi.ps1, generate-user-guide-screenshots.sh,
+# check-user-guide-assets.sh) and tests/release_consistency.rs read
+# `version = "x"` literally from the member manifests.
+
+# Dependency versions/features shared between workspace members. Features that
+# differ per member stay in the member manifests (they are additive with the
+# ones declared here). Keep this list in sync with the member Cargo.tomls.
+[workspace.dependencies]
+getrandom = "0.4"
+hex = "0.4"
+secrecy = "0.10"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.11"
+time = { version = "0.3", features = ["serde", "formatting", "parsing"] }
+# tokio has no default features (default = []), so default-features = false here
+# is a no-op for core/app and preserves url-check's opt-in style.
+tokio = { version = "1.53", default-features = false }
+tracing = "0.1"
+tracing-subscriber = "0.3"
+url = "2.5"
+uuid = { version = "1.26", features = ["serde", "v4"] }
+zeroize = "1.9"
+
 # Optimize only the crypto and password-strength crates in dev/test builds.
 # Unoptimized Argon2id key derivation dominated `cargo test` (about 83 s of test
 # execution locally, 15 s with this override); cold compile time is unchanged.

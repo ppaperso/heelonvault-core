@@ -116,7 +116,7 @@ hv_verify_core_files() {
   done
   if [[ -z "$binary_location" ]]; then
     echo "[ERROR] Binaire 'heelonvault' introuvable (target/release, $HV_ROOT_DIR, $HV_SCRIPT_DIR)"
-    echo "[ERROR] Construisez-le d'abord : cargo build --release -p heelonvault-app"
+    echo "[ERROR] Construisez-le d'abord : cargo build --release --locked -p heelonvault-app"
     exit 1
   fi
 
@@ -244,7 +244,7 @@ hv_check_binary_freshness() {
     fi
     echo "[ERROR] Binaire périmé : $stale_reason."
     echo "[ERROR] Reconstruisez-le (en tant qu'utilisateur, pas en root) :"
-    echo "[ERROR]   cargo build --release -p heelonvault-app"
+    echo "[ERROR]   cargo build --release --locked -p heelonvault-app"
     echo "[ERROR] Si CARGO_TARGET_DIR est défini, indiquez le binaire produit :"
     echo "[ERROR]   sudo env HEELONVAULT_BINARY=\"\$CARGO_TARGET_DIR/release/heelonvault\" ./scripts/install.sh"
     echo "[ERROR] Pour forcer malgré tout : HEELONVAULT_ALLOW_STALE_BINARY=1"

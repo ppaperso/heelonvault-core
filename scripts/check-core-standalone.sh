@@ -42,10 +42,12 @@ members = ["crates/heelonvault-core"]
 resolver = "2"
 EOF
 
-# Keep any [patch.crates-io] entry identical to the full workspace.
+# Keep the inherited tables ([workspace.package], [workspace.dependencies])
+# and any [patch.crates-io] entry identical to the full workspace: the member
+# manifests use `workspace = true` / `.workspace = true` inheritance.
 awk '
-  /^\[patch.crates-io\]$/ { copying = 1; print; next }
-  copying && /^\[/ { exit }
+  /^\[(workspace\.package|workspace\.dependencies|patch\.crates-io)\]$/ { copying = 1; print; next }
+  /^\[/ { copying = 0; next }
   copying { print }
 ' "$REPO_ROOT/Cargo.toml" >> "$WORK_DIR/Cargo.toml"
 
