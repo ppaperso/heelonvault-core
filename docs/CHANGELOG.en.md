@@ -9,13 +9,75 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ## Unreleased
 
-### Changes
+## [4.0.0] — 2026-12-28
 
+> The private `heelonvault-premium` repository is removed: this repository now
+> contains only the community code. The Premium features (user management,
+> teams and shared vaults, certified audit reports, trust console,
+> Pro Santé Connect sign-in, edition badge) are no longer compiled or
+> displayed.
+
+### Breaking changes (`heelonvault-core` API)
+
+- Major version 4.0.0 for the whole product: the license-related types and
+  traits are removed from the public API — `models::License`,
+  `models::LicenseTier`, `models::SignedLicense`,
+  `services::license_provider::{LicenseProvider, CommunityLicenseProvider}`,
+  `services::audit_report_provider` (including `AuditReportProvider`,
+  `CommunityAuditReportProvider`, `ReportError`, `GeneratedAuditReport`),
+  the `AppError::LicenseExpired` variant and the `LicenseCheck*` audit
+  actions.
+- The community stubs that only returned `AppError::FeatureNotAvailable` are
+  removed: `services::team_service` (`TeamService`, `CommunityTeamService`,
+  `KeyShare`, `KeyRotationResult`), `services::federated_auth_service`
+  (`FederatedAuthService`, `CommunityFederatedAuthService`,
+  `AuthorizationStart`, `FederatedAuthSession`), and in
+  `services::admin_service` the `AdminService` trait,
+  `CommunityAdminService` and `CreateUserResult`. The
+  `AppError::FeatureNotAvailable` variant is removed. First-admin bootstrap
+  (`bootstrap_first_admin_with_recovery`, `BootstrapResult`) is unchanged.
+- The team layer is removed: `models::{Team, TeamMember, TeamMemberRole}`,
+  `repositories::team_repository`, the team repository type parameter of
+  `VaultServiceImpl` (its `new` takes one argument less),
+  `VaultAccessKind::TeamShare`, `Resource::Team`,
+  `Action::{TeamManageMembers, TeamReadMembers}`, the `has_team_share` field
+  of `Resource::Vault`, `AccessDeniedReason::{TeamLeaderRequired,
+  TeamMembershipRequired}`, the `Team*` and `VaultSharedWithTeam` audit
+  actions, `VaultRepository::{replace_all_key_shares,
+  delete_key_shares_for_user_via_team}`, `VaultKeyShareEnvelope`, and the
+  `granted_via_team` parameter of `VaultRepository::insert_key_share`.
 - **Breaking API change**: the public `repositories::ip_rate_limit_repository`
   and `services::ip_rate_limit_service` modules, and `services::ServiceError`
   (which only held `Placeholder`), are removed. Per-account locking is kept.
   Migration 0016 and the `login_attempts_ip` table remain unchanged, but are no
   longer used by the application.
+- Further removals tied to these deletions: the
+  `AuditService::{log_license_check_success, log_license_check_failure}`
+  methods and the `FederatedUserProfile` struct are removed; the
+  `repositories::ip_rate_limit_repository` and
+  `services::ip_rate_limit_service` modules take their traits
+  (`IpRateLimitRepository`, `LocalIpRateLimitRepository`,
+  `CombinedRateLimitService`, `LocalCombinedRateLimitService`), their
+  implementations (`SimpleIpRateLimitServiceImpl`,
+  `CombinedRateLimitServiceImpl`) and their types (`IpRateLimitPolicy`,
+  `CombinedRateLimitPolicy`, `IpRateLimitStatus`, `IpLoginAttempt`,
+  `SqlxIpRateLimitRepository`) with them. Removing variants renumbers the
+  discriminants (no value contract, enums without `repr`) of
+  `AccessDeniedReason::VaultAccessDenied` and `Action::BackupRestore`.
+
+### Changes
+
+- The GTK application no longer offers the users/teams pages, the
+  administration section, the certification menu, the license badge in the
+  header and on the login screen, or the Pro Santé Connect button.
+- The `premium`/`licensing` features and the `heelonvault-premium` dependency
+  are removed from the workspace.
+- Upgrading needs no database migration: your vaults, entries and `.hvb`
+  backups are kept as they are. A vault that another account shared with you
+  through a team no longer appears and can no longer be opened; vaults you
+  own are not affected. Team data is not deleted from the database.
+- The application no longer records audit events in the `audit_log` table.
+  Existing entries remain in the database; diagnostic JSON logs are separate.
 - The SSH key editor is more compact and easier to read: the passphrase fits
   on one line right under the private key, only shows when it can apply
   (hidden for an unencrypted key) and becomes required (`*`) for an
@@ -88,6 +150,12 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Security and dependencies
 
+- `serde_json` 1.0.154 → 1.0.157 fixes RUSTSEC-2026-0649 (`RawValue`
+  deserialized from a map skipped JSON validation), RUSTSEC-2026-0650 (stack
+  overflow when parsing untrusted input) and RUSTSEC-2026-0659 (non-UTF-8 error
+  message for a `bool` map key). `serde`, `serde_core` and `serde_derive`
+  1.0.229, yanked, move to 1.0.230. No other dependency changes; SBOM
+  regenerated (#138).
 - The `tls-rustls-ring-webpki` feature of `sqlx` is removed from the
   `heelonvault-core` dependencies: the vault is 100% local SQLite and this
   feature only pulled rustls, ring and webpki-roots into the dependency
@@ -158,67 +226,6 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 - `deny.toml` gains two documented `multiple-versions` skips (`windows-link`,
   `windows-sys`): tokio 1.55 and rustix 1.1.7 moved to the 0.101 series
   while parking_lot_core and errno remain on older series.
-
-## [4.0.0] — 2026-12-10
-
-> The private `heelonvault-premium` repository is removed: this repository now
-> contains only the community code. The Premium features (user management,
-> teams and shared vaults, certified audit reports, trust console,
-> Pro Santé Connect sign-in, edition badge) are no longer compiled or
-> displayed.
-
-### Breaking changes (`heelonvault-core` API)
-
-- Major version 4.0.0 for the whole product: the license-related types and
-  traits are removed from the public API — `models::License`,
-  `models::LicenseTier`, `models::SignedLicense`,
-  `services::license_provider::{LicenseProvider, CommunityLicenseProvider}`,
-  `services::audit_report_provider` (including `AuditReportProvider`,
-  `CommunityAuditReportProvider`, `ReportError`, `GeneratedAuditReport`),
-  the `AppError::LicenseExpired` variant and the `LicenseCheck*` audit
-  actions.
-- The community stubs that only returned `AppError::FeatureNotAvailable` are
-  removed: `services::team_service` (`TeamService`, `CommunityTeamService`,
-  `KeyShare`, `KeyRotationResult`), `services::federated_auth_service`
-  (`FederatedAuthService`, `CommunityFederatedAuthService`,
-  `AuthorizationStart`, `FederatedAuthSession`), and in
-  `services::admin_service` the `AdminService` trait,
-  `CommunityAdminService` and `CreateUserResult`. The
-  `AppError::FeatureNotAvailable` variant is removed. First-admin bootstrap
-  (`bootstrap_first_admin_with_recovery`, `BootstrapResult`) is unchanged.
-- The team layer is removed: `models::{Team, TeamMember, TeamMemberRole}`,
-  `repositories::team_repository`, the team repository type parameter of
-  `VaultServiceImpl` (its `new` takes one argument less),
-  `VaultAccessKind::TeamShare`, `Resource::Team`,
-  `Action::{TeamManageMembers, TeamReadMembers}`, the `has_team_share` field
-  of `Resource::Vault`, `AccessDeniedReason::{TeamLeaderRequired,
-  TeamMembershipRequired}`, the `Team*` and `VaultSharedWithTeam` audit
-  actions, `VaultRepository::{replace_all_key_shares,
-  delete_key_shares_for_user_via_team}`, `VaultKeyShareEnvelope`, and the
-  `granted_via_team` parameter of `VaultRepository::insert_key_share`.
-
-### Changes
-
-- The GTK application no longer offers the users/teams pages, the
-  administration section, the certification menu, the license badge in the
-  header and on the login screen, or the Pro Santé Connect button.
-- The `premium`/`licensing` features and the `heelonvault-premium` dependency
-  are removed from the workspace.
-- Upgrading needs no database migration: your vaults, entries and `.hvb`
-  backups are kept as they are. A vault that another account shared with you
-  through a team no longer appears and can no longer be opened; vaults you
-  own are not affected. Team data is not deleted from the database.
-- The application no longer records audit events in the `audit_log` table.
-  Existing entries remain in the database; diagnostic JSON logs are separate.
-
-### Security and dependencies
-
-- `serde_json` 1.0.154 → 1.0.157 fixes RUSTSEC-2026-0649 (`RawValue`
-  deserialized from a map skipped JSON validation), RUSTSEC-2026-0650 (stack
-  overflow when parsing untrusted input) and RUSTSEC-2026-0659 (non-UTF-8 error
-  message for a `bool` map key). `serde`, `serde_core` and `serde_derive`
-  1.0.229, yanked, move to 1.0.230. No other dependency changes; SBOM
-  regenerated (#138).
 
 ---
 
