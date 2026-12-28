@@ -111,8 +111,17 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
   UTF-8) ; les fichiers non reconnus sont refusés avec un message traduit. Le
   fichier source n'est jamais modifié et son contenu n'atteint jamais les
   journaux.
+- L'éditeur de clé SSH peut générer une paire de clés ed25519 (**Générer…**)
+  au lieu d'importer un fichier : un dialog demande une passphrase optionnelle
+  (la clé privée exportée est alors chiffrée avec) et un commentaire optionnel
+  pour la ligne de clé publique, puis remplit les champs comme un import. La
+  génération s'exécute hors du thread de l'interface et la clé produite est
+  revérifiée avec sa passphrase avant d'être présentée.
 - `heelonvault-core` ajoute `services::ssh_key_file` (détection du contenu et
   lecture plafonnée des fichiers de clé SSH).
+- `heelonvault-core` ajoute `services::ssh_key_generate` (génération de paires
+  ed25519, export OpenSSH chiffré avec passphrase optionnelle, revérifié avant
+  retour).
 - La sauvegarde d'une clé SSH vérifie désormais la passphrase saisie contre la
   clé : une passphrase erronée sur une clé OpenSSH chiffrée bloque la
   sauvegarde avec un message traduit, et une passphrase saisie pour une clé

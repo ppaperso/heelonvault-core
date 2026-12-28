@@ -34,6 +34,7 @@ pub(crate) use document::native_document_panel_scenario;
 mod lifecycle;
 mod operation;
 mod ssh;
+mod ssh_generate;
 #[cfg(test)]
 pub(crate) use ssh::native_ssh_panel_scenario;
 #[cfg(test)]
