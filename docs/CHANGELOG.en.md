@@ -104,8 +104,17 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
   sibling exists. Files are detected from their content (1 MB maximum, UTF-8);
   unrecognized files are refused with a translated message. The source file
   is never modified and its content never reaches the logs.
+- The SSH key editor can also generate an ed25519 key pair (**Generate…**)
+  instead of importing a file: a dialog asks for an optional passphrase (the
+  exported private key is then encrypted with it) and an optional comment for
+  the public key line, then fills the fields like an import. Generation runs
+  off the UI thread and the produced key is re-verified with its passphrase
+  before being shown.
 - `heelonvault-core` adds `services::ssh_key_file` (content detection and
   size-capped reading of SSH key files).
+- `heelonvault-core` adds `services::ssh_key_generate` (ed25519 pair
+  generation, OpenSSH export encrypted with an optional passphrase,
+  re-verified before being returned).
 - Saving an SSH key now verifies an entered passphrase against the key: a
   wrong passphrase on an encrypted OpenSSH key blocks the save with a
   translated message, and a passphrase entered for an unencrypted key is

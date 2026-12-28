@@ -1,4 +1,11 @@
-//! SSH key panel of the secret editor: private key, passphrase, public key and file import.
+//! SSH key panel of the secret editor: private key, passphrase, public key, file import and
+//! key generation.
+//!
+//! The generation opens a small dialog (algorithm, optional passphrase, optional comment) and
+//! creates an ed25519 pair on a worker thread through
+//! `heelonvault_core::services::ssh_key_generate`, then fills the same fields as an import:
+//! the private key text, the public key entry and, when a passphrase was given, the passphrase
+//! entry so the save seals it like a typed one.
 //!
 //! The import reads the chosen file on a worker thread through
 //! `heelonvault_core::services::ssh_key_file` (size-capped, UTF-8, detected from its content)
@@ -27,11 +34,12 @@ use heelonvault_core::i18n::I18nArg;
 use heelonvault_core::services::ssh_key_file::{
     self, KeyFileError, KeyFileKind, KeyFileRejection, MAX_KEY_FILE_BYTES,
 };
+use heelonvault_core::services::ssh_key_generate;
 use heelonvault_core::services::ssh_key_verify::SshKeyRejection;
 
-/// Outcome of the last import, kept to re-render it after a language change.
+/// Outcome of the last import or generation, kept to re-render it after a language change.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum ImportStatus {
+enum PanelStatus {
     None,
     PrivateKey {
         encrypted: bool,
@@ -41,6 +49,12 @@ enum ImportStatus {
     PublicKey,
     Rejected(KeyFileRejection),
     Unreadable,
+    /// A key pair generated from scratch; `encrypted` tells whether a passphrase was given.
+    Generated {
+        encrypted: bool,
+    },
+    /// The generation itself failed (no key material was produced).
+    GenerationFailed,
 }
 
 #[derive(Clone)]
@@ -57,11 +71,13 @@ pub(crate) struct SshKeyPanel {
     passphrase_error: gtk4::Label,
     import_button: gtk4::Button,
     import_label: gtk4::Label,
+    generate_button: gtk4::Button,
+    generate_label: gtk4::Label,
     encryption_badge: gtk4::Box,
     encryption_icon: gtk4::Image,
     encryption_label: gtk4::Label,
     status_label: gtk4::Label,
-    status: Rc<RefCell<ImportStatus>>,
+    status: Rc<RefCell<PanelStatus>>,
     /// Passphrase refusal of the last save, shown under the passphrase entry.
     rejection: Rc<Cell<Option<SshKeyRejection>>>,
     /// Encryption state of the current private key text (`None`: empty or not recognized).
@@ -106,6 +122,19 @@ impl SshKeyPanel {
         import_button.add_css_class("ssh-import-button");
         import_button.set_valign(Align::Center);
 
+        // Compact generation action, same pill look as the import one.
+        let generate_icon = gtk4::Image::from_icon_name("hv-sparkle-symbolic");
+        generate_icon.set_pixel_size(14);
+        let generate_label = gtk4::Label::new(None);
+        let generate_content = gtk4::Box::new(Orientation::Horizontal, 6);
+        generate_content.append(&generate_icon);
+        generate_content.append(&generate_label);
+        let generate_button = gtk4::Button::new();
+        generate_button.set_child(Some(&generate_content));
+        generate_button.add_css_class("secondary-pill");
+        generate_button.add_css_class("ssh-generate-button");
+        generate_button.set_valign(Align::Center);
+
         // Encryption state of the key text: lock when encrypted, key when not.
         let encryption_icon = gtk4::Image::from_icon_name("hv-key-symbolic");
         encryption_icon.set_pixel_size(12);
@@ -122,6 +151,7 @@ impl SshKeyPanel {
         private_label_row.append(&private_label);
         private_label_row.append(&encryption_badge);
         private_label_row.append(&import_button);
+        private_label_row.append(&generate_button);
 
         // Bordered like the notes field; a key is base64, so wrap on characters.
         let private_key_scrolled = gtk4::ScrolledWindow::builder()
@@ -210,11 +240,13 @@ impl SshKeyPanel {
             passphrase_error,
             import_button,
             import_label,
+            generate_button,
+            generate_label,
             encryption_badge,
             encryption_icon,
             encryption_label,
             status_label,
-            status: Rc::new(RefCell::new(ImportStatus::None)),
+            status: Rc::new(RefCell::new(PanelStatus::None)),
             rejection: Rc::new(Cell::new(None)),
             encrypted: Rc::new(Cell::new(None)),
             has_stored_key: Rc::new(Cell::new(false)),
@@ -235,10 +267,15 @@ impl SshKeyPanel {
         }
         {
             let panel = self.clone();
+            self.generate_button
+                .connect_clicked(move |_| super::ssh_generate::show(&panel));
+        }
+        {
+            let panel = self.clone();
             self.private_text.buffer().connect_changed(move |_| {
                 if !panel.filling.get() {
                     // A hand-edited key no longer is the imported one.
-                    *panel.status.borrow_mut() = ImportStatus::None;
+                    *panel.status.borrow_mut() = PanelStatus::None;
                     panel.render_status();
                 }
                 panel.clear_save_error();
@@ -257,14 +294,14 @@ impl SshKeyPanel {
             self.public_entry.connect_changed(move |entry| {
                 let missing_public = matches!(
                     *panel.status.borrow(),
-                    ImportStatus::PrivateKey {
+                    PanelStatus::PrivateKey {
                         public_found: false,
                         ..
                     }
                 );
                 // The "no .pub found" warning is answered once a public key is pasted.
                 if !panel.filling.get() && missing_public && !entry.text().trim().is_empty() {
-                    *panel.status.borrow_mut() = ImportStatus::None;
+                    *panel.status.borrow_mut() = PanelStatus::None;
                     panel.render_status();
                 }
             });
@@ -286,6 +323,11 @@ impl SshKeyPanel {
             .set_text(&heelonvault_core::tr!("add-edit-ssh-import-button"));
         self.import_button.set_tooltip_text(Some(
             heelonvault_core::tr!("add-edit-ssh-import-tooltip").as_str(),
+        ));
+        self.generate_label
+            .set_text(&heelonvault_core::tr!("add-edit-ssh-generate-button"));
+        self.generate_button.set_tooltip_text(Some(
+            heelonvault_core::tr!("add-edit-ssh-generate-tooltip").as_str(),
         ));
         self.render_status();
         self.render_encryption();
@@ -395,7 +437,7 @@ impl SshKeyPanel {
         self.passphrase_row.set_visible(visible);
     }
 
-    fn parent_window(&self) -> Option<gtk4::Window> {
+    pub(crate) fn parent_window(&self) -> Option<gtk4::Window> {
         self.frame
             .root()
             .and_then(|root| root.downcast::<gtk4::Window>().ok())
@@ -468,18 +510,18 @@ impl SshKeyPanel {
                     if let Some(public) = &sibling_public {
                         self.public_entry.set_text(public);
                     }
-                    ImportStatus::PrivateKey {
+                    PanelStatus::PrivateKey {
                         encrypted,
                         public_found: sibling_public.is_some(),
                     }
                 }
                 KeyFileKind::PublicKey => {
                     self.public_entry.set_text(imported.content.trim());
-                    ImportStatus::PublicKey
+                    PanelStatus::PublicKey
                 }
             },
-            Err(KeyFileError::Rejected(reason)) => ImportStatus::Rejected(reason),
-            Err(KeyFileError::Io(_)) => ImportStatus::Unreadable,
+            Err(KeyFileError::Rejected(reason)) => PanelStatus::Rejected(reason),
+            Err(KeyFileError::Io(_)) => PanelStatus::Unreadable,
         };
         self.filling.set(false);
         *self.status.borrow_mut() = status;
@@ -487,7 +529,7 @@ impl SshKeyPanel {
         // An encrypted key needs its passphrase next: take the user there.
         if matches!(
             status,
-            ImportStatus::PrivateKey {
+            PanelStatus::PrivateKey {
                 encrypted: true,
                 ..
             }
@@ -497,30 +539,98 @@ impl SshKeyPanel {
         }
     }
 
+    /// Generates a key pair off the main thread (the bcrypt KDF is CPU-heavy) and applies it
+    /// like an import. Same generation scoping as [`Self::import_path`]: a late result of an
+    /// obsolete request is dropped. The passphrase travels in `Zeroizing` memory, the same
+    /// lifetime profile as the imported key content.
+    pub(crate) fn start_generation(
+        &self,
+        passphrase: Option<zeroize::Zeroizing<String>>,
+        comment: Option<String>,
+    ) {
+        let generation = self.generation.get().wrapping_add(1);
+        self.generation.set(generation);
+        let panel = self.clone();
+        let (sender, receiver) = tokio::sync::oneshot::channel();
+        std::thread::spawn(move || {
+            let result = ssh_key_generate::generate_keypair(
+                ssh_key_generate::SshKeyAlgorithm::Ed25519,
+                passphrase.as_ref().map(|passphrase| passphrase.as_str()),
+                comment.as_deref(),
+            );
+            let _ = sender.send((result, passphrase));
+        });
+        glib::MainContext::default().spawn_local(async move {
+            let Ok((result, passphrase)) = receiver.await else {
+                return;
+            };
+            if panel.generation.get() != generation {
+                return;
+            }
+            panel.apply_generation(result, passphrase);
+        });
+    }
+
+    /// Fills the fields from a generated pair, through the same guarded path as an import.
+    /// A generated passphrase goes into the panel entry so the save seals it through the
+    /// usual `PassphraseChange::Set` path.
+    pub(crate) fn apply_generation(
+        &self,
+        result: Result<ssh_key_generate::GeneratedKeyPair, AppError>,
+        passphrase: Option<zeroize::Zeroizing<String>>,
+    ) {
+        self.filling.set(true);
+        let status = match result {
+            Ok(pair) => {
+                let encrypted = passphrase.is_some();
+                self.private_text.buffer().set_text(pair.private_key());
+                self.public_entry.set_text(pair.public_key());
+                if let Some(passphrase) = passphrase {
+                    self.passphrase_entry.set_text(passphrase.as_str());
+                }
+                PanelStatus::Generated { encrypted }
+            }
+            Err(_) => PanelStatus::GenerationFailed,
+        };
+        self.filling.set(false);
+        *self.status.borrow_mut() = status;
+        self.render_status();
+        // Once the dialog is closed, take the user to the field that needs attention.
+        match status {
+            PanelStatus::Generated { encrypted: true } => {
+                self.passphrase_entry.grab_focus();
+            }
+            PanelStatus::Generated { encrypted: false } => {
+                self.public_entry.grab_focus();
+            }
+            _ => {}
+        }
+    }
+
     fn render_status(&self) {
         self.status_label.remove_css_class("error");
         self.status_label.remove_css_class("success");
         self.status_label.remove_css_class("warning");
         let text = match *self.status.borrow() {
-            ImportStatus::None => {
+            PanelStatus::None => {
                 self.status_label.set_visible(false);
                 return;
             }
-            ImportStatus::PrivateKey {
+            PanelStatus::PrivateKey {
                 encrypted: false,
                 public_found: true,
             } => {
                 self.status_label.add_css_class("success");
                 heelonvault_core::tr!("add-edit-ssh-import-done-pair")
             }
-            ImportStatus::PrivateKey {
+            PanelStatus::PrivateKey {
                 encrypted: true,
                 public_found: true,
             } => {
                 self.status_label.add_css_class("success");
                 heelonvault_core::tr!("add-edit-ssh-import-done-pair-encrypted")
             }
-            ImportStatus::PrivateKey {
+            PanelStatus::PrivateKey {
                 encrypted: false,
                 public_found: false,
             } => {
@@ -529,24 +639,36 @@ impl SshKeyPanel {
                 self.status_label.add_css_class("warning");
                 heelonvault_core::tr!("add-edit-ssh-import-done-private")
             }
-            ImportStatus::PrivateKey {
+            PanelStatus::PrivateKey {
                 encrypted: true,
                 public_found: false,
             } => {
                 self.status_label.add_css_class("warning");
                 heelonvault_core::tr!("add-edit-ssh-import-done-private-encrypted")
             }
-            ImportStatus::PublicKey => {
+            PanelStatus::PublicKey => {
                 self.status_label.add_css_class("success");
                 heelonvault_core::tr!("add-edit-ssh-import-done-public")
             }
-            ImportStatus::Rejected(reason) => {
+            PanelStatus::Rejected(reason) => {
                 self.status_label.add_css_class("error");
                 rejection_message(reason)
             }
-            ImportStatus::Unreadable => {
+            PanelStatus::Unreadable => {
                 self.status_label.add_css_class("error");
                 heelonvault_core::tr!("add-edit-ssh-import-error-unreadable")
+            }
+            PanelStatus::Generated { encrypted: false } => {
+                self.status_label.add_css_class("success");
+                heelonvault_core::tr!("add-edit-ssh-generate-done")
+            }
+            PanelStatus::Generated { encrypted: true } => {
+                self.status_label.add_css_class("success");
+                heelonvault_core::tr!("add-edit-ssh-generate-done-encrypted")
+            }
+            PanelStatus::GenerationFailed => {
+                self.status_label.add_css_class("error");
+                heelonvault_core::tr!("add-edit-ssh-generate-error")
             }
         };
         self.status_label.set_text(&text);
@@ -623,8 +745,17 @@ pub(crate) fn native_ssh_panel_scenario() -> Result<(), Box<dyn std::error::Erro
     // Resets the status before each import: two imports can produce the same
     // status shape, and pumping on the previous one would race the worker.
     fn import(panel: &SshKeyPanel, path: &std::path::Path) {
-        *panel.status.borrow_mut() = ImportStatus::None;
+        *panel.status.borrow_mut() = PanelStatus::None;
         panel.import_path(path.to_path_buf());
+    }
+
+    // Same reset for a generation request.
+    fn generate(panel: &SshKeyPanel, passphrase: Option<&str>, comment: Option<&str>) {
+        *panel.status.borrow_mut() = PanelStatus::None;
+        panel.start_generation(
+            passphrase.map(|passphrase| zeroize::Zeroizing::new(passphrase.to_string())),
+            comment.map(str::to_string),
+        );
     }
 
     let private_content = "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAA3B1YgAAAAA=\n-----END OPENSSH PRIVATE KEY-----\n";
@@ -680,7 +811,7 @@ pub(crate) fn native_ssh_panel_scenario() -> Result<(), Box<dyn std::error::Erro
     pump_until(|| {
         matches!(
             *panel.status.borrow(),
-            ImportStatus::PrivateKey {
+            PanelStatus::PrivateKey {
                 encrypted: false,
                 public_found: true
             }
@@ -711,7 +842,7 @@ pub(crate) fn native_ssh_panel_scenario() -> Result<(), Box<dyn std::error::Erro
     pump_until(|| {
         matches!(
             *panel.status.borrow(),
-            ImportStatus::PrivateKey {
+            PanelStatus::PrivateKey {
                 encrypted: false,
                 public_found: false
             }
@@ -734,7 +865,7 @@ pub(crate) fn native_ssh_panel_scenario() -> Result<(), Box<dyn std::error::Erro
     pump_until(|| {
         matches!(
             *panel.status.borrow(),
-            ImportStatus::PrivateKey {
+            PanelStatus::PrivateKey {
                 encrypted: false,
                 public_found: false
             }
@@ -747,7 +878,7 @@ pub(crate) fn native_ssh_panel_scenario() -> Result<(), Box<dyn std::error::Erro
     pump_until(|| {
         matches!(
             *panel.status.borrow(),
-            ImportStatus::PrivateKey {
+            PanelStatus::PrivateKey {
                 encrypted: true,
                 public_found: true
             }
@@ -772,7 +903,7 @@ pub(crate) fn native_ssh_panel_scenario() -> Result<(), Box<dyn std::error::Erro
     pump_until(|| {
         matches!(
             *panel.status.borrow(),
-            ImportStatus::PrivateKey {
+            PanelStatus::PrivateKey {
                 encrypted: true,
                 public_found: false
             }
@@ -791,7 +922,7 @@ pub(crate) fn native_ssh_panel_scenario() -> Result<(), Box<dyn std::error::Erro
     pump_until(|| {
         matches!(
             *panel.status.borrow(),
-            ImportStatus::PrivateKey {
+            PanelStatus::PrivateKey {
                 encrypted: true,
                 public_found: false
             }
@@ -811,7 +942,7 @@ pub(crate) fn native_ssh_panel_scenario() -> Result<(), Box<dyn std::error::Erro
     // 7. A public key imported directly fills only the public field; the badge
     //    still describes the private key text, which is unchanged.
     import(&panel, &dir.join("id_ed25519.pub"));
-    pump_until(|| matches!(*panel.status.borrow(), ImportStatus::PublicKey))?;
+    pump_until(|| matches!(*panel.status.borrow(), PanelStatus::PublicKey))?;
     assert_eq!(panel.public_entry.text(), public_content.trim());
     assert!(panel.status_label.has_css_class("success"));
     assert_eq!(buffer_text(&panel.private_text), openssh_encrypted_content);
@@ -822,7 +953,7 @@ pub(crate) fn native_ssh_panel_scenario() -> Result<(), Box<dyn std::error::Erro
     pump_until(|| {
         matches!(
             *panel.status.borrow(),
-            ImportStatus::Rejected(KeyFileRejection::Unrecognized)
+            PanelStatus::Rejected(KeyFileRejection::Unrecognized)
         )
     })?;
     assert!(panel.status_label.has_css_class("error"));
@@ -892,6 +1023,82 @@ pub(crate) fn native_ssh_panel_scenario() -> Result<(), Box<dyn std::error::Erro
     assert!(panel.passphrase_row.is_visible());
     panel.clear_save_error();
     assert!(!panel.passphrase_error_row.is_visible());
+
+    // 12. A generation without passphrase fills both fields through the guarded
+    //     path, keeps the comment on the public line, and takes no passphrase.
+    generate(&panel, None, Some("scenario@host"));
+    pump_until(|| {
+        matches!(
+            *panel.status.borrow(),
+            PanelStatus::Generated { encrypted: false }
+        )
+    })?;
+    let generated_private = buffer_text(&panel.private_text);
+    assert!(generated_private.starts_with("-----BEGIN OPENSSH PRIVATE KEY-----"));
+    assert!(panel.public_entry.text().starts_with("ssh-ed25519 "));
+    assert!(panel.public_entry.text().ends_with(" scenario@host"));
+    assert!(panel.status_label.has_css_class("success"));
+    assert_eq!(
+        panel.status_label.text().as_str(),
+        heelonvault_core::tr!("add-edit-ssh-generate-done")
+    );
+    assert!(panel.encryption_badge.has_css_class("is-unencrypted"));
+    assert!(!panel.passphrase_row.is_visible());
+    assert_eq!(
+        heelonvault_core::services::ssh_key_verify::check_passphrase(&generated_private, "x"),
+        heelonvault_core::services::ssh_key_verify::PassphraseCheck::NotEncrypted
+    );
+
+    // 13. A generation with a passphrase fills the passphrase entry so the save
+    //     seals it, shows the lock badge, and the key opens with that passphrase.
+    generate(&panel, Some("scenario-passphrase"), None);
+    pump_until(|| {
+        matches!(
+            *panel.status.borrow(),
+            PanelStatus::Generated { encrypted: true }
+        )
+    })?;
+    let generated_encrypted = buffer_text(&panel.private_text);
+    assert_eq!(panel.passphrase_entry.text(), "scenario-passphrase");
+    assert!(panel.passphrase_row.is_visible());
+    assert_eq!(
+        panel.passphrase_label.text().as_str(),
+        heelonvault_core::tr!("add-edit-ssh-passphrase-label-required")
+    );
+    assert!(panel.encryption_badge.has_css_class("is-encrypted"));
+    assert_eq!(
+        panel.encryption_icon.icon_name().as_deref(),
+        Some("hv-lock-symbolic")
+    );
+    assert_eq!(
+        panel.status_label.text().as_str(),
+        heelonvault_core::tr!("add-edit-ssh-generate-done-encrypted")
+    );
+    assert_eq!(
+        heelonvault_core::services::ssh_key_verify::check_passphrase(
+            &generated_encrypted,
+            "scenario-passphrase"
+        ),
+        heelonvault_core::services::ssh_key_verify::PassphraseCheck::Verified
+    );
+    assert_eq!(
+        heelonvault_core::services::ssh_key_verify::check_passphrase(&generated_encrypted, "no"),
+        heelonvault_core::services::ssh_key_verify::PassphraseCheck::Mismatch
+    );
+
+    // 14. A language change re-renders the generated status, and a hand edit
+    //     clears it like an import status.
+    for lang in ["fr", "en"] {
+        assert!(heelonvault_core::i18n::set_language(lang));
+        panel.refresh_i18n();
+        assert_eq!(
+            panel.status_label.text().as_str(),
+            heelonvault_core::tr!("add-edit-ssh-generate-done-encrypted")
+        );
+    }
+    assert!(heelonvault_core::i18n::set_language(&language));
+    panel.private_text.buffer().set_text("");
+    assert!(!panel.status_label.is_visible());
 
     std::fs::remove_dir_all(&dir)?;
     Ok(())
