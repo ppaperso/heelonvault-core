@@ -135,13 +135,16 @@ where
                         }
                     }
                     Ok(Err(error)) => {
+                        tracing::error!(error = %error, "vault deletion failed");
                         MainWindow::show_feedback_dialog(
                             &window_for_result,
                             heelonvault_core::tr!("main-delete-vault-error-title").as_str(),
-                            error.to_string().as_str(),
+                            heelonvault_core::tr!("main-vault-operation-error-description")
+                                .as_str(),
                         );
                     }
                     Err(_) => {
+                        tracing::error!("vault deletion worker ended without reporting a result");
                         MainWindow::show_feedback_dialog(
                             &window_for_result,
                             heelonvault_core::tr!("main-delete-vault-error-title").as_str(),
@@ -550,13 +553,16 @@ pub fn setup_create_vault_button<TVault>(
                         refresh_for_result();
                     }
                     Ok(Err(error)) => {
+                        tracing::error!(error = %error, "vault creation failed");
                         MainWindow::show_feedback_dialog(
                             &window_for_result,
                             heelonvault_core::tr!("main-create-vault-window-title").as_str(),
-                            error.to_string().as_str(),
+                            heelonvault_core::tr!("main-vault-operation-error-description")
+                                .as_str(),
                         );
                     }
                     Err(_) => {
+                        tracing::error!("vault creation worker ended without reporting a result");
                         MainWindow::show_feedback_dialog(
                             &window_for_result,
                             heelonvault_core::tr!("main-create-vault-window-title").as_str(),

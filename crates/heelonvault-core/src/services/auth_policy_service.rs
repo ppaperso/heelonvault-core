@@ -145,7 +145,6 @@ impl AuthPolicyService for SqlxAuthPolicyService {
         let state = AuthPolicyService::get_state(self, username).await?;
         if state.failed_attempts == 3 || state.failed_attempts == 5 {
             error!(
-                username = %username,
                 failed_attempts = state.failed_attempts,
                 remaining_lock_secs = state.remaining_lock_secs,
                 "critical login failure threshold reached"
@@ -179,7 +178,6 @@ impl AuthPolicyService for SqlxAuthPolicyService {
         .await?;
 
         info!(
-            username = %username,
             previous_failed_attempts,
             "login success: failed attempts counter reset"
         );
@@ -232,7 +230,7 @@ impl AuthPolicyService for SqlxAuthPolicyService {
         .execute(&self.pool)
         .await?;
 
-        info!(username = %username, auto_lock_delay_mins = mins, "auto-lock delay updated");
+        info!(auto_lock_delay_mins = mins, "auto-lock delay updated");
         Ok(())
     }
 }

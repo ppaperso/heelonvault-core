@@ -1,6 +1,6 @@
-// Web links must open through `ui::external_link::open_in_browser`. On Windows,
-// `gio::AppInfo::launch_default_for_uri` could not resolve the browser and the
-// upgrade links did nothing, while `gtk4::show_uri` works on every platform.
+// Web links must not use `gio::AppInfo::launch_default_for_uri`: on Windows it
+// could not resolve the browser. Use `gtk4::show_uri` only with a validated
+// HTTP(S) URL, as the card and update flows do.
 
 use std::path::{Path, PathBuf};
 
@@ -45,7 +45,7 @@ fn web_links_do_not_use_gio_default_launcher() -> anyhow::Result<()> {
         .collect();
     anyhow::ensure!(
         offenders.is_empty(),
-        "use ui::external_link::open_in_browser instead of \
+        "use gtk4::show_uri with a validated HTTP(S) URL instead of \
          gio::AppInfo::launch_default_for_uri in: {offenders:?}"
     );
     Ok(())

@@ -1432,11 +1432,9 @@ pub(super) mod tests {
             ]
             .into_iter()
             .map(|(title, login, color, icon)| SecretRowData {
-                secret_id: Uuid::new_v4(),
                 icon_name: icon.into(),
                 type_label: title.into(),
                 title: title.into(),
-                created_at: String::new(),
                 login: login.into(),
                 url: "https://example.test".into(),
                 has_secret: true,
@@ -1450,8 +1448,6 @@ pub(super) mod tests {
                 is_duplicate: false,
                 is_incomplete: false,
                 is_shared_vault: false,
-                can_edit: true,
-                can_delete: true,
                 vault_name: "Demo".into(),
                 // Fictitious classification on the first card, so the guide shows badges.
                 category: if login.starts_with("camille") {

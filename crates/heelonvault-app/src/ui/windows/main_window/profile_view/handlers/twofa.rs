@@ -8,6 +8,7 @@ use gtk4::glib;
 use gtk4::prelude::*;
 use tokio::runtime::Handle;
 use uuid::Uuid;
+use zeroize::Zeroizing;
 
 use heelonvault_core::services::totp_service::TotpService;
 
@@ -41,7 +42,7 @@ pub fn setup<TTotp>(
         session_master_key,
     } = deps;
 
-    let pending_totp_secret: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
+    let pending_totp_secret: Rc<RefCell<Option<Zeroizing<String>>>> = Rc::new(RefCell::new(None));
 
     let username_for_twofa_activate = identity_section.username_entry.clone();
     let twofa_stack_for_activate = twofa_section.stack.clone();
@@ -64,7 +65,8 @@ pub fn setup<TTotp>(
 
         match totp_for_activate.create_setup_payload(username.as_str()) {
             Ok(payload) => {
-                *pending_secret_for_activate.borrow_mut() = Some(payload.base32_secret.clone());
+                *pending_secret_for_activate.borrow_mut() =
+                    Some(Zeroizing::new(payload.base32_secret.clone()));
                 let loader = gtk4::gdk_pixbuf::PixbufLoader::new();
                 if loader.write(&payload.qr_png).is_ok()
                     && loader.close().is_ok()
@@ -99,8 +101,10 @@ pub fn setup<TTotp>(
     let pending_secret_for_cancel = Rc::clone(&pending_totp_secret);
     let twofa_stack_for_cancel = twofa_section.stack.clone();
     let twofa_status_for_cancel = twofa_section.status_label.clone();
+    let twofa_secret_for_cancel = twofa_section.secret_entry.clone();
     twofa_section.cancel_setup_button.connect_clicked(move |_| {
         *pending_secret_for_cancel.borrow_mut() = None;
+        twofa_secret_for_cancel.set_text("");
         twofa_stack_for_cancel.set_visible_child_name("disabled");
         MainWindow::set_inline_status(
             &twofa_status_for_cancel,
@@ -111,6 +115,7 @@ pub fn setup<TTotp>(
 
     let username_for_twofa_confirm = identity_section.username_entry.clone();
     let twofa_code_for_confirm = twofa_section.code_entry.clone();
+    let twofa_secret_for_confirm = twofa_section.secret_entry.clone();
     let twofa_stack_for_confirm = twofa_section.stack.clone();
     let twofa_status_for_confirm = twofa_section.status_label.clone();
     let twofa_badge_for_confirm = twofa_section.state_badge.clone();
@@ -191,12 +196,14 @@ pub fn setup<TTotp>(
                 let twofa_status_for_result = twofa_status_for_confirm.clone();
                 let twofa_badge_for_result = twofa_badge_for_confirm.clone();
                 let twofa_code_for_result = twofa_code_for_confirm.clone();
+                let twofa_secret_for_result = twofa_secret_for_confirm.clone();
                 let pending_secret_for_result = Rc::clone(&pending_secret_for_confirm);
                 glib::MainContext::default().spawn_local(async move {
                     match receiver.await {
                         Ok(Ok(())) => {
                             *pending_secret_for_result.borrow_mut() = None;
                             twofa_code_for_result.set_text("");
+                            twofa_secret_for_result.set_text("");
                             twofa_stack_for_result.set_visible_child_name("enabled");
                             MainWindow::set_twofa_badge_state(&twofa_badge_for_result, true);
                             MainWindow::set_inline_status(

@@ -262,10 +262,6 @@ flight (`begin_decrypting()` returns an RAII guard held by `PasswordCopier`).
 ### Brute-force protection
 
 - Per username: progressive delay between failed sign-ins.
-- Per address (`ip_rate_limit_service`, `login_attempts_ip` table): default
-  `IpRateLimitPolicy` of 20 attempts per one-hour window, then a one-hour lock.
-  Both policies are combined by `CombinedRateLimitService`; `cleanup_expired()`
-  purges expired locks.
 - TOTP: a valid code cannot be replayed immediately.
 
 ### End of session

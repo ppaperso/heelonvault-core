@@ -2,7 +2,6 @@ use gtk4::pango::EllipsizeMode;
 use gtk4::prelude::*;
 use gtk4::{Align, Button, Label, Orientation, Separator};
 use heelonvault_core::services::totp_entry::TotpDisplay;
-use uuid::Uuid;
 
 pub use crate::ui::view_preferences::SecretViewMode;
 use crate::ui::widgets::totp_ticker::TotpTicker;
@@ -28,7 +27,6 @@ pub(crate) fn classification_query(field: &str, value: &str) -> String {
     )
 }
 
-#[allow(dead_code)]
 fn build_action_button(icon_candidates: &[&str], fallback_glyph: &str, tooltip: &str) -> Button {
     let button = Button::new();
     button.add_css_class("flat");
@@ -129,17 +127,12 @@ const LIST_ACTIONS_WIDTH: i32 = 176;
 /// Search run by the passphrase badge (`type:` field, see `search_filter`).
 pub const PASSPHRASE_QUERY: &str = "type:passphrase";
 
-/// Represents a secret for display purposes
-// Phase 5a migration: several fields are written but not yet read (UI wiring incomplete).
-// Owner: ppaadmin | Due: Phase 5b | Tracked: Open Core Phase 5b milestone
-#[allow(dead_code)]
+/// Represents a secret for display purposes.
 #[derive(Clone)]
 pub struct SecretRowData {
-    pub secret_id: Uuid,
     pub icon_name: String,
     pub type_label: String,
     pub title: String,
-    pub created_at: String,
     pub login: String,
     pub url: String,
     /// The secret has a value to copy. The value itself is never handed to the widget.
@@ -151,7 +144,6 @@ pub struct SecretRowData {
     /// never handed to the widget; a code only through an explicit reveal.
     pub totp: Option<TotpDisplay>,
     pub color_class: String,
-    // Mock fields for badges (will be linked to DB later)
     /// Password strength verdict; the badge label is translated at display time.
     pub is_weak: bool,
     pub is_health_access: bool,
@@ -159,8 +151,6 @@ pub struct SecretRowData {
     pub is_duplicate: bool, // Whether password is reused
     pub is_incomplete: bool,
     pub is_shared_vault: bool,
-    pub can_edit: bool,
-    pub can_delete: bool,
     /// When non-empty, show a vault badge (used during cross-vault search).
     pub vault_name: String,
     /// Category and comma-separated tags (metadata), shown as clickable badges.
@@ -192,10 +182,8 @@ fn usage_tooltip(count: u32) -> String {
 ///
 /// List layout (left → right, fixed-width columns so rows line up):
 ///   [type icon] [title] [login] [domain] [copies · health · duplicate? · vault?] [actions]
-#[allow(dead_code)]
 pub struct SecretCard {
     card_box: gtk4::Box,
-    secret_id: Uuid,
     copy_button: Button,
     copy_totp_button: Option<Button>,
     copy_login_button: Option<Button>,
@@ -213,7 +201,6 @@ struct CardActions {
     open_url_button: Option<Button>,
 }
 
-#[allow(dead_code)]
 impl SecretCard {
     pub fn new(data: SecretRowData, mode: SecretViewMode) -> Self {
         let domain = if data.url.is_empty() {
@@ -247,7 +234,6 @@ impl SecretCard {
 
         Self {
             card_box,
-            secret_id: data.secret_id,
             copy_button: actions.copy_button,
             copy_totp_button: actions.copy_totp_button,
             copy_login_button: actions.copy_login_button,
@@ -746,17 +732,10 @@ impl SecretCard {
         }
     }
 
-    #[allow(dead_code)]
     pub fn get_widget(&self) -> gtk4::Box {
         self.card_box.clone()
     }
 
-    #[allow(dead_code)]
-    pub fn get_secret_id(&self) -> Uuid {
-        self.secret_id
-    }
-
-    #[allow(dead_code)]
     pub fn update_usage_count(&self, new_count: u32) {
         self.usage_badge.set_label(&new_count.to_string());
         if let Some(badge) = self.usage_badge.parent() {
@@ -764,7 +743,6 @@ impl SecretCard {
         }
     }
 
-    #[allow(dead_code)]
     pub fn get_copy_button(&self) -> Button {
         self.copy_button.clone()
     }
@@ -779,12 +757,10 @@ impl SecretCard {
         self.copy_totp_button.clone()
     }
 
-    #[allow(dead_code)]
     pub fn get_copy_login_button(&self) -> Option<Button> {
         self.copy_login_button.clone()
     }
 
-    #[allow(dead_code)]
     pub fn get_open_url_button(&self) -> Option<Button> {
         self.open_url_button.clone()
     }
@@ -798,11 +774,9 @@ pub(crate) fn native_card_classification_scenario() -> Result<(), Box<dyn std::e
 
     fn data(category: &str, tags: &str) -> SecretRowData {
         SecretRowData {
-            secret_id: Uuid::new_v4(),
             icon_name: "hv-key-symbolic".into(),
             type_label: "Password".into(),
             title: "Demo".into(),
-            created_at: String::new(),
             login: "demo".into(),
             url: String::new(),
             has_secret: true,
@@ -816,8 +790,6 @@ pub(crate) fn native_card_classification_scenario() -> Result<(), Box<dyn std::e
             is_duplicate: false,
             is_incomplete: false,
             is_shared_vault: false,
-            can_edit: true,
-            can_delete: true,
             vault_name: String::new(),
             category: category.into(),
             tags: tags.into(),

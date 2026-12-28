@@ -11,6 +11,11 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changes
 
+- **Breaking API change**: the public `repositories::ip_rate_limit_repository`
+  and `services::ip_rate_limit_service` modules, and `services::ServiceError`
+  (which only held `Placeholder`), are removed. Per-account locking is kept.
+  Migration 0016 and the `login_attempts_ip` table remain unchanged, but are no
+  longer used by the application.
 - The SSH key editor is more compact and easier to read: the passphrase fits
   on one line right under the private key, only shows when it can apply
   (hidden for an unencrypted key) and becomes required (`*`) for an
@@ -83,6 +88,21 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Security and dependencies
 
+- Login TOTP no longer tries a hard-coded legacy development key. Secrets
+  sealed with that public key are rejected instead of being migrated
+  automatically; affected early development databases can first sign in with
+  3.0.0 to attempt migration, or use the recovery flow and re-enroll TOTP.
+  Decryption failures are logged, and TOTP setup payloads redact secrets in
+  `Debug` output.
+- Opening a card URL is limited to HTTP(S) URLs with a host and no embedded
+  credentials. Rejected links have no clipboard, usage-count or audit side
+  effects; the message now identifies a missing `https://` scheme in particular.
+  Login, restore, CSV import, vault operation and PIN setup dialogs no longer
+  display raw internal error strings; failures are logged.
+- `field-offset` moves from yanked 0.3.7 to 0.3.8; the SBOM is regenerated.
+  Login password buffers and the strength widget avoid unnecessary plaintext
+  copies. Dead display fields and stale lint suppressions were removed, and
+  the agent skill copies are now checked for drift.
 - An SSH key's passphrase is no longer stored in clear in the database (#154):
   it is encrypted with the vault key, like the private key. Existing
   passphrases are encrypted on the first unlock, before the automatic backup;

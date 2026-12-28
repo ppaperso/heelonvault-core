@@ -124,3 +124,21 @@ fn the_changelogs_document_the_current_version() -> anyhow::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn agent_skill_copies_are_synchronized() -> anyhow::Result<()> {
+    let root = workspace_root();
+    for skill in ["heelonvault-dev", "markdown-lint"] {
+        let reference = read(&root.join(format!(".claude/skills/{skill}/SKILL.md")))?;
+        for agent in [".vibe", ".github"] {
+            let path = root.join(format!("{agent}/skills/{skill}/SKILL.md"));
+            assert_eq!(
+                read(&path)?,
+                reference,
+                "{} differs from the Claude Code copy",
+                path.display()
+            );
+        }
+    }
+    Ok(())
+}

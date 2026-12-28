@@ -101,8 +101,6 @@ url-details = URL check details
 login-language-label = Language
 login-language-fr = Français
 login-language-en = English
-login-greeting-empty = Secure sign in
-login-greeting-hello = Hello, { $username }
 login-account-created = Account created, please sign in.
 login-error-username-required = Enter your identifier (username, display name or email) to continue.
 login-error-password-required = Enter your password before signing in.
@@ -112,10 +110,6 @@ login-error-unavailable = Sign in is temporarily unavailable. Please wait.
 login-error-interrupted = The sign-in attempt was interrupted. Please wait.
 login-error-retry-now = You can try again now.
 login-error-account-locked = Account temporarily locked. New attempt in { $seconds }s.
-login-password-strength-very-strong = Strength: very strong
-login-password-strength-strong = Strength: strong
-login-password-strength-medium = Strength: medium
-login-password-strength-weak = Strength: weak
 login-restore-dialog-title = Database recovery
 login-restore-description = Restore an encrypted export (.hvb) or an automatic backup (.hvba) with your recovery phrase.
 login-restore-file-label = Backup file
@@ -141,7 +135,7 @@ login-restore-error-unsupported-version = This backup uses a format this version
 login-restore-error-no-account = This backup contains no account.
 login-restore-error-multiple-accounts = This backup contains several accounts: resetting the password is only supported for single-account vaults.
 login-restore-error-inconsistent = A vault in this backup does not open with the account key. Nothing was changed.
-login-restore-error-generic = The restore failed: { $details }
+login-restore-error-generic = The restore failed. Please check the file and try again.
 login-restore-success-title = Restore complete
 login-restore-success-body = The database was restored with your new password. The application will restart.
 login-restore-warning-totp = Two-factor authentication was disabled: turn it back on from your profile.
@@ -197,6 +191,9 @@ toast-totp-copied = TOTP code copied (valid for { $valid } s, cleared in { $seco
 toast-login-copied = Login copied (cleared in { $seconds } s).
 toast-url-opened = Opening browser...
 toast-url-opened-login-copied = Browser opened, login copied (cleared in { $seconds } s).
+toast-url-open-rejected = This link was not opened: only HTTP(S) links without embedded credentials are allowed.
+toast-url-open-invalid = This link was not opened: enter a complete address including https://, for example https://example.fr.
+toast-url-open-credentials = This link was not opened: remove the username and password embedded in the URL.
 
 add-edit-window-title-create = New secret
 add-edit-window-title-edit = Edit secret
@@ -665,9 +662,7 @@ profile-import-summary-body = CSV import completed.
 profile-import-summary-followup = Manual follow-up:
 profile-import-summary-item = Row { $row }: { $title } — { $reason }
 profile-import-summary-more = ... and { $count } more
-profile-import-error-body = CSV import failed:
-
-    { $error }
+profile-import-error-body = CSV import failed. Please check the file and try again.
 
 profile-language-title = Interface language
 profile-language-subtitle = Applied immediately to the whole interface
@@ -675,6 +670,7 @@ language-option-fr = French
 language-option-en = English
 main-list-unavailable-title = List unavailable
 main-list-unavailable-description = Unable to load secrets right now. Please try again shortly.
+main-vault-operation-error-description = The vault operation failed. Please try again.
 main-panic-tooltip = Emergency shutdown - Wipes sensitive data and closes the application
 main-panic-label = Emergency
 main-help-tooltip = Online documentation
@@ -823,7 +819,7 @@ profile-pin-configure = Configure…
 
 
 
-login-error-generic = Error: { $error }
+login-error-generic = Sign-in failed. Please try again.
 
 ## Signed audit reports and window closing
 main-close-busy-title = Operation in progress
@@ -867,8 +863,7 @@ main-vault-unavailable-description = The selected vault is no longer accessible.
 add-edit-health-access = Health data access
 add-edit-delete-tooltip = Delete this secret
 add-edit-delete-button = Delete
-profile-import-preview-error = Cannot read the CSV preview:
-    { $error }
+profile-import-preview-error = Cannot read the CSV preview. Please check the file and try again.
 profile-import-default-file-name = CSV file
 profile-import-preflight = Pre-check: { $ready } ready, { $review } to review
 pin-status-critical = PIN · { $minutes } min

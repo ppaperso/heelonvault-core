@@ -16,14 +16,23 @@ const TOTP_DIGITS: usize = 6;
 const TOTP_STEP: u64 = 30;
 const TOTP_SKEW: u8 = 1;
 const TOTP_REPLAY_TTL_SECS: i64 = (TOTP_STEP as i64) * 3;
-const LEGACY_DEV_MASTER_KEY_BYTE: u8 = 0x41;
-const LEGACY_DEV_MASTER_KEY_LEN: usize = 32;
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct TotpSetupPayload {
     pub base32_secret: String,
     pub otpauth_url: String,
     pub qr_png: Vec<u8>,
+}
+
+impl std::fmt::Debug for TotpSetupPayload {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("TotpSetupPayload")
+            .field("base32_secret", &"[REDACTED]")
+            .field("otpauth_url", &"[REDACTED]")
+            .field("qr_png_len", &self.qr_png.len())
+            .finish()
+    }
 }
 
 #[trait_variant::make(TotpService: Send)]
@@ -332,48 +341,12 @@ where
         let payload = Self::deserialize_envelope(&encrypted_secret)?;
         let decrypted = match self.crypto_service.decrypt(&payload, &key).await {
             Ok(value) => value,
-            Err(_) => {
-                let legacy_key = SecretBox::new(Box::new(vec![
-                    LEGACY_DEV_MASTER_KEY_BYTE;
-                    LEGACY_DEV_MASTER_KEY_LEN
-                ]));
-                let legacy_decrypted =
-                    match self.crypto_service.decrypt(&payload, &legacy_key).await {
-                        Ok(value) => value,
-                        Err(_) => return Ok(false),
-                    };
-
-                let legacy_secret = String::from_utf8(legacy_decrypted.expose_secret().clone())
-                    .map_err(|_| {
-                        AppError::Validation("invalid decrypted TOTP secret".to_string())
-                    })?;
-                let legacy_totp = self.build_totp(username, &legacy_secret)?;
-                let is_valid = legacy_totp.check_current(code).is_some();
-
-                // Without the guard, the code used here would open a second session right
-                // after the migration below, through the regular path.
-                if !is_valid
-                    || !self.reject_replay_and_record(
-                        username,
-                        code,
-                        time::OffsetDateTime::now_utc().unix_timestamp(),
-                    )?
-                {
-                    return Ok(false);
-                }
-
-                let reencrypted = self
-                    .crypto_service
-                    .encrypt(&SecretBox::new(Box::new(legacy_secret.into_bytes())), &key)
-                    .await?;
-                let envelope = Self::serialize_envelope(&reencrypted);
-                let _ = sqlx::query("UPDATE users SET totp_secret = ?1 WHERE username = ?2")
-                    .bind(envelope.expose_secret().as_slice())
-                    .bind(username)
-                    .execute(&self.pool)
-                    .await;
-
-                return Ok(true);
+            Err(error) => {
+                tracing::error!(
+                    error = %error,
+                    "TOTP secret decryption failed; rejecting login code"
+                );
+                return Ok(false);
             }
         };
         let base32_secret = String::from_utf8(decrypted.expose_secret().clone())

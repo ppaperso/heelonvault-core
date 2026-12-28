@@ -5,7 +5,25 @@ use uuid::Uuid;
 
 use super::feedback;
 use super::types::PinSetupDialogWidgets;
-use heelonvault_core::services::pin_cache_service::{PinCache, validate_pin};
+use heelonvault_core::services::pin_cache_service::{
+    PIN_MAX_LEN, PIN_MIN_LEN, PinCache, validate_pin,
+};
+
+fn validation_feedback() -> String {
+    heelonvault_core::i18n::tr_args(
+        "pin-setup-length-hint",
+        &[
+            (
+                "min",
+                heelonvault_core::i18n::I18nArg::Num(PIN_MIN_LEN as i64),
+            ),
+            (
+                "max",
+                heelonvault_core::i18n::I18nArg::Num(PIN_MAX_LEN as i64),
+            ),
+        ],
+    )
+}
 
 /// Connecte le handler du bouton save.
 ///
@@ -42,8 +60,9 @@ pub fn setup_save_handler(
             return;
         }
 
-        if let Err(e) = validate_pin(&pin) {
-            feedback::show_feedback(&feedback_for_save, &e.to_string(), true);
+        if let Err(error) = validate_pin(&pin) {
+            tracing::warn!(error = %error, "PIN validation rejected");
+            feedback::show_feedback(&feedback_for_save, &validation_feedback(), true);
             return;
         }
 
@@ -52,13 +71,11 @@ pub fn setup_save_handler(
                 win_for_save.close();
                 on_cache_created(cache);
             }
-            Err(e) => {
+            Err(error) => {
+                tracing::error!(error = %error, "PIN setup failed");
                 feedback::show_feedback(
                     &feedback_for_save,
-                    &format!(
-                        "{}: {e}",
-                        heelonvault_core::tr!("pin-setup-error-internal").as_str()
-                    ),
+                    heelonvault_core::tr!("pin-setup-error-internal").as_str(),
                     true,
                 );
             }

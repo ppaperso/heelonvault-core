@@ -11,6 +11,12 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 
 ### Modifications
 
+- **Rupture d'API** : les modules publics
+  `repositories::ip_rate_limit_repository` et
+  `services::ip_rate_limit_service`, ainsi que `services::ServiceError` (qui ne
+  contenait que `Placeholder`), sont supprimés. Le verrouillage par compte est
+  conservé. La migration 0016 et la table `login_attempts_ip` restent inchangées,
+  mais ne sont plus utilisées par l'application.
 - L'éditeur de clé SSH est plus compact et plus lisible : la passphrase tient
   sur une ligne juste sous la clé privée, n'apparaît que lorsqu'elle peut
   servir (masquée pour une clé non chiffrée) et devient obligatoire (`*`)
@@ -91,6 +97,24 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 
 ### Sécurité et dépendances
 
+- Le TOTP de connexion n'essaie plus une clé de développement historique
+  codée en dur. Les secrets scellés avec cette clé publique sont refusés au
+  lieu d'être migrés automatiquement ; les très anciennes bases concernées
+  peuvent d'abord se connecter avec la 3.0.0 pour tenter leur migration, sinon
+  passer par la récupération puis réactiver le TOTP. Un échec de déchiffrement
+  est journalisé, et la structure d'installation TOTP masque ses secrets dans la
+  sortie `Debug`.
+- L'ouverture d'une URL depuis une carte est limitée aux URL HTTP(S) avec un
+  hôte et sans identifiants intégrés. Un lien refusé ne touche ni au
+  presse-papiers, ni au compteur d'usage, ni à l'audit ; le message distingue
+  notamment le schéma `https://` manquant. Les dialogues de connexion,
+  restauration, import CSV, opération sur coffre et configuration du PIN
+  n'affichent plus les erreurs internes brutes ; les échecs sont journalisés.
+- `field-offset` passe de la version yanked 0.3.7 à 0.3.8 ; le SBOM est
+  régénéré. Les buffers de mot de passe de connexion et le widget de robustesse
+  évitent des copies en clair inutiles. Des champs d'affichage morts et des
+  suppressions de lint obsolètes sont retirés, et les copies des skills
+  d'agents sont maintenant contrôlées contre toute dérive.
 - La phrase secrète (passphrase) d'une clé SSH n'est plus enregistrée en clair
   dans la base (#154) : elle est chiffrée avec la clé du coffre, comme la clé
   privée. Les phrases secrètes existantes sont chiffrées au premier

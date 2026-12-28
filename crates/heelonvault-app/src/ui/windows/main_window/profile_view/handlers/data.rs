@@ -297,14 +297,7 @@ pub fn setup<TBackup, TBackupApp, TImport, TSecret, TVault>(
                     MainWindow::show_feedback_dialog(
                         &window_for_response,
                         heelonvault_core::tr!("profile-import-accept").as_str(),
-                        heelonvault_core::i18n::tr_args(
-                            "profile-import-preview-error",
-                            &[(
-                                "error",
-                                heelonvault_core::i18n::I18nArg::Str(error.to_string().as_str()),
-                            )],
-                        )
-                        .as_str(),
+                        heelonvault_core::tr!("profile-import-preview-error").as_str(),
                     );
                     return;
                 }
@@ -523,11 +516,7 @@ pub fn setup<TBackup, TBackupApp, TImport, TSecret, TVault>(
                             MainWindow::show_feedback_dialog(
                                 &window_for_result,
                                 heelonvault_core::tr!("profile-import-accept").as_str(),
-                                heelonvault_core::i18n::tr_args(
-                                    "profile-import-error-body",
-                                    &[("error", heelonvault_core::i18n::I18nArg::Str(error.to_string().as_str()))],
-                                )
-                                .as_str(),
+                                heelonvault_core::tr!("profile-import-error-body").as_str(),
                             );
                         }
                         Err(error) => {

@@ -4,45 +4,15 @@
 #![allow(clippy::disallowed_methods)]
 
 //! Security tests for brute-force resistance.
-//! Verifies that security parameters sufficiently slow down attacks, and that the
-//! IP rate-limiter actually locks out an attacker after too many failed attempts.
+//! Verifies that security parameters sufficiently slow down attacks.
 
 use anyhow::Context as _;
 use heelonvault_core::errors::AppError;
-use heelonvault_core::repositories::ip_rate_limit_repository::{
-    IpRateLimitPolicy, IpRateLimitRepository, SqlxIpRateLimitRepository,
-};
 use heelonvault_core::services::account_key::generate_account_key;
 use heelonvault_core::services::backup_service::{BackupService, BackupServiceImpl};
 use heelonvault_core::services::crypto_service::{CryptoService, CryptoServiceImpl, KdfConfig};
 use heelonvault_core::services::password_service::{PasswordService, PasswordServiceImpl};
 use secrecy::{ExposeSecret, SecretBox, SecretString};
-use sqlx::SqlitePool;
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
-use std::net::{IpAddr, Ipv4Addr};
-use std::path::Path;
-use tempfile::TempDir;
-
-async fn open_pool(path: &Path) -> anyhow::Result<SqlitePool> {
-    let pool = SqlitePoolOptions::new()
-        .max_connections(1)
-        .connect_with(
-            SqliteConnectOptions::new()
-                .filename(path)
-                .create_if_missing(true)
-                .pragma("secure_delete", "ON"),
-        )
-        .await
-        .context("open sqlite pool")?;
-    let migrations = Path::new(env!("CARGO_MANIFEST_DIR")).join("../heelonvault-app/migrations");
-    sqlx::migrate::Migrator::new(migrations.as_path())
-        .await
-        .context("load migrations")?
-        .run(&pool)
-        .await
-        .context("run migrations")?;
-    Ok(pool)
-}
 
 fn password_bytes(value: &str) -> SecretBox<Vec<u8>> {
     SecretBox::new(Box::new(value.as_bytes().to_vec()))
@@ -640,78 +610,5 @@ async fn test_password_comparison_behaves_correctly_for_right_and_wrong_password
         wrong_result.is_none(),
         "the wrong password must not unlock the envelope"
     );
-    Ok(())
-}
-
-// ============================================================================
-// Tests de rate limiting par IP (résistance réelle au brute-force)
-// ============================================================================
-
-#[tokio::test]
-async fn test_ip_rate_limit_locks_after_max_attempts() -> anyhow::Result<()> {
-    // Le nom de ce fichier promet une résistance au brute-force : ce test exerce le vrai
-    // service de rate limiting par IP (table `login_attempts_ip`, migrée depuis les vraies
-    // migrations SQLx) plutôt que de rester cantonné aux paramètres cryptographiques.
-    let dir = TempDir::new().context("temp dir")?;
-    let pool = open_pool(&dir.path().join("ratelimit.db")).await?;
-    let attacker_ip = IpAddr::V4(Ipv4Addr::new(203, 0, 113, 42));
-
-    let policy = IpRateLimitPolicy {
-        max_attempts: 3,
-        lock_duration_secs: 60,
-        window_duration_secs: 60,
-    };
-    let repo = SqlxIpRateLimitRepository::with_policy(pool.clone(), policy);
-
-    // Sous le seuil : l'IP n'est pas verrouillée.
-    for attempt in 1..=2 {
-        let status = repo
-            .record_attempt(attacker_ip)
-            .await
-            .context("record attempt")?;
-        assert!(
-            !status.is_locked(),
-            "should not be locked after {attempt} attempt(s)"
-        );
-    }
-
-    // Le 3e essai échoué atteint max_attempts : l'IP doit être verrouillée.
-    let status = repo
-        .record_attempt(attacker_ip)
-        .await
-        .context("record attempt")?;
-    assert!(
-        status.is_locked(),
-        "IP must be locked after reaching max_attempts"
-    );
-    assert!(
-        status.lock_remaining_seconds() > 0,
-        "a locked IP must report remaining lock time"
-    );
-
-    // check_rate_limit doit refléter le même état verrouillé pour un essai ultérieur.
-    let checked = repo
-        .check_rate_limit(attacker_ip)
-        .await
-        .context("check rate limit")?;
-    assert!(
-        checked.is_locked(),
-        "check_rate_limit must also report the IP as locked"
-    );
-
-    // reset_attempts (après un login réussi ailleurs, ou par un admin) lève le verrou.
-    repo.reset_attempts(attacker_ip)
-        .await
-        .context("reset attempts")?;
-    let after_reset = repo
-        .check_rate_limit(attacker_ip)
-        .await
-        .context("check rate limit")?;
-    assert!(
-        !after_reset.is_locked(),
-        "resetting attempts must clear the lock"
-    );
-
-    pool.close().await;
     Ok(())
 }

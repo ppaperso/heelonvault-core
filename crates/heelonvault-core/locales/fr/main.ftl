@@ -101,8 +101,6 @@ url-details = Détails du contrôle de l'URL
 login-language-label = Langue
 login-language-fr = Français
 login-language-en = English
-login-greeting-empty = Connexion sécurisée
-login-greeting-hello = Bonjour, { $username }
 login-account-created = Compte créé, connectez-vous.
 login-error-username-required = Saisissez votre identifiant (username, nom affiché ou email) pour continuer.
 login-error-password-required = Saisissez votre mot de passe avant de vous connecter.
@@ -112,10 +110,6 @@ login-error-unavailable = Connexion indisponible pour le moment. Merci de patien
 login-error-interrupted = La tentative de connexion a été interrompue. Merci de patienter.
 login-error-retry-now = Vous pouvez réessayer maintenant.
 login-error-account-locked = Compte temporairement verrouillé. Nouvelle tentative dans { $seconds }s.
-login-password-strength-very-strong = Robustesse : très forte
-login-password-strength-strong = Robustesse : forte
-login-password-strength-medium = Robustesse : moyenne
-login-password-strength-weak = Robustesse : faible
 login-restore-dialog-title = Récupération de la base
 login-restore-description = Restaurez un export chiffré (.hvb) ou une sauvegarde automatique (.hvba) avec votre phrase de récupération.
 login-restore-file-label = Fichier de sauvegarde
@@ -141,7 +135,7 @@ login-restore-error-unsupported-version = Cette sauvegarde utilise un format que
 login-restore-error-no-account = Cette sauvegarde ne contient aucun compte.
 login-restore-error-multiple-accounts = Cette sauvegarde contient plusieurs comptes : la réinitialisation du mot de passe n'est possible que pour un coffre à compte unique.
 login-restore-error-inconsistent = Un coffre de cette sauvegarde ne s'ouvre pas avec la clé du compte. Rien n'a été modifié.
-login-restore-error-generic = La restauration a échoué : { $details }
+login-restore-error-generic = La restauration a échoué. Vérifiez le fichier et réessayez.
 login-restore-success-title = Restauration terminée
 login-restore-success-body = La base a été restaurée avec votre nouveau mot de passe. L'application va redémarrer.
 login-restore-warning-totp = La double authentification a été désactivée : réactivez-la depuis votre profil.
@@ -197,6 +191,9 @@ toast-totp-copied = Code TOTP copié (valable { $valid } s, effacement dans { $s
 toast-login-copied = Login copié (effacement dans { $seconds } s).
 toast-url-opened = Ouverture du navigateur…
 toast-url-opened-login-copied = Navigateur ouvert, login copié (effacement dans { $seconds } s).
+toast-url-open-rejected = Ce lien n'a pas été ouvert : seuls les liens HTTP(S) sans identifiants intégrés sont autorisés.
+toast-url-open-invalid = Ce lien n'a pas été ouvert : saisissez une adresse complète avec https://, par exemple https://example.fr.
+toast-url-open-credentials = Ce lien n'a pas été ouvert : retirez le nom d'utilisateur et le mot de passe intégrés à l'URL.
 
 add-edit-window-title-create = Nouveau secret
 add-edit-window-title-edit = Modifier le secret
@@ -665,9 +662,7 @@ profile-import-summary-body = Import CSV terminé.
 profile-import-summary-followup = Suivi manuel :
 profile-import-summary-item = Ligne { $row } : { $title } — { $reason }
 profile-import-summary-more = ... et { $count } de plus
-profile-import-error-body = Import CSV impossible :
-
-    { $error }
+profile-import-error-body = Import CSV impossible. Vérifiez le fichier et réessayez.
 
 profile-language-title = Langue de l'interface
 profile-language-subtitle = Appliquée immédiatement à toute l'interface
@@ -675,6 +670,7 @@ language-option-fr = Français
 language-option-en = Anglais
 main-list-unavailable-title = Liste indisponible
 main-list-unavailable-description = Impossible de charger les secrets pour le moment. Réessayez dans un instant.
+main-vault-operation-error-description = L'opération sur le coffre a échoué. Merci de réessayer.
 main-panic-tooltip = Fermeture d'urgence - Efface les données sensibles et ferme l'application
 main-panic-label = Urgence
 main-help-tooltip = Documentation en ligne
@@ -823,7 +819,7 @@ profile-pin-configure = Configurer…
 
 
 
-login-error-generic = Erreur : { $error }
+login-error-generic = Échec de la connexion. Merci de réessayer.
 
 ## Rapports d'audit signés et fermeture de la fenêtre
 main-close-busy-title = Opération en cours
@@ -867,8 +863,7 @@ main-vault-unavailable-description = Le coffre sélectionné n'est plus accessib
 add-edit-health-access = Accès données de santé
 add-edit-delete-tooltip = Supprimer ce secret
 add-edit-delete-button = Supprimer
-profile-import-preview-error = Impossible de lire l'aperçu du fichier CSV :
-    { $error }
+profile-import-preview-error = Impossible de lire l'aperçu du fichier CSV. Vérifiez le fichier et réessayez.
 profile-import-default-file-name = fichier CSV
 profile-import-preflight = Vérification : { $ready } prêt(s), { $review } à revoir
 pin-status-critical = PIN · { $minutes } min

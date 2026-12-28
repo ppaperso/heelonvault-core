@@ -23,6 +23,7 @@ use heelonvault_core::errors::AppError;
 use heelonvault_core::models::SecretItem;
 use heelonvault_core::services::crypto_service::CryptoServiceImpl;
 use heelonvault_core::services::secret_service::SecretService;
+use heelonvault_core::services::security_center::{UrlStatus, assess_url};
 use heelonvault_core::services::totp_entry::{self, TotpCode};
 use heelonvault_core::services::vault_service::VaultService;
 
@@ -34,6 +35,28 @@ pub(super) mod native_tests;
 /// Strength verdict, language-independent: the label is only translated for display.
 pub(super) fn is_weak_password(secret_value: &str) -> bool {
     heelonvault_core::services::security_center::is_weak_password(secret_value)
+}
+
+/// Return a normalized URL only when the OS browser handler is an appropriate target.
+/// In particular, never dispatch file, SMB or custom protocol handlers from vault data.
+fn validated_browser_url(raw: &str) -> Option<url::Url> {
+    let url = url::Url::parse(raw.trim()).ok()?;
+    if !matches!(url.scheme(), "http" | "https")
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return None;
+    }
+    Some(url)
+}
+
+fn browser_url_rejection_key(raw: &str) -> &'static str {
+    match assess_url(raw) {
+        UrlStatus::Invalid => "toast-url-open-invalid",
+        UrlStatus::Credentials => "toast-url-open-credentials",
+        _ => "toast-url-open-rejected",
+    }
 }
 
 /// SHA-256 of a secret value, used only to detect reused passwords during a list load.
@@ -1120,26 +1143,21 @@ fn render_secret_rows<TSecret, TVault>(
     let can_write = vault_state
         .map(|(_, _, can_write, _)| can_write)
         .unwrap_or(false);
-    let can_admin = vault_state
-        .map(|(_, _, _, can_admin)| can_admin)
-        .unwrap_or(false);
     for (original_rank, item) in items.into_iter().enumerate() {
         let is_duplicate = item.is_duplicate;
 
         // In multi-vault search mode the vault_state is None, so use
         // the per-item vault_access tuple instead.
-        let (item_shared, item_can_write, item_can_admin) = if vault_state.is_some() {
-            (shared_vault, can_write, can_admin)
+        let (item_shared, item_can_write) = if vault_state.is_some() {
+            (shared_vault, can_write)
         } else {
-            item.vault_access
+            (item.vault_access.0, item.vault_access.1)
         };
 
         let card_data = SecretRowData {
-            secret_id: item.secret_id,
             icon_name: item.icon_name.clone(),
             type_label: item.type_label.clone(),
             title: item.title.clone(),
-            created_at: item.created_at.clone(),
             login: item.login.clone(),
             url: item.url.clone(),
             has_secret: item.has_secret,
@@ -1153,8 +1171,6 @@ fn render_secret_rows<TSecret, TVault>(
             is_duplicate,
             is_incomplete: is_incomplete_row(item),
             is_shared_vault: item_shared,
-            can_edit: !item_shared || item_can_write,
-            can_delete: !item_shared || item_can_admin,
             vault_name: item.vault_name.clone(),
             category: item.category.clone(),
             tags: item.tags.clone(),
@@ -1403,6 +1419,12 @@ fn render_secret_rows<TSecret, TVault>(
             let toast_overlay_for_url = toast_overlay.clone();
             let parent_window_for_url = parent_window.clone();
             open_url_btn.connect_clicked(move |_| {
+                let Some(open_url) = validated_browser_url(&url_value) else {
+                    toast_overlay_for_url.add_toast(crate::ui::toast::plain(
+                        heelonvault_core::tr!(browser_url_rejection_key(&url_value)).as_str(),
+                    ));
+                    return;
+                };
                 let copied_login = !login_value_for_url.trim().is_empty()
                     && sensitive_clipboard::copy_sensitive(
                         &login_value_for_url,
@@ -1412,7 +1434,7 @@ fn render_secret_rows<TSecret, TVault>(
 
                 gtk4::show_uri(
                     Some(&parent_window_for_url),
-                    &url_value,
+                    open_url.as_str(),
                     gtk4::gdk::CURRENT_TIME,
                 );
                 let toast_message = if copied_login {
@@ -1668,6 +1690,37 @@ mod tests {
     fn an_open_session_copies_only_a_decrypted_secret() {
         assert_eq!(copy_decision(true, true), CopyDecision::Copy);
         assert_eq!(copy_decision(false, true), CopyDecision::Failed);
+    }
+
+    #[test]
+    fn browser_urls_are_limited_to_http_and_https() {
+        assert!(validated_browser_url("https://example.fr/path?q=1").is_some());
+        assert!(validated_browser_url("http://example.fr").is_some());
+        assert_eq!(
+            browser_url_rejection_key("example.fr"),
+            "toast-url-open-invalid"
+        );
+        assert_eq!(
+            browser_url_rejection_key("https://user:password@example.fr"),
+            "toast-url-open-credentials"
+        );
+        assert_eq!(
+            browser_url_rejection_key("file:///etc/passwd"),
+            "toast-url-open-rejected"
+        );
+        for raw in [
+            "",
+            "not a URL",
+            "example.fr",
+            "file:///etc/passwd",
+            "smb://server/share",
+            "javascript:alert(1)",
+            "custom://open",
+            "https://user:password@example.fr",
+            "https://",
+        ] {
+            assert!(validated_browser_url(raw).is_none(), "accepted {raw:?}");
+        }
     }
 
     fn row_for_test(kind: SecretKind, has_secret: bool, login: &str, url: &str) -> SecretRowView {
