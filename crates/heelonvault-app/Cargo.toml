@@ -1,12 +1,12 @@
 [package]
 name = "heelonvault-app"
 version = "4.0.0"
-edition = "2024"
-rust-version = "1.98"
-authors = ["ppaperso <ppaperso@users.noreply.github.com>"]
-license = "Apache-2.0"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
 description = "HeelonVault — Binaire GTK4/Libadwaita"
-repository = "https://github.com/ppaperso/heelonvault-core"
+repository.workspace = true
 
 [[bin]]
 name = "heelonvault"
@@ -21,19 +21,19 @@ heelonvault-url-check = { path = "../heelonvault-url-check" }
 # Ces crates sont aussi dans heelonvault-core mais Cargo n'exporte pas
 # les transitive deps — le binaire doit les déclarer explicitement.
 sqlx    = { path = "../sqlx-shim" }
-secrecy = "0.10"
-uuid    = { version = "1.16", features = ["serde", "v4"] }
+secrecy.workspace = true
+uuid.workspace = true
 directories   = "6.0"
 
 # --- Dépendances directes de ui/ (ui/ est dans heelonvault-app depuis Phase 5a) ---
-getrandom  = "0.4"
-hex        = "0.4"
-sha2       = "0.11"
-zeroize    = "1.8"
-serde      = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-time       = { version = "0.3", features = ["serde", "formatting", "parsing"] }
-url        = "2.5"
+getrandom.workspace = true
+hex.workspace = true
+sha2.workspace = true
+zeroize.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+time.workspace = true
+url.workspace = true
 reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 semver = "1.0"
 
@@ -46,14 +46,22 @@ gio        = "0.22"
 # anyhow : uniquement dans main.rs pour la glue de haut niveau.
 # thiserror reste dans heelonvault-core pour les types de bibliothèque.
 anyhow = "1.0"
-tokio  = { version = "1.44", features = ["macros", "rt-multi-thread"] }
+# Features declared explicitly: the binary uses tokio::sync (oneshot),
+# tokio::net, tokio::io and tokio::time directly and must not rely on
+# transitive feature unification with heelonvault-core / heelonvault-url-check.
+tokio = { workspace = true, features = [
+    "macros", "rt-multi-thread", "sync", "net", "io-util", "time"
+] }
 
 # --- Instrumentation ---
-tracing = "0.1"
+tracing.workspace = true
 # Initialisation du système de logs : uniquement dans le binaire, jamais dans
 # une bibliothèque.
 tracing-appender    = "0.2"
-tracing-subscriber  = { version = "0.3", features = ["env-filter", "fmt", "json", "time"] }
+# `json` est utilisé (fmt .json()) ; la feature `time` a été retirée : le timer
+# est une implémentation custom de FormatTime via GLib (ui::local_time), et le
+# trait FormatTime n'est pas derrière cette feature.
+tracing-subscriber  = { workspace = true, features = ["env-filter", "fmt", "json"] }
 
 [build-dependencies]
 # Compilation des ressources GTK GLib (gresources.xml → .gresource)

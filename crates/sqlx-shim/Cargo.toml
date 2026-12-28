@@ -1,11 +1,17 @@
 [package]
 name = "sqlx"
 version = "0.9.0"
-edition = "2024"
-rust-version = "1.98"
+edition.workspace = true
+rust-version.workspace = true
 license = "MIT OR Apache-2.0"
 publish = false
 
 [dependencies]
-sqlx-core = { version = "0.9.1", default-features = false, features = ["_rt-tokio", "_tls-rustls-ring-webpki", "migrate", "time", "uuid"] }
+# Local-first vault: SQLite only, so no TLS backend feature (_tls-rustls-ring-webpki
+# was removed: it only pulled rustls/ring/webpki-roots into the graph).
+# Keep sqlx-core/sqlx-sqlite requirements aligned with the upstream `sqlx`
+# version used by heelonvault-core: both facades must resolve to the SAME
+# sqlx-core/sqlx-sqlite build, otherwise their types become incompatible
+# across the core/app boundary (enforced at compile time).
+sqlx-core = { version = "0.9.1", default-features = false, features = ["_rt-tokio", "migrate", "time", "uuid"] }
 sqlx-sqlite = { version = "0.9.1", default-features = false, features = ["bundled", "migrate", "time", "uuid"] }

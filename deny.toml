@@ -48,8 +48,6 @@ skip = [
   { name = "base64",            reason = "sqlx-core 0.9 → base64 0.22 ; reqwest/heelonvault-core → base64 0.23" },
   # fluent-templates et sqlx utilisent des séries flume incompatibles
   { name = "flume",             reason = "fluent-templates → 0.11, sqlx → 0.12 ; migration upstream en attente" },
-  # ring utilise encore 0.2 ; rand/uuid/tempfile utilisent 0.4
-  { name = "getrandom",         reason = "ring sur 0.2 ; rand/uuid/tempfile sur 0.4 — séries incompatibles" },
   # hashbrown : split de version dans l'écosystème indexmap/hashbrown
   { name = "hashbrown",         reason = "split de version dans l'écosystème indexmap/hashbrown" },
   # image/png → miniz_oxide 0.8 (direct) ; png → flate2 → miniz_oxide 0.9
