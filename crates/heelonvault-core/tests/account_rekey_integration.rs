@@ -6,6 +6,9 @@
 //! Account key: bootstrap, legacy migration, password change and backup recovery. Every scenario
 //! checks that each secret, the TOTP secret and the recovery phrase still open the account.
 
+#[path = "support/legacy.rs"]
+mod legacy;
+
 use anyhow::Context as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -18,20 +21,17 @@ use heelonvault_core::repositories::user_repository::{
     SqlxUserRepository, UserKeyMaterialRepository, UserRepository,
 };
 use heelonvault_core::repositories::vault_repository::{SqlxVaultRepository, VaultRepository};
+use heelonvault_core::services::aad::{AadContext, SecretRef, open_blob, seal_blob};
 use heelonvault_core::services::account_key::{ensure_recovery_key, open_with_recovery_phrase};
 use heelonvault_core::services::admin_service::bootstrap_first_admin_with_recovery;
 use heelonvault_core::services::auth_service::{
     AuthService, AuthServiceImpl, PasswordEnvelope, decode_password_envelope,
 };
 use heelonvault_core::services::backup_service::{BackupService, BackupServiceImpl};
-use heelonvault_core::services::crypto_service::{
-    CryptoService, CryptoServiceImpl, KdfConfig, encode_envelope,
-};
+use heelonvault_core::services::crypto_service::{CryptoServiceImpl, KdfConfig};
 use heelonvault_core::services::recovery_service::reset_master_password_from_backup;
 use heelonvault_core::services::user_service::{UserService, UserServiceImpl};
-use heelonvault_core::services::vault_service::{
-    VaultKeyEnvelopeRepository, deserialize_vault_key_envelope, serialize_vault_key_envelope,
-};
+use heelonvault_core::services::vault_service::VaultKeyEnvelopeRepository;
 use secrecy::{ExposeSecret, SecretBox, SecretString};
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
@@ -102,20 +102,43 @@ async fn open_pool(path: &Path) -> anyhow::Result<SqlitePool> {
     Ok(pool)
 }
 
-async fn encrypt_with(key: &[u8], plaintext: &[u8]) -> anyhow::Result<SecretBox<Vec<u8>>> {
-    let payload = fast_crypto()
-        .encrypt(
-            &SecretBox::new(Box::new(plaintext.to_vec())),
-            &SecretBox::new(Box::new(key.to_vec())),
-        )
-        .await
-        .context("encrypt")?;
-    Ok(serialize_vault_key_envelope(&payload))
+/// How a fixture stores its encrypted values.
+#[derive(Clone, Copy)]
+enum Format {
+    /// As older versions did, without a record context.
+    Unbound,
+    Bound,
 }
 
-async fn decrypt_with(key: &SecretBox<Vec<u8>>, blob: &SecretBox<Vec<u8>>) -> Option<Vec<u8>> {
-    let payload = deserialize_vault_key_envelope(blob).ok()?;
-    let plaintext = fast_crypto().decrypt(&payload, key).await.ok()?;
+impl Format {
+    async fn encrypt(
+        self,
+        key: &[u8],
+        plaintext: &[u8],
+        aad: &AadContext,
+    ) -> anyhow::Result<SecretBox<Vec<u8>>> {
+        match self {
+            Self::Unbound => legacy::unbound_blob(key, plaintext),
+            Self::Bound => seal_blob(
+                &fast_crypto(),
+                &SecretBox::new(Box::new(key.to_vec())),
+                &SecretBox::new(Box::new(plaintext.to_vec())),
+                aad,
+            )
+            .await
+            .context("encrypt"),
+        }
+    }
+}
+
+async fn decrypt_with(
+    key: &SecretBox<Vec<u8>>,
+    blob: &SecretBox<Vec<u8>>,
+    aad: &AadContext,
+) -> Option<Vec<u8>> {
+    let plaintext = open_blob(&fast_crypto(), key, blob.expose_secret(), aad)
+        .await
+        .ok()?;
     Some(plaintext.expose_secret().clone())
 }
 
@@ -124,6 +147,7 @@ async fn populate(
     pool: &SqlitePool,
     user_id: Uuid,
     key: &[u8],
+    format: Format,
 ) -> anyhow::Result<(Uuid, Vec<(Uuid, Vec<u8>)>)> {
     let vault_id = Uuid::new_v4();
     SqlxVaultRepository::new(pool.clone())
@@ -133,7 +157,13 @@ async fn populate(
                 owner_user_id: user_id,
                 name: "Perso".to_string(),
             },
-            encrypt_with(key, &VAULT_KEY).await?,
+            format
+                .encrypt(
+                    key,
+                    &VAULT_KEY,
+                    &AadContext::vault_key_envelope(vault_id, user_id),
+                )
+                .await?,
         )
         .await
         .context("vault")?;
@@ -160,19 +190,17 @@ async fn populate(
             secret_blob: SecretBox::new(Box::new(Vec::new())),
             deleted_at: None,
         };
+        let aad = AadContext::secret_blob(SecretRef::from(&item), storage);
         secret_repo
-            .insert_secret_blob(&item, encrypt_with(&VAULT_KEY, &plaintext).await?)
+            .insert_secret_blob(&item, format.encrypt(&VAULT_KEY, &plaintext, &aad).await?)
             .await
             .context("secret")?;
         secrets.push((item.id, plaintext));
     }
 
-    set_totp_secret(
-        pool,
-        user_id,
-        &encrypt_with(key, TOTP_BASE32.as_bytes()).await?,
-    )
-    .await?;
+    let aad = AadContext::totp_secret(user_id);
+    let totp = format.encrypt(key, TOTP_BASE32.as_bytes(), &aad).await?;
+    set_totp_secret(pool, user_id, &totp).await?;
     Ok((vault_id, secrets))
 }
 
@@ -214,7 +242,7 @@ async fn seed_account_key() -> anyhow::Result<Seed> {
     .context("bootstrap")?;
 
     let key = boot.master_key.expose_secret().clone();
-    let (vault_id, secrets) = populate(&pool, boot.user_id, &key).await?;
+    let (vault_id, secrets) = populate(&pool, boot.user_id, &key, Format::Bound).await?;
     pool.close().await;
     Ok(Seed {
         dir,
@@ -265,15 +293,12 @@ async fn seed_legacy() -> anyhow::Result<Seed> {
         .generate_recovery_key()
         .context("recovery phrase")?
         .recovery_phrase;
-    let phrase_payload = fast_crypto()
-        .encrypt(
-            &SecretBox::new(Box::new(phrase.expose_secret().as_bytes().to_vec())),
-            &master_key,
-        )
-        .await
-        .context("encrypt phrase")?;
+    let stored_phrase = legacy::unbound_versioned(
+        master_key.expose_secret(),
+        phrase.expose_secret().as_bytes(),
+    )?;
     user_repo
-        .set_recovery_phrase_envelope(user_id, encode_envelope(&phrase_payload))
+        .set_recovery_phrase_envelope(user_id, stored_phrase)
         .await
         .context("phrase envelope")?;
     user_repo
@@ -287,7 +312,7 @@ async fn seed_legacy() -> anyhow::Result<Seed> {
         .context("verifier")?;
 
     let key = master_key.expose_secret().clone();
-    let (vault_id, secrets) = populate(&pool, user_id, &key).await?;
+    let (vault_id, secrets) = populate(&pool, user_id, &key, Format::Unbound).await?;
     pool.close().await;
     Ok(Seed {
         dir,
@@ -338,6 +363,7 @@ async fn logged_in_auth(
     let auth = Arc::new(AuthServiceImpl::new(fast_crypto()));
     auth.upsert_password_envelope(
         USERNAME,
+        user_id,
         SecretBox::new(Box::new(stored_password_envelope(pool, user_id).await?)),
     )
     .await
@@ -397,9 +423,13 @@ async fn assert_vault_opens(
         .await
         .context("query vault")?
         .context("vault envelope")?;
-    let vault_key = decrypt_with(key, &vault_envelope)
-        .await
-        .context("vault must open with the session key")?;
+    let vault_key = decrypt_with(
+        key,
+        &vault_envelope,
+        &AadContext::vault_key_envelope(seed.vault_id, seed.user_id),
+    )
+    .await
+    .context("vault must open with the session key")?;
     assert_eq!(vault_key, VAULT_KEY.to_vec());
 
     let vault_key = SecretBox::new(Box::new(vault_key));
@@ -413,8 +443,11 @@ async fn assert_vault_opens(
             .iter()
             .find(|item| item.id == *secret_id)
             .context("secret present")?;
+        let aad = AadContext::secret_blob(SecretRef::from(item), item.blob_storage);
         assert_eq!(
-            decrypt_with(&vault_key, &item.secret_blob).await.as_ref(),
+            decrypt_with(&vault_key, &item.secret_blob, &aad)
+                .await
+                .as_ref(),
             Some(plaintext),
             "secret {secret_id} must decrypt"
         );
@@ -426,7 +459,7 @@ async fn assert_vault_opens(
         .context("query totp")?
         .context("2FA stays enabled")?;
     assert_eq!(
-        decrypt_with(key, &totp).await,
+        decrypt_with(key, &totp, &AadContext::totp_secret(seed.user_id)).await,
         Some(TOTP_BASE32.as_bytes().to_vec()),
         "2FA login must keep working"
     );
@@ -447,9 +480,10 @@ async fn assert_account_readable(
         .await
         .context("query recovery key")?
         .context("recovery key envelope")?;
-    let recovered = open_with_recovery_phrase(&fast_crypto(), &seed.recovery_phrase, &sealed)
-        .await
-        .context("the recovery phrase must open the account key")?;
+    let recovered =
+        open_with_recovery_phrase(&fast_crypto(), seed.user_id, &seed.recovery_phrase, &sealed)
+            .await
+            .context("the recovery phrase must open the account key")?;
     assert_eq!(recovered.expose_secret(), key.expose_secret());
     assert!(
         user_repo
@@ -786,7 +820,7 @@ async fn vault_not_opening_with_the_legacy_key_aborts_the_migration() -> anyhow:
                 owner_user_id: seed.user_id,
                 name: "Corrupted".to_string(),
             },
-            encrypt_with(&[3; 32], &VAULT_KEY).await?,
+            legacy::unbound_blob(&[3; 32], &VAULT_KEY)?,
         )
         .await
         .context("foreign vault")?;
@@ -815,7 +849,7 @@ async fn stale_totp_secret_is_cleared_during_migration() -> anyhow::Result<()> {
     set_totp_secret(
         &pool,
         seed.user_id,
-        &encrypt_with(&[9; 32], TOTP_BASE32.as_bytes()).await?,
+        &legacy::unbound_blob(&[9; 32], TOTP_BASE32.as_bytes())?,
     )
     .await?;
     let service = user_service(&pool, logged_in_auth(&pool, seed.user_id).await?);
@@ -842,15 +876,9 @@ async fn migration_without_a_readable_phrase_is_fixed_by_the_next_export() -> an
     let seed = seed_legacy().await?;
     let pool = open_pool(&seed.db_path).await?;
     let user_repo = SqlxUserRepository::new(pool.clone());
-    let stale = fast_crypto()
-        .encrypt(
-            &SecretBox::new(Box::new(b"not the phrase".to_vec())),
-            &SecretBox::new(Box::new(vec![5; 32])),
-        )
-        .await
-        .context("encrypt")?;
+    let stale = legacy::unbound_versioned(&[5; 32], b"not the phrase")?;
     user_repo
-        .set_recovery_phrase_envelope(seed.user_id, encode_envelope(&stale))
+        .set_recovery_phrase_envelope(seed.user_id, stale)
         .await
         .context("stale phrase envelope")?;
     let service = user_service(&pool, logged_in_auth(&pool, seed.user_id).await?);

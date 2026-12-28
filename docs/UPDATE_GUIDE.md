@@ -91,6 +91,28 @@ traités lors de la connexion de leur propriétaire.
   sauvegarde faite avant la mise à jour (voir
   [Revenir à la version précédente](#revenir-à-la-version-précédente)).
 
+### Format des données chiffrées
+
+Les versions antérieures chiffraient chaque valeur sans enregistrer son
+emplacement. La première connexion après la mise à jour les convertit ; une
+sauvegarde automatique peut suivre. Votre mot de passe maître et votre phrase de
+récupération ne changent pas, et les sauvegardes existantes restent lisibles.
+
+- Une version antérieure **ne peut plus ouvrir** une base convertie. Pour
+  revenir en arrière, restaurez la sauvegarde faite avant la mise à jour (voir
+  [Revenir à la version précédente](#revenir-à-la-version-précédente)).
+- Supprimez les anciennes copies de la base devenues inutiles : elles restent à
+  l'ancien format.
+- Si une base contient plusieurs comptes, chacun est converti à la connexion de
+  son propriétaire. Un compte encore au format le plus ancien (clé maître
+  dérivée du mot de passe) dans une base multi-comptes garde toutefois son
+  enveloppe d'origine : ses valeurs sont liées et revérifiées à chaque
+  connexion, sans passage à une clé de compte.
+- Une enveloppe de récupération au format v1 reste utilisable avec votre
+  phrase, mais n'est convertie au nouveau format que lorsque vous la
+  ressaisissez (réinitialisation par le parcours de récupération, ou export de
+  sauvegarde après vérification de la phrase).
+
 ### Secrets TOTP des anciennes versions de développement
 
 Les premières versions de développement pouvaient sceller un secret TOTP de

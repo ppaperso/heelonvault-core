@@ -12,8 +12,9 @@ use zeroize::Zeroize;
 
 use crate::errors::AppError;
 use crate::models::{PasswordKind, SecretItem, SecretType};
-use crate::services::crypto_service::{CryptoService, CryptoServiceImpl};
-use crate::services::secret_service::{SecretService, decode_secret_payload};
+use crate::services::aad::{AadContext, SecretRef, open_blob};
+use crate::services::crypto_service::CryptoServiceImpl;
+use crate::services::secret_service::SecretService;
 use crate::services::vault_service::VaultService;
 
 const APP_TERMS: &[&str] = &[
@@ -384,10 +385,9 @@ where
             let mut findings = metadata_findings(&item, now);
             let kind = password_kind(&item);
             if matches!(item.secret_type, SecretType::Password) {
-                let decrypted = match decode_secret_payload(&item.secret_blob) {
-                    Ok(payload) => crypto.decrypt(&payload, &key).await,
-                    Err(error) => Err(error),
-                };
+                let aad = AadContext::secret_blob(SecretRef::from(&item), item.blob_storage);
+                let decrypted =
+                    open_blob(&crypto, &key, item.secret_blob.expose_secret(), &aad).await;
                 match decrypted {
                     Ok(value) => match std::str::from_utf8(value.expose_secret()) {
                         Ok(text) if !text.is_empty() => {

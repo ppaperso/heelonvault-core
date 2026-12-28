@@ -594,7 +594,7 @@ mod tests {
 
     use super::{
         BackupService, BackupServiceImpl, HVB_DEFAULT_M_COST_KIB, HVB_DEFAULT_P_COST,
-        HVB_DEFAULT_T_COST, HVB_KDF_NAME, HVB_PREFIX_LEN, HvbHeaderV2, RECOVERY_SALT_LEN,
+        HVB_DEFAULT_T_COST, HVB_KDF_NAME, HvbHeaderV2, RECOVERY_SALT_LEN,
         RECOVERY_VERIFIER_TAG_LEN,
     };
 
@@ -876,9 +876,13 @@ mod tests {
         let Ok(mut bytes) = fs::read(&backup_path) else {
             return;
         };
-        // Flip a byte inside the JSON header, which AES-GCM covers through AAD.
-        let header_byte = HVB_PREFIX_LEN + 4;
-        bytes[header_byte] ^= 0x20;
+        // Change a value and keep the JSON valid: only the AAD of the payload can tell.
+        let field = br#""plaintext_size":"#;
+        let Some(position) = bytes.windows(field.len()).position(|part| part == field) else {
+            return;
+        };
+        bytes[position + field.len()] ^= 0x01;
+        assert!(BackupServiceImpl::split_hvb_container(&bytes).is_ok());
         assert!(fs::write(&backup_path, bytes.as_slice()).is_ok());
 
         let result = service.import_hvb_with_recovery_key(
@@ -887,7 +891,12 @@ mod tests {
             &restored_path,
         );
         assert!(
-            result.is_err(),
+            matches!(
+                result,
+                Err(AppError::Recovery(
+                    RecoveryFailure::WrongPhraseOrAlteredFile
+                ))
+            ),
             "an altered header must fail authentication"
         );
     }

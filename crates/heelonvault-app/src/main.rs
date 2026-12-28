@@ -1365,7 +1365,7 @@ async fn ensure_privileged_account_context_initialized(
     pool: &SqlitePool,
     auth_service: &Arc<AuthServiceImpl<CryptoServiceImpl>>,
 ) -> Result<()> {
-    let (_privileged_user_id, privileged_username, password_envelope): (
+    let (privileged_user_id, privileged_username, password_envelope): (
         Uuid,
         String,
         Option<Vec<u8>>,
@@ -1403,6 +1403,7 @@ async fn ensure_privileged_account_context_initialized(
         auth_service
             .upsert_password_envelope(
                 privileged_username.as_str(),
+                privileged_user_id,
                 SecretBox::new(Box::new(envelope)),
             )
             .await
@@ -1429,10 +1430,11 @@ async fn load_password_envelopes_from_db(
         .await
         .map_err(|error| anyhow!("failed to list password envelopes: {error}"))?;
 
-    for (username, envelope) in &envelopes {
+    for (user_id, username, envelope) in &envelopes {
         auth_service
             .upsert_password_envelope(
                 username.as_str(),
+                *user_id,
                 SecretBox::new(Box::new(envelope.clone())),
             )
             .await

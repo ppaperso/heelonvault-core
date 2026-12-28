@@ -7,10 +7,21 @@
 //! Verifies that data cannot be tampered with without detection.
 
 use anyhow::Context as _;
+use heelonvault_core::models::BlobStorage;
+use heelonvault_core::services::aad::{AadContext, SecretRef};
 use heelonvault_core::services::crypto_service::{
     CryptoService, CryptoServiceImpl, EncryptedPayload, NONCE_LEN, decode_envelope, encode_envelope,
 };
 use secrecy::{ExposeSecret, SecretBox};
+use uuid::Uuid;
+
+/// The context of a secret value, as `SecretService` uses it.
+fn context() -> AadContext {
+    AadContext::secret_blob(
+        SecretRef::new(Uuid::from_u128(0x51), Uuid::from_u128(0x52)),
+        BlobStorage::Inline,
+    )
+}
 
 // ============================================================================
 // Catégorie 4 : Tests d'intégrité des données
@@ -27,10 +38,16 @@ async fn test_aes_gcm_authentication() -> anyhow::Result<()> {
     let plaintext = SecretBox::new(Box::new(b"test message".to_vec()));
 
     // Chiffrer
-    let payload = service.encrypt(&plaintext, &key).await.context("encrypt")?;
+    let payload = service
+        .encrypt_with_aad(&plaintext, &key, &context())
+        .await
+        .context("encrypt")?;
 
     // Déchiffrer avec la bonne clé - devrait réussir
-    let decrypted = service.decrypt(&payload, &key).await.context("decrypt")?;
+    let decrypted = service
+        .decrypt_with_aad(&payload, &key, &context())
+        .await
+        .context("decrypt")?;
     assert_eq!(
         decrypted.expose_secret(),
         plaintext.expose_secret(),
@@ -46,7 +63,7 @@ async fn test_aes_gcm_authentication() -> anyhow::Result<()> {
     };
 
     // Déchiffrer avec la clé mais ciphertext corrompu - devrait échouer
-    let result = service.decrypt(&corrupted, &key).await;
+    let result = service.decrypt_with_aad(&corrupted, &key, &context()).await;
     assert!(
         result.is_err(),
         "Should fail to decrypt corrupted ciphertext. AES-GCM authentication failed!"
@@ -61,7 +78,10 @@ async fn test_aes_gcm_authentication_multiple_bits() -> anyhow::Result<()> {
     let plaintext = SecretBox::new(Box::new(b"test message for multiple bit flips".to_vec()));
 
     // Chiffrer
-    let payload = service.encrypt(&plaintext, &key).await.context("encrypt")?;
+    let payload = service
+        .encrypt_with_aad(&plaintext, &key, &context())
+        .await
+        .context("encrypt")?;
 
     // Modifier plusieurs bits (EncryptedPayload n'est pas Clone : on reconstruit manuellement)
     let mut ciphertext = payload.ciphertext.expose_secret().clone();
@@ -76,7 +96,7 @@ async fn test_aes_gcm_authentication_multiple_bits() -> anyhow::Result<()> {
     };
 
     // Devrait échouer
-    let result = service.decrypt(&corrupted, &key).await;
+    let result = service.decrypt_with_aad(&corrupted, &key, &context()).await;
     assert!(
         result.is_err(),
         "Should fail to decrypt with multiple bit flips"
@@ -93,12 +113,12 @@ async fn test_aes_gcm_different_keys_same_ciphertext_fails() -> anyhow::Result<(
 
     // Chiffrer avec key_1
     let payload = service
-        .encrypt(&plaintext, &key_1)
+        .encrypt_with_aad(&plaintext, &key_1, &context())
         .await
         .context("encrypt")?;
 
     // Tenter de déchiffrer avec key_2 - devrait échouer
-    let result = service.decrypt(&payload, &key_2).await;
+    let result = service.decrypt_with_aad(&payload, &key_2, &context()).await;
     assert!(result.is_err(), "Should fail to decrypt with wrong key");
     Ok(())
 }
@@ -111,7 +131,10 @@ async fn test_aes_gcm_nonce_uniqueness_for_many_encryptions() -> anyhow::Result<
     let mut nonces = Vec::new();
     for i in 0..1000 {
         let plaintext = SecretBox::new(Box::new(format!("message {}", i).as_bytes().to_vec()));
-        let payload = service.encrypt(&plaintext, &key).await.context("encrypt")?;
+        let payload = service
+            .encrypt_with_aad(&plaintext, &key, &context())
+            .await
+            .context("encrypt")?;
         nonces.push(payload.nonce);
     }
 
@@ -135,7 +158,10 @@ async fn test_aes_gcm_empty_plaintext() -> anyhow::Result<()> {
     let plaintext = SecretBox::new(Box::new(Vec::new()));
 
     // Chiffrer un plaintext vide
-    let payload = service.encrypt(&plaintext, &key).await.context("encrypt")?;
+    let payload = service
+        .encrypt_with_aad(&plaintext, &key, &context())
+        .await
+        .context("encrypt")?;
 
     // Vérifier que le nonce est toujours présent
     assert_eq!(
@@ -145,7 +171,10 @@ async fn test_aes_gcm_empty_plaintext() -> anyhow::Result<()> {
     );
 
     // Déchiffrer
-    let decrypted = service.decrypt(&payload, &key).await.context("decrypt")?;
+    let decrypted = service
+        .decrypt_with_aad(&payload, &key, &context())
+        .await
+        .context("decrypt")?;
     assert_eq!(
         decrypted.expose_secret(),
         plaintext.expose_secret(),
@@ -164,7 +193,10 @@ async fn test_aes_gcm_large_plaintext() -> anyhow::Result<()> {
     let plaintext = SecretBox::new(Box::new(large_plaintext.clone()));
 
     // Chiffrer
-    let payload = service.encrypt(&plaintext, &key).await.context("encrypt")?;
+    let payload = service
+        .encrypt_with_aad(&plaintext, &key, &context())
+        .await
+        .context("encrypt")?;
 
     // Vérifier que le ciphertext a à peu près la même taille
     let ciphertext_len = payload.ciphertext.expose_secret().len();
@@ -174,7 +206,10 @@ async fn test_aes_gcm_large_plaintext() -> anyhow::Result<()> {
     );
 
     // Déchiffrer
-    let decrypted = service.decrypt(&payload, &key).await.context("decrypt")?;
+    let decrypted = service
+        .decrypt_with_aad(&payload, &key, &context())
+        .await
+        .context("decrypt")?;
     assert_eq!(
         decrypted.expose_secret(),
         &large_plaintext,
@@ -271,7 +306,10 @@ async fn test_envelope_roundtrip() -> anyhow::Result<()> {
     let plaintext = SecretBox::new(Box::new(b"roundtrip test message".to_vec()));
 
     // Chiffrer
-    let payload = service.encrypt(&plaintext, &key).await.context("encrypt")?;
+    let payload = service
+        .encrypt_with_aad(&plaintext, &key, &context())
+        .await
+        .context("encrypt")?;
 
     // Encoder
     let envelope = encode_envelope(&payload);
@@ -287,7 +325,10 @@ async fn test_envelope_roundtrip() -> anyhow::Result<()> {
     );
 
     // Déchiffrer
-    let decrypted = service.decrypt(&decoded, &key).await.context("decrypt")?;
+    let decrypted = service
+        .decrypt_with_aad(&decoded, &key, &context())
+        .await
+        .context("decrypt")?;
     assert_eq!(
         decrypted.expose_secret(),
         plaintext.expose_secret(),
@@ -321,7 +362,9 @@ async fn test_corrupted_envelope_structure() {
         // Essayer de déchiffrer avec la mauvaise clé
         let service = CryptoServiceImpl::with_defaults();
         let wrong_key = SecretBox::new(Box::new(vec![0u8; 32]));
-        let decrypt_result = service.decrypt(&decoded, &wrong_key).await;
+        let decrypt_result = service
+            .decrypt_with_aad(&decoded, &wrong_key, &context())
+            .await;
         assert!(
             decrypt_result.is_err(),
             "Should fail to decrypt with corrupted nonce"
@@ -342,7 +385,10 @@ async fn test_encryption_same_input_produces_different_output() -> anyhow::Resul
 
     let mut ciphertexts = Vec::new();
     for _ in 0..100 {
-        let payload = service.encrypt(&plaintext, &key).await.context("encrypt")?;
+        let payload = service
+            .encrypt_with_aad(&plaintext, &key, &context())
+            .await
+            .context("encrypt")?;
         ciphertexts.push(payload.ciphertext.expose_secret().clone());
     }
 
@@ -366,7 +412,10 @@ async fn test_authentication_tag_integrity() -> anyhow::Result<()> {
     let key = SecretBox::new(Box::new(vec![0x42; 32]));
     let plaintext = SecretBox::new(Box::new(b"authentication test".to_vec()));
 
-    let payload = service.encrypt(&plaintext, &key).await.context("encrypt")?;
+    let payload = service
+        .encrypt_with_aad(&plaintext, &key, &context())
+        .await
+        .context("encrypt")?;
     let ciphertext = payload.ciphertext.expose_secret().clone();
 
     // Le tag d'authentification fait partie du ciphertext (16 octets à la fin)
@@ -390,7 +439,9 @@ async fn test_authentication_tag_integrity() -> anyhow::Result<()> {
     };
 
     // Devrait échouer
-    let result = service.decrypt(&corrupted_payload, &key).await;
+    let result = service
+        .decrypt_with_aad(&corrupted_payload, &key, &context())
+        .await;
     assert!(
         result.is_err(),
         "Should fail to decrypt with corrupted auth tag"

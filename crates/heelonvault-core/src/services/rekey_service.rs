@@ -10,14 +10,12 @@ use crate::repositories::vault_repository::{
     MasterKeyRotationRepository, UserEnvelopeChange, UserKeyMaterialUpdate, VaultEnvelopeUpdate,
     VaultRepository, VaultShareEnvelopeUpdate,
 };
+use crate::services::aad::{AadContext, SecretRef, open_blob, seal_blob};
 use crate::services::account_key::{generate_account_key, seal_with_recovery_phrase};
 use crate::services::auth_service::{PasswordEnvelope, encode_password_envelope, wrap_account_key};
-use crate::services::crypto_service::{
-    CryptoService, EncryptedPayload, decode_envelope, encode_envelope,
-};
-use crate::services::vault_service::{
-    VaultKeyEnvelopeRepository, deserialize_vault_key_envelope, serialize_vault_key_envelope,
-};
+use crate::services::crypto_service::CryptoService;
+use crate::services::record_binding::{bind_account_records, vault_key_context};
+use crate::services::vault_service::VaultKeyEnvelopeRepository;
 
 pub struct RekeyRepositories<'a, U, V, E, S> {
     pub users: &'a U,
@@ -60,32 +58,9 @@ struct UnwrappedVault {
     vault_key: SecretBox<Vec<u8>>,
 }
 
-#[derive(Clone, Copy)]
-enum BlobFormat {
-    /// `version || nonce || ciphertext` (legacy recovery phrase envelope).
-    Versioned,
-    /// `nonce || ciphertext` (vault keys, TOTP secret, secret blobs).
-    NonceCiphertext,
-}
-
-impl BlobFormat {
-    fn decode(self, bytes: &SecretBox<Vec<u8>>) -> Result<EncryptedPayload, AppError> {
-        match self {
-            Self::Versioned => decode_envelope(bytes.expose_secret()),
-            Self::NonceCiphertext => deserialize_vault_key_envelope(bytes),
-        }
-    }
-
-    fn encode(self, payload: &EncryptedPayload) -> SecretBox<Vec<u8>> {
-        match self {
-            Self::Versioned => encode_envelope(payload),
-            Self::NonceCiphertext => serialize_vault_key_envelope(payload),
-        }
-    }
-}
-
 /// Moves a legacy account to a random account key protected by `password`. Vault keys, the TOTP
-/// secret and the recovery material are rewrapped in one transaction; secrets are not rewritten.
+/// secret and the recovery material are rewrapped in one transaction. Secrets are only rewritten
+/// to bind those that predate `services::aad` to their record.
 pub async fn migrate_to_account_key<U, V, E, S, C>(
     repos: RekeyRepositories<'_, U, V, E, S>,
     crypto: &C,
@@ -102,7 +77,7 @@ where
     C: CryptoService + Send + Sync,
 {
     let account_key = generate_account_key()?;
-    let envelope = wrap_account_key(crypto, password, &account_key).await?;
+    let envelope = wrap_account_key(crypto, user_id, password, &account_key).await?;
     rewrap_account(
         repos,
         crypto,
@@ -149,8 +124,9 @@ where
     .await
 }
 
-/// New password for an account-key account. The account key does not change, so only the
-/// password envelope is rewritten; every vault must open with `account_key` first.
+/// New password for an account-key account, or the same one to move it to the envelope that
+/// requires bound records. The account key does not change, so only the password envelope is
+/// rewritten; every value is bound and every vault must open with `account_key` first.
 pub async fn replace_password<U, V, E, S, C>(
     repos: RekeyRepositories<'_, U, V, E, S>,
     crypto: &C,
@@ -165,13 +141,15 @@ where
     S: SecretRepository + Send + Sync,
     C: CryptoService + Send + Sync,
 {
+    bind_account_records(repos.users, repos.vaults, crypto, user_id, account_key).await?;
     let (vaults, vaults_without_key) =
-        unwrap_accessible_vaults(&repos, crypto, user_id, account_key).await?;
+        unwrap_vaults(repos.vaults, crypto, user_id, account_key).await?;
     let (secrets_readable, secrets_unreadable) =
         check_secrets(repos.secrets, crypto, &vaults).await?;
 
-    let password_envelope =
-        encode_password_envelope(&wrap_account_key(crypto, new_password, account_key).await?);
+    let password_envelope = encode_password_envelope(
+        &wrap_account_key(crypto, user_id, new_password, account_key).await?,
+    );
     repos
         .users
         .update_password_envelope(user_id, copy_secret(&password_envelope))
@@ -201,7 +179,8 @@ fn copy_secret(secret: &SecretBox<Vec<u8>>) -> SecretBox<Vec<u8>> {
 }
 
 /// Rewraps everything `old_key` protects under `new_key`, in one transaction, then re-reads it.
-/// Nothing is written unless every vault opens with `old_key`.
+/// The values are first bound to their records, still under `old_key`; nothing else is written
+/// unless every vault opens with it.
 async fn rewrap_account<U, V, E, S, C>(
     repos: RekeyRepositories<'_, U, V, E, S>,
     crypto: &C,
@@ -218,16 +197,17 @@ where
     S: SecretRepository + Send + Sync,
     C: CryptoService + Send + Sync,
 {
+    bind_account_records(repos.users, repos.vaults, crypto, user_id, old_key).await?;
     let (vaults, vaults_without_key) =
-        unwrap_accessible_vaults(&repos, crypto, user_id, old_key).await?;
+        unwrap_vaults(repos.vaults, crypto, user_id, old_key).await?;
     let (secrets_readable, secrets_unreadable) =
         check_secrets(repos.secrets, crypto, &vaults).await?;
 
     let mut owner_updates = Vec::new();
     let mut shared_updates = Vec::new();
     for vault in &vaults {
-        let key_envelope =
-            serialize_vault_key_envelope(&crypto.encrypt(&vault.vault_key, &new_key).await?);
+        let aad = vault_key_context(vault.vault_id, vault.owned, user_id);
+        let key_envelope = seal_blob(crypto, &new_key, &vault.vault_key, &aad).await?;
         if vault.owned {
             owner_updates.push(VaultEnvelopeUpdate {
                 vault_id: vault.vault_id,
@@ -245,7 +225,7 @@ where
     let totp_secret = rewrap_user_blob(
         crypto,
         repos.users.get_totp_secret(user_id).await?,
-        BlobFormat::NonceCiphertext,
+        &AadContext::totp_secret(user_id),
         old_key,
         &new_key,
     )
@@ -256,7 +236,7 @@ where
             let rewrapped = rewrap_user_blob(
                 crypto,
                 repos.users.get_recovery_phrase_envelope(user_id).await?,
-                BlobFormat::Versioned,
+                &AadContext::recovery_phrase_envelope(user_id),
                 old_key,
                 &new_key,
             )
@@ -270,7 +250,7 @@ where
             };
             let sealed = match phrase.as_ref() {
                 Some(phrase) => UserEnvelopeChange::Replace(
-                    seal_with_recovery_phrase(crypto, phrase, &new_key).await?,
+                    seal_with_recovery_phrase(crypto, user_id, phrase, &new_key).await?,
                 ),
                 None => UserEnvelopeChange::Clear,
             };
@@ -336,10 +316,8 @@ where
     let Some(stored) = users.get_recovery_phrase_envelope(user_id).await? else {
         return Ok(None);
     };
-    let Ok(payload) = decode_envelope(stored.expose_secret()) else {
-        return Ok(None);
-    };
-    let Ok(plaintext) = crypto.decrypt(&payload, legacy_key).await else {
+    let aad = AadContext::recovery_phrase_envelope(user_id);
+    let Ok(plaintext) = open_blob(crypto, legacy_key, stored.expose_secret(), &aad).await else {
         return Ok(None);
     };
     Ok(std::str::from_utf8(plaintext.expose_secret())
@@ -364,49 +342,52 @@ where
     }
 }
 
-async fn unwrap_accessible_vaults<U, V, E, S, C>(
-    repos: &RekeyRepositories<'_, U, V, E, S>,
+/// Opens every vault `user_id` holds a key for. A deleted vault is included, or its secrets in
+/// the trash could not be restored after the re-key, but one that does not open is not fatal.
+async fn unwrap_vaults<V, C>(
+    vaults: &V,
     crypto: &C,
     user_id: Uuid,
     key: &SecretBox<Vec<u8>>,
 ) -> Result<(Vec<UnwrappedVault>, usize), AppError>
 where
-    V: VaultRepository + Send + Sync,
-    E: VaultKeyEnvelopeRepository + Send + Sync,
+    V: MasterKeyRotationRepository + Send + Sync,
     C: CryptoService + Send + Sync,
 {
-    let mut vaults = Vec::new();
+    let mut unwrapped = Vec::new();
     let mut vaults_without_key = 0usize;
 
-    for access in repos.vaults.get_accessible_vaults(user_id).await? {
-        let vault_id = access.vault.id;
-        let owned = access.vault.owner_user_id == user_id;
-
-        let Some(envelope) = load_vault_envelope(repos, vault_id, owned, user_id).await? else {
-            warn!(vault_id = %vault_id, "re-key: vault has no key envelope, left untouched");
-            vaults_without_key = vaults_without_key.saturating_add(1);
+    for vault in vaults.list_vault_keys(user_id).await? {
+        let vault_id = vault.vault_id;
+        let Some(envelope) = vault.key_envelope else {
+            if !vault.deleted {
+                warn!(vault_id = %vault_id, "re-key: vault has no key envelope, left untouched");
+                vaults_without_key = vaults_without_key.saturating_add(1);
+            }
             continue;
         };
 
-        let vault_key = crypto
-            .decrypt(&deserialize_vault_key_envelope(&envelope)?, key)
-            .await
-            .map_err(|_| {
+        let aad = vault_key_context(vault_id, vault.owned, user_id);
+        match open_blob(crypto, key, envelope.expose_secret(), &aad).await {
+            Ok(vault_key) => unwrapped.push(UnwrappedVault {
+                vault_id,
+                owned: vault.owned,
+                vault_key,
+            }),
+            Err(_) if vault.deleted => {
+                warn!(vault_id = %vault_id, "re-key: deleted vault does not open, left untouched");
+            }
+            Err(_) => {
                 warn!(vault_id = %vault_id, "re-key aborted: vault does not open with the current account key");
-                AppError::Recovery(RecoveryFailure::InconsistentKeyMaterial)
-            })?;
-
-        vaults.push(UnwrappedVault {
-            vault_id,
-            owned,
-            vault_key,
-        });
+                return Err(AppError::Recovery(RecoveryFailure::InconsistentKeyMaterial));
+            }
+        }
     }
 
-    Ok((vaults, vaults_without_key))
+    Ok((unwrapped, vaults_without_key))
 }
 
-/// Secrets are not rewritten by a re-key, so an unreadable one is reported, not fatal.
+/// Secrets do not depend on the account key, so an unreadable one is reported, not fatal.
 async fn check_secrets<S, C>(
     secrets: &S,
     crypto: &C,
@@ -421,10 +402,11 @@ where
 
     for vault in vaults {
         for secret in secrets.list_by_vault_id(vault.vault_id).await? {
-            let decrypts = match deserialize_vault_key_envelope(&secret.secret_blob) {
-                Ok(payload) => crypto.decrypt(&payload, &vault.vault_key).await.is_ok(),
-                Err(_) => false,
-            };
+            let aad = AadContext::secret_blob(SecretRef::from(&secret), secret.blob_storage);
+            let blob = secret.secret_blob.expose_secret();
+            let decrypts = open_blob(crypto, &vault.vault_key, blob, &aad)
+                .await
+                .is_ok();
             if decrypts {
                 readable = readable.saturating_add(1);
             } else {
@@ -441,7 +423,7 @@ where
 async fn rewrap_user_blob<C>(
     crypto: &C,
     stored: Option<SecretBox<Vec<u8>>>,
-    format: BlobFormat,
+    aad: &AadContext,
     old_key: &SecretBox<Vec<u8>>,
     new_key: &SecretBox<Vec<u8>>,
 ) -> Result<UserEnvelopeChange, AppError>
@@ -452,16 +434,12 @@ where
         return Ok(UserEnvelopeChange::Keep);
     };
 
-    let plaintext = match format.decode(&stored) {
-        Ok(payload) => crypto.decrypt(&payload, old_key).await.ok(),
-        Err(_) => None,
-    };
-    let Some(plaintext) = plaintext else {
+    let Ok(plaintext) = open_blob(crypto, old_key, stored.expose_secret(), aad).await else {
         return Ok(UserEnvelopeChange::Clear);
     };
-
-    let payload = crypto.encrypt(&plaintext, new_key).await?;
-    Ok(UserEnvelopeChange::Replace(format.encode(&payload)))
+    Ok(UserEnvelopeChange::Replace(
+        seal_blob(crypto, new_key, &plaintext, aad).await?,
+    ))
 }
 
 async fn verify_stored_envelope<U>(
@@ -511,8 +489,8 @@ where
                     vault.vault_id
                 ))
             })?;
-        let reopened = crypto
-            .decrypt(&deserialize_vault_key_envelope(&envelope)?, new_key)
+        let aad = vault_key_context(vault.vault_id, vault.owned, user_id);
+        let reopened = open_blob(crypto, new_key, envelope.expose_secret(), &aad)
             .await
             .map_err(|_| {
                 AppError::Crypto(format!(

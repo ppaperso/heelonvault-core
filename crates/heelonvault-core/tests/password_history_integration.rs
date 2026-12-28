@@ -87,6 +87,7 @@ fn password_rotation_history_survives_moves_and_backups() -> TestResult {
                 tags: None,
                 expires_at: None,
                 previous_blob: SecretBox::new(Box::new(initial_blob)),
+                history_blob: SecretBox::new(Box::new(Vec::new())),
                 new_blob: SecretBox::new(Box::new(item.secret_blob.expose_secret().clone())),
             })
             .await;

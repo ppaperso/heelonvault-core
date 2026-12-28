@@ -79,6 +79,26 @@ when their owner signs in.
   save the key with it. To go back, restore the backup made before the update
   (see [Roll back](#roll-back)).
 
+### Encrypted data format
+
+Earlier versions encrypted each value without recording where it belongs. The
+first sign-in after updating converts them, and an automatic backup may follow.
+Your master password and recovery phrase do not change, and existing backups
+stay readable.
+
+- An earlier version **can no longer open** a converted database. To go back,
+  restore the backup made before the update (see [Roll back](#roll-back)).
+- Delete old copies of the database you no longer need: they stay in the older
+  format.
+- If a database holds several accounts, each one is converted when its owner
+  signs in. An account still at the oldest format (master key derived from the
+  password) in a multi-account database keeps its original envelope, though:
+  its values are bound and re-checked at every sign-in, without moving to an
+  account key.
+- A recovery envelope at format v1 stays usable with your phrase, but is only
+  converted to the new format when you type it again (reset through the
+  recovery flow, or backup export after the phrase is verified).
+
 ### Legacy development TOTP secrets
 
 Early development builds could seal a login TOTP secret with a public fixed

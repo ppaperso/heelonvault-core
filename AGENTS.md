@@ -202,6 +202,10 @@ repo-consistency tests in `crates/heelonvault-app/tests/`:
   the master password **and** the recovery phrase (`services/account_key.rs`).
   `change_master_password` rewrites only the password envelope; legacy accounts
   are migrated in one transaction (`rekey_service.rs`).
+- Every encrypted database value is bound to its table, column, record and scope
+  (`services::aad::AadContext`). A new encrypted column gets its own context and
+  a case in `tests/aad_binding.rs`. `open_unbound_blob` / `decrypt_unbound` are
+  for migrating older values only, never a fallback after a failed decryption.
 - `heelonvault-core` never initializes a `tracing` subscriber and never unwraps
   on sensitive paths — binary-only concerns.
 

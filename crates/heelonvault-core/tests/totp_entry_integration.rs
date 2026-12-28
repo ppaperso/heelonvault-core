@@ -11,6 +11,7 @@ use heelonvault_core::models::SecretType;
 use heelonvault_core::repositories::secret_repository::{
     PasswordMove, SecretRepository, SqlxSecretRepository,
 };
+use heelonvault_core::services::aad::SecretRef;
 use heelonvault_core::services::audit_log_service::NoOpAuditLogService;
 use heelonvault_core::services::secret_service::{SecretService, SecretServiceImpl};
 use heelonvault_core::services::totp_entry::{self, TotpChange, TotpConfig};
@@ -52,16 +53,20 @@ fn sealed_totp_survives_a_vault_move_and_stale_moves_are_refused() -> TestResult
         let crypto = support::fast_crypto();
         let expected = TotpConfig::parse(TOTP_KEY)?.code_at(1_234_567_890);
 
+        // The sealed key is bound to the id of its secret, so the id is chosen first.
+        let secret_id = Uuid::new_v4();
         let metadata = totp_entry::apply_change(
             &crypto,
             &key(&key_a),
+            SecretRef::new(secret_id, vault_a),
             Some(r#"{"login":"alice"}"#.to_string()),
             None,
             TotpChange::Set(TotpConfig::parse(TOTP_KEY)?),
         )
         .await?;
         let item = secrets
-            .create_secret(
+            .create_secret_with_id(
+                secret_id,
                 vault_a,
                 SecretType::Password,
                 Some("site".to_string()),
@@ -105,14 +110,24 @@ fn sealed_totp_survives_a_vault_move_and_stale_moves_are_refused() -> TestResult
             .await?;
         let moved = metadata_of(&pool, item.id).await?;
         assert_ne!(moved, stored.metadata_json);
-        let opened = totp_entry::open_from_metadata(&crypto, &key(&key_b), moved.as_deref())
-            .await?
-            .ok_or("TOTP lost by the move")?;
+        let opened = totp_entry::open_from_metadata(
+            &crypto,
+            &key(&key_b),
+            SecretRef::new(secret_id, vault_b),
+            moved.as_deref(),
+        )
+        .await?
+        .ok_or("TOTP lost by the move")?;
         assert_eq!(opened.code_at(1_234_567_890).code(), expected.code());
         assert!(
-            totp_entry::open_from_metadata(&crypto, &key(&key_a), moved.as_deref())
-                .await
-                .is_err()
+            totp_entry::open_from_metadata(
+                &crypto,
+                &key(&key_a),
+                SecretRef::new(secret_id, vault_b),
+                moved.as_deref()
+            )
+            .await
+            .is_err()
         );
         assert!(moved.as_deref().is_some_and(|raw| raw.contains("alice")));
         assert!(!support::db_files_contain(

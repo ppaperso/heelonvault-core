@@ -11,6 +11,10 @@
 mod support;
 
 use anyhow::Context as _;
+use heelonvault_core::models::BlobStorage;
+use heelonvault_core::services::aad::{
+    AAD_VERSION, AadContext, BOUND_BLOB_MAGIC, SecretRef, open_blob,
+};
 use heelonvault_core::services::account_key::open_with_recovery_phrase;
 use heelonvault_core::services::auth_service::{
     decode_password_envelope, unlock_password_envelope,
@@ -22,12 +26,19 @@ use heelonvault_core::services::crypto_service::{
 };
 use heelonvault_core::services::password_service::{PasswordService, PasswordServiceImpl};
 use heelonvault_core::services::pin_cache_service::PinCache;
-use heelonvault_core::services::vault_service::deserialize_vault_key_envelope;
 use proptest::prelude::*;
 use proptest::test_runner::TestCaseError;
 use secrecy::{ExposeSecret, SecretBox, SecretString};
 use support::fast_crypto;
 use uuid::Uuid;
+
+/// The context of a secret value, as `SecretService` uses it.
+fn context() -> AadContext {
+    AadContext::secret_blob(
+        SecretRef::new(Uuid::from_u128(0x51), Uuid::from_u128(0x52)),
+        BlobStorage::Inline,
+    )
+}
 
 /// Turns a failed setup step into a proptest failure instead of a panic.
 fn setup<E: std::fmt::Debug>(step: &'static str) -> impl FnOnce(E) -> TestCaseError {
@@ -55,9 +66,23 @@ proptest! {
     }
 
     #[test]
-    fn nonce_ciphertext_envelope_decoding_never_panics(bytes in proptest::collection::vec(any::<u8>(), 0..256)) {
-        let result = deserialize_vault_key_envelope(&boxed(&bytes));
-        prop_assert_eq!(result.is_ok(), bytes.len() >= NONCE_LEN);
+    fn a_forged_bound_value_never_opens(
+        bytes in proptest::collection::vec(any::<u8>(), 0..256),
+        marked in any::<bool>(),
+    ) {
+        let mut blob = Vec::new();
+        if marked {
+            blob.extend_from_slice(&BOUND_BLOB_MAGIC);
+            blob.push(AAD_VERSION);
+        }
+        blob.extend_from_slice(&bytes);
+        let opened = runtime()?.block_on(open_blob(
+            &fast_crypto(),
+            &boxed(&[0x11; 32]),
+            &blob,
+            &context(),
+        ));
+        prop_assert!(opened.is_err());
     }
 
     #[test]
@@ -82,8 +107,8 @@ proptest! {
     ) {
         let crypto = CryptoServiceImpl::default();
         let decrypted = runtime()?.block_on(async {
-            let payload = crypto.encrypt(&boxed(&plaintext), &boxed(&key)).await?;
-            crypto.decrypt(&payload, &boxed(&key)).await
+            let payload = crypto.encrypt_with_aad(&boxed(&plaintext), &boxed(&key), &context()).await?;
+            crypto.decrypt_with_aad(&payload, &boxed(&key), &context()).await
         });
         let decrypted = decrypted.map_err(setup("round trip"))?;
         prop_assert_eq!(decrypted.expose_secret(), &plaintext);
@@ -98,7 +123,7 @@ proptest! {
         let key = boxed(&[0x11; 32]);
         let runtime = runtime()?;
         let payload = runtime
-            .block_on(crypto.encrypt(&boxed(&plaintext), &key))
+            .block_on(crypto.encrypt_with_aad(&boxed(&plaintext), &key, &context()))
             .map_err(setup("encrypt"))?;
         let outcome = runtime.block_on(async {
             let mut bytes = payload.nonce.to_vec();
@@ -111,7 +136,7 @@ proptest! {
                 nonce,
                 ciphertext: boxed(&bytes[NONCE_LEN..]),
             };
-            crypto.decrypt(&altered, &key).await
+            crypto.decrypt_with_aad(&altered, &key, &context()).await
         });
         prop_assert!(outcome.is_err(), "an altered payload must never decrypt");
     }
@@ -126,9 +151,9 @@ proptest! {
         let crypto = CryptoServiceImpl::default();
         let runtime = runtime()?;
         let payload = runtime
-            .block_on(crypto.encrypt(&boxed(&plaintext), &boxed(&key)))
+            .block_on(crypto.encrypt_with_aad(&boxed(&plaintext), &boxed(&key), &context()))
             .map_err(setup("encrypt"))?;
-        let outcome = runtime.block_on(crypto.decrypt(&payload, &boxed(&other)));
+        let outcome = runtime.block_on(crypto.decrypt_with_aad(&payload, &boxed(&other), &context()));
         prop_assert!(outcome.is_err());
     }
 }
@@ -151,7 +176,7 @@ proptest! {
         let phrase = SecretString::new(
             "abandon ability able about above absent absorb abstract absurd abuse access accident".into(),
         );
-        let result = runtime()?.block_on(open_with_recovery_phrase(&fast_crypto(), &phrase, &boxed(&bytes)));
+        let result = runtime()?.block_on(open_with_recovery_phrase(&fast_crypto(), Uuid::from_u128(1), &phrase, &boxed(&bytes)));
         prop_assert!(result.is_err());
     }
 
@@ -160,6 +185,7 @@ proptest! {
         if let Ok(envelope) = decode_password_envelope(&boxed(&bytes)) {
             let result = runtime()?.block_on(unlock_password_envelope(
                 &fast_crypto(),
+                Uuid::from_u128(1),
                 &envelope,
                 &SecretString::new("any-password".into()),
             ));
@@ -196,10 +222,13 @@ async fn a_large_payload_round_trips_and_truncation_is_detected() -> anyhow::Res
         .collect();
 
     let payload = crypto
-        .encrypt(&boxed(&plaintext), &key)
+        .encrypt_with_aad(&boxed(&plaintext), &key, &context())
         .await
         .context("encrypt 16 MiB")?;
-    let decrypted = crypto.decrypt(&payload, &key).await.context("decrypt")?;
+    let decrypted = crypto
+        .decrypt_with_aad(&payload, &key, &context())
+        .await
+        .context("decrypt")?;
     assert!(decrypted.expose_secret() == &plaintext);
 
     let ciphertext = payload.ciphertext.expose_secret();
@@ -207,7 +236,12 @@ async fn a_large_payload_round_trips_and_truncation_is_detected() -> anyhow::Res
         nonce: payload.nonce,
         ciphertext: boxed(&ciphertext[..ciphertext.len() - 1]),
     };
-    assert!(crypto.decrypt(&truncated, &key).await.is_err());
+    assert!(
+        crypto
+            .decrypt_with_aad(&truncated, &key, &context())
+            .await
+            .is_err()
+    );
     Ok(())
 }
 

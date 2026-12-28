@@ -98,7 +98,7 @@ impl heelonvault_core::repositories::user_repository::UserRepository for StubUse
         Ok(())
     }
 
-    async fn list_all_password_envelopes(&self) -> Result<Vec<(String, Vec<u8>)>, AppError> {
+    async fn list_all_password_envelopes(&self) -> Result<Vec<(Uuid, String, Vec<u8>)>, AppError> {
         Ok(vec![])
     }
 

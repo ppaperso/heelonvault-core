@@ -8,27 +8,12 @@ use crate::models::{AuditAction, BlobStorage, SecretItem, SecretType};
 use crate::repositories::secret_repository::{
     PasswordMove, PasswordRotation, SecretMove, SecretRepository,
 };
+use crate::services::aad::{AadContext, SecretRef, open_blob, seal_blob};
 use crate::services::audit_log_service::{AuditLogService, detail_json};
-use crate::services::crypto_service::{CryptoService, EncryptedPayload, NONCE_LEN};
+use crate::services::crypto_service::CryptoService;
 use crate::services::document_policy;
 use crate::services::ssh_passphrase;
 use crate::services::totp_entry;
-
-pub(crate) fn decode_secret_payload(
-    bytes: &SecretBox<Vec<u8>>,
-) -> Result<EncryptedPayload, AppError> {
-    if bytes.expose_secret().len() < NONCE_LEN {
-        return Err(AppError::Storage(
-            "secret blob envelope is invalid".to_string(),
-        ));
-    }
-    let mut nonce = [0_u8; NONCE_LEN];
-    nonce.copy_from_slice(&bytes.expose_secret()[..NONCE_LEN]);
-    Ok(EncryptedPayload {
-        nonce,
-        ciphertext: SecretBox::new(Box::new(bytes.expose_secret()[NONCE_LEN..].to_vec())),
-    })
-}
 
 #[derive(Debug)]
 pub struct DecryptedSecret {
@@ -53,6 +38,23 @@ pub trait LocalSecretService {
     #[allow(clippy::too_many_arguments)]
     async fn create_secret(
         &self,
+        vault_id: Uuid,
+        secret_type: SecretType,
+        title: Option<String>,
+        metadata_json: Option<String>,
+        tags: Option<String>,
+        expires_at: Option<String>,
+        plaintext_secret: SecretBox<Vec<u8>>,
+        vault_key: SecretBox<Vec<u8>>,
+    ) -> Result<SecretItem, AppError>;
+    /// As [`Self::create_secret`], with an id chosen by the caller (a new random one).
+    ///
+    /// Values sealed in `metadata_json` are bound to the id of their secret, so a caller that
+    /// seals one for a new secret must know the id first.
+    #[allow(clippy::too_many_arguments)]
+    async fn create_secret_with_id(
+        &self,
+        secret_id: Uuid,
         vault_id: Uuid,
         secret_type: SecretType,
         title: Option<String>,
@@ -158,15 +160,19 @@ where
         }
     }
 
-    fn serialize_payload(payload: &EncryptedPayload) -> SecretBox<Vec<u8>> {
-        let mut bytes = Vec::with_capacity(NONCE_LEN + payload.ciphertext.expose_secret().len());
-        bytes.extend_from_slice(&payload.nonce);
-        bytes.extend_from_slice(payload.ciphertext.expose_secret().as_slice());
-        SecretBox::new(Box::new(bytes))
-    }
-
-    fn deserialize_payload(bytes: &SecretBox<Vec<u8>>) -> Result<EncryptedPayload, AppError> {
-        decode_secret_payload(bytes)
+    /// Decrypts the current value of `item`.
+    async fn open_value(
+        &self,
+        item: &SecretItem,
+        vault_key: &SecretBox<Vec<u8>>,
+    ) -> Result<SecretBox<Vec<u8>>, AppError> {
+        open_blob(
+            &self.crypto_service,
+            vault_key,
+            item.secret_blob.expose_secret(),
+            &AadContext::secret_blob(SecretRef::from(item), item.blob_storage),
+        )
+        .await
     }
 
     fn validate_plaintext_secret(plaintext_secret: &SecretBox<Vec<u8>>) -> Result<(), AppError> {
@@ -219,20 +225,49 @@ where
         plaintext_secret: SecretBox<Vec<u8>>,
         vault_key: SecretBox<Vec<u8>>,
     ) -> Result<SecretItem, AppError> {
+        SecretService::create_secret_with_id(
+            self,
+            Uuid::new_v4(),
+            vault_id,
+            secret_type,
+            title,
+            metadata_json,
+            tags,
+            expires_at,
+            plaintext_secret,
+            vault_key,
+        )
+        .await
+    }
+
+    async fn create_secret_with_id(
+        &self,
+        secret_id: Uuid,
+        vault_id: Uuid,
+        secret_type: SecretType,
+        title: Option<String>,
+        metadata_json: Option<String>,
+        tags: Option<String>,
+        expires_at: Option<String>,
+        plaintext_secret: SecretBox<Vec<u8>>,
+        vault_key: SecretBox<Vec<u8>>,
+    ) -> Result<SecretItem, AppError> {
         Self::validate_plaintext_secret(&plaintext_secret)?;
         Self::validate_document(secret_type, metadata_json.as_deref(), &plaintext_secret)?;
         ssh_passphrase::reject_plaintext(metadata_json.as_deref())?;
 
         let blob_storage = Self::blob_storage_for_type(secret_type);
-        let encrypted_payload = self
-            .crypto_service
-            .encrypt(&plaintext_secret, &vault_key)
-            .await?;
-        let serialized_payload = Self::serialize_payload(&encrypted_payload);
+        let serialized_payload = seal_blob(
+            &self.crypto_service,
+            &vault_key,
+            &plaintext_secret,
+            &AadContext::secret_blob(SecretRef::new(secret_id, vault_id), blob_storage),
+        )
+        .await?;
         let stored_blob = SecretBox::new(Box::new(serialized_payload.expose_secret().clone()));
 
         let item = SecretItem {
-            id: Uuid::new_v4(),
+            id: secret_id,
             vault_id,
             secret_type,
             title,
@@ -279,8 +314,7 @@ where
             .await?
             .ok_or_else(|| AppError::NotFound("secret not found".to_string()))?;
 
-        let payload = Self::deserialize_payload(&item.secret_blob)?;
-        let secret_value = self.crypto_service.decrypt(&payload, &vault_key).await?;
+        let secret_value = self.open_value(&item, &vault_key).await?;
 
         Ok(DecryptedSecret {
             id: item.id,
@@ -311,24 +345,27 @@ where
                 .await?
                 .ok_or_else(|| AppError::NotFound("secret not found".to_string()))?;
             Self::validate_document(item.secret_type, metadata_json.as_deref(), &plaintext)?;
+            let secret = SecretRef::from(&item);
+            let value_aad = AadContext::secret_blob(secret, item.blob_storage);
             if matches!(item.secret_type, SecretType::Password) {
-                let current = self
-                    .crypto_service
-                    .decrypt(&Self::deserialize_payload(&item.secret_blob)?, &vault_key)
-                    .await?;
+                let current = self.open_value(&item, &vault_key).await?;
                 if current.expose_secret() == plaintext.expose_secret() {
                     return Err(AppError::PasswordReused);
                 }
+                let history_aad = AadContext::password_history(secret);
                 for blob in self.secret_repo.password_history(secret_id).await? {
-                    let previous = self
-                        .crypto_service
-                        .decrypt(&Self::deserialize_payload(&blob)?, &vault_key)
-                        .await?;
+                    let blob = blob.expose_secret();
+                    let previous =
+                        open_blob(&self.crypto_service, &vault_key, blob, &history_aad).await?;
                     if previous.expose_secret() == plaintext.expose_secret() {
                         return Err(AppError::PasswordReused);
                     }
                 }
-                let encrypted = self.crypto_service.encrypt(&plaintext, &vault_key).await?;
+                let new_blob =
+                    seal_blob(&self.crypto_service, &vault_key, &plaintext, &value_aad).await?;
+                // A value is bound to its column: it is encrypted again for the history.
+                let history_blob =
+                    seal_blob(&self.crypto_service, &vault_key, &current, &history_aad).await?;
                 self.secret_repo
                     .rotate_password(PasswordRotation {
                         secret_id,
@@ -338,17 +375,17 @@ where
                         tags,
                         expires_at,
                         previous_blob: item.secret_blob,
-                        new_blob: Self::serialize_payload(&encrypted),
+                        history_blob,
+                        new_blob,
                     })
                     .await?;
             } else {
                 self.secret_repo
                     .update_secret_metadata(secret_id, title, metadata_json, tags, expires_at)
                     .await?;
-                let encrypted_payload = self.crypto_service.encrypt(&plaintext, &vault_key).await?;
-                self.secret_repo
-                    .update_secret_blob(secret_id, Self::serialize_payload(&encrypted_payload))
-                    .await?;
+                let blob =
+                    seal_blob(&self.crypto_service, &vault_key, &plaintext, &value_aad).await?;
+                self.secret_repo.update_secret_blob(secret_id, blob).await?;
             }
         } else {
             self.secret_repo
@@ -433,35 +470,46 @@ where
             return Ok(());
         }
 
-        let payload = Self::deserialize_payload(&item.secret_blob)?;
-        let plaintext = self
-            .crypto_service
-            .decrypt(&payload, &source_vault_key)
-            .await?;
-        let encrypted_for_target = self
-            .crypto_service
-            .encrypt(&plaintext, &target_vault_key)
-            .await?;
-        let serialized_payload = Self::serialize_payload(&encrypted_for_target);
+        // Every value is bound to its vault: it is opened in the source and sealed again for
+        // the target.
+        let source = SecretRef::from(&item);
+        let target = SecretRef::new(secret_id, target_vault_id);
+        let plaintext = self.open_value(&item, &source_vault_key).await?;
+        let serialized_payload = seal_blob(
+            &self.crypto_service,
+            &target_vault_key,
+            &plaintext,
+            &AadContext::secret_blob(target, item.blob_storage),
+        )
+        .await?;
 
         if matches!(item.secret_type, SecretType::Password) {
             let mut history = Vec::new();
             for blob in self.secret_repo.password_history(secret_id).await? {
-                let previous = self
-                    .crypto_service
-                    .decrypt(&Self::deserialize_payload(&blob)?, &source_vault_key)
-                    .await?;
-                let encrypted = self
-                    .crypto_service
-                    .encrypt(&previous, &target_vault_key)
-                    .await?;
-                history.push(Self::serialize_payload(&encrypted));
+                let previous = open_blob(
+                    &self.crypto_service,
+                    &source_vault_key,
+                    blob.expose_secret(),
+                    &AadContext::password_history(source),
+                )
+                .await?;
+                history.push(
+                    seal_blob(
+                        &self.crypto_service,
+                        &target_vault_key,
+                        &previous,
+                        &AadContext::password_history(target),
+                    )
+                    .await?,
+                );
             }
             // A sealed TOTP is bound to the vault key: it moves with the value.
             let metadata_json = totp_entry::reseal_for_move(
                 &self.crypto_service,
                 &source_vault_key,
+                source,
                 &target_vault_key,
+                target,
                 item.metadata_json.as_deref(),
             )
             .await?
@@ -481,7 +529,9 @@ where
         } else if let Some(metadata_json) = ssh_passphrase::reseal_for_move(
             &self.crypto_service,
             &source_vault_key,
+            source,
             &target_vault_key,
+            target,
             item.metadata_json.as_deref(),
         )
         .await?
@@ -629,6 +679,7 @@ mod tests {
     use crate::errors::AppError;
     use crate::models::{AuditAction, AuditLogEntry, BlobStorage, SecretItem, SecretType};
     use crate::repositories::secret_repository::{PasswordMove, SecretRepository};
+    use crate::services::aad::AadContext;
     use crate::services::audit_log_service::AuditLogService;
     use crate::services::crypto_service::{CryptoService, EncryptedPayload, NONCE_LEN};
     use secrecy::{ExposeSecret, SecretBox, SecretString};
@@ -949,10 +1000,11 @@ mod tests {
             Ok(SecretBox::new(Box::new(vec![2_u8; 32])))
         }
 
-        async fn encrypt(
+        async fn encrypt_with_aad(
             &self,
             plaintext: &SecretBox<Vec<u8>>,
             _key: &SecretBox<Vec<u8>>,
+            _aad: &AadContext,
         ) -> Result<EncryptedPayload, AppError> {
             let mut nonce = [0_u8; NONCE_LEN];
             nonce[0] = 17;
@@ -966,14 +1018,25 @@ mod tests {
             })
         }
 
-        async fn decrypt(
+        async fn decrypt_with_aad(
             &self,
             payload: &EncryptedPayload,
             _key: &SecretBox<Vec<u8>>,
+            _aad: &AadContext,
         ) -> Result<SecretBox<Vec<u8>>, AppError> {
             let mut plaintext = payload.ciphertext.expose_secret().clone();
             plaintext.reverse();
             Ok(SecretBox::new(Box::new(plaintext)))
+        }
+
+        async fn decrypt_unbound(
+            &self,
+            _payload: &EncryptedPayload,
+            _key: &SecretBox<Vec<u8>>,
+        ) -> Result<SecretBox<Vec<u8>>, AppError> {
+            Err(AppError::Crypto(
+                "this service reads no value written before the binding".to_string(),
+            ))
         }
     }
 

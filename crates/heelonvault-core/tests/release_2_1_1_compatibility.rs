@@ -1,19 +1,27 @@
 //! Frozen synthetic ciphertext and schema baseline, verified against 2.1.1.
 //! Never regenerate these vectors to accommodate a format change.
 
+#[path = "support/legacy.rs"]
+mod legacy;
+
 use std::path::Path;
 use std::sync::Arc;
 
 use heelonvault_core::models::{BlobStorage, SecretType};
 use heelonvault_core::repositories::secret_repository::{SecretRepository, SqlxSecretRepository};
-use heelonvault_core::repositories::user_repository::SqlxUserRepository;
+use heelonvault_core::repositories::user_repository::{SqlxUserRepository, UserRepository};
+use heelonvault_core::repositories::vault_repository::SqlxVaultRepository;
 use heelonvault_core::services::audit_log_service::NoOpAuditLogService;
+use heelonvault_core::services::auth_service::{
+    AuthService, AuthServiceImpl, PasswordEnvelope, encode_password_envelope,
+};
 use heelonvault_core::services::backup_application_service::{
     BackupApplicationService, BackupApplicationServiceImpl,
 };
 use heelonvault_core::services::backup_service::{BackupService, BackupServiceImpl};
-use heelonvault_core::services::crypto_service::CryptoServiceImpl;
+use heelonvault_core::services::crypto_service::{CryptoService, CryptoServiceImpl};
 use heelonvault_core::services::secret_service::{SecretService, SecretServiceImpl};
+use heelonvault_core::services::user_service::{UserService, UserServiceImpl};
 use secrecy::{ExposeSecret, SecretBox, SecretString};
 use sha2::{Digest, Sha256};
 use sqlx::SqlitePool;
@@ -49,6 +57,8 @@ const SCHEMA_SHA256: &str = "cdb8df1bfdd6f5acd181e9efc54ad351aead7183546d24b1a68
 const USER_ID: Uuid = Uuid::from_u128(1);
 const VAULT_ID: Uuid = Uuid::from_u128(2);
 const KEY: [u8; 32] = [0x42; 32];
+const USERNAME: &str = "synthetic-owner";
+const PASSWORD: &str = "synthetic-password-of-2.1.1";
 const PHRASE: &str =
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 
@@ -91,23 +101,71 @@ async fn open_pool(path: &Path) -> Result<SqlitePool, sqlx::Error> {
         .await
 }
 
-async fn verify_secrets(pool: &SqlitePool) -> TestResult {
-    let repository = SqlxSecretRepository::new(pool.clone());
-    let service = SecretServiceImpl::new(
+fn service(pool: &SqlitePool) -> impl SecretService + use<> {
+    SecretServiceImpl::new(
         SqlxSecretRepository::new(pool.clone()),
         CryptoServiceImpl::with_defaults(),
         Arc::new(NoOpAuditLogService),
-    );
+    )
+}
+
+/// The frozen values are stored byte for byte, and nothing reads them before the login has
+/// bound them to their records.
+async fn verify_frozen_values(pool: &SqlitePool) -> TestResult {
+    let repository = SqlxSecretRepository::new(pool.clone());
+    for (index, (_, _, _, ciphertext)) in VECTORS.iter().enumerate() {
+        let id = Uuid::from_u128(10 + u128::try_from(index)?);
+        let item = repository.get_by_id(id).await?.ok_or("missing fixture")?;
+        assert_eq!(item.secret_blob.expose_secret(), &hex::decode(ciphertext)?);
+        assert!(
+            service(pool)
+                .get_secret(id, SecretBox::new(Box::new(KEY.to_vec())))
+                .await
+                .is_err()
+        );
+    }
+    Ok(())
+}
+
+/// First login after the upgrade, with the envelope stored in the database.
+async fn log_in(pool: &SqlitePool) -> TestResult {
+    let users = SqlxUserRepository::new(pool.clone());
+    let auth = Arc::new(AuthServiceImpl::new(CryptoServiceImpl::with_defaults()));
+    let envelope = users
+        .get_password_envelope_by_user_id(USER_ID)
+        .await?
+        .ok_or("missing envelope")?;
+    auth.upsert_password_envelope(USERNAME, USER_ID, envelope)
+        .await?;
+    UserServiceImpl::new(
+        users,
+        SqlxVaultRepository::new(pool.clone()),
+        SqlxVaultRepository::new(pool.clone()),
+        SqlxSecretRepository::new(pool.clone()),
+        auth,
+        CryptoServiceImpl::with_defaults(),
+    )
+    .upgrade_legacy_credentials(
+        USERNAME,
+        SecretBox::new(Box::new(PASSWORD.as_bytes().to_vec())),
+    )
+    .await?
+    .ok_or("the login migrates the account")?;
+    Ok(())
+}
+
+async fn verify_secrets(pool: &SqlitePool) -> TestResult {
+    let repository = SqlxSecretRepository::new(pool.clone());
+    let service = service(pool);
     let items = repository.list_by_vault_id(VAULT_ID).await?;
     assert_eq!(items.len(), VECTORS.len());
-    for (index, (kind, _, plaintext, ciphertext)) in VECTORS.iter().enumerate() {
+    for (index, (kind, _, plaintext, _)) in VECTORS.iter().enumerate() {
         let id = Uuid::from_u128(10 + u128::try_from(index)?);
         let item = repository.get_by_id(id).await?.ok_or("missing fixture")?;
         assert_eq!(
             std::mem::discriminant(&item.secret_type),
             std::mem::discriminant(kind)
         );
-        assert_eq!(item.secret_blob.expose_secret(), &hex::decode(ciphertext)?);
         assert_eq!(
             matches!(item.blob_storage, BlobStorage::File),
             matches!(kind, SecretType::SecureDocument)
@@ -151,17 +209,32 @@ fn legacy_database_survives_migrations_and_backup_restore() -> TestResult {
         assert_eq!(hex::encode(digest.finalize()), SCHEMA_SHA256);
         Migrator::with_migrations(baseline).run(&pool).await?;
 
+        // 2.1.1 stored the derived key itself in the password envelope, and wrapped the vault
+        // key under it.
+        let crypto = CryptoServiceImpl::with_defaults();
+        let salt = crypto.generate_kdf_salt().await?;
+        let master_key = crypto
+            .derive_key(&SecretString::new(PASSWORD.into()), &salt)
+            .await?;
+        let vault_envelope = legacy::unbound_blob(master_key.expose_secret(), &KEY)?;
+        let password_envelope =
+            encode_password_envelope(&PasswordEnvelope::Legacy { salt, master_key });
         sqlx::query(
-            "INSERT INTO users (id, username, role) VALUES (?1, 'synthetic-owner', 'admin')",
+            "INSERT INTO users (id, username, role, password_envelope)
+             VALUES (?1, ?2, 'admin', ?3)",
         )
         .bind(USER_ID.to_string())
+        .bind(USERNAME)
+        .bind(password_envelope.expose_secret().as_slice())
         .execute(&pool)
         .await?;
         sqlx::query(
-            "INSERT INTO vaults (id, owner_user_id, name) VALUES (?1, ?2, 'Synthetic baseline')",
+            "INSERT INTO vaults (id, owner_user_id, name, vault_key_envelope)
+             VALUES (?1, ?2, 'Synthetic baseline', ?3)",
         )
         .bind(VAULT_ID.to_string())
         .bind(USER_ID.to_string())
+        .bind(vault_envelope.expose_secret().as_slice())
         .execute(&pool)
         .await?;
         for (index, (kind, stored_kind, _, ciphertext)) in VECTORS.iter().enumerate() {
@@ -183,7 +256,7 @@ fn legacy_database_survives_migrations_and_backup_restore() -> TestResult {
         }
 
         migrations.run(&pool).await?;
-        verify_secrets(&pool).await?;
+        verify_frozen_values(&pool).await?;
 
         let backup_path = directory.path().join("baseline.hvb");
         let restored_path = directory.path().join("restored.db");
@@ -201,10 +274,15 @@ fn legacy_database_survives_migrations_and_backup_restore() -> TestResult {
             &phrase,
             &restored_path,
         )?;
+        // The backup of a database that was not opened since the upgrade restores as it was.
         assert_eq!(exported.sha256_hex, restored.sha256_hex);
         let restored_pool = open_pool(&restored_path).await?;
         migrations.run(&restored_pool).await?;
-        verify_secrets(&restored_pool).await?;
+        verify_frozen_values(&restored_pool).await?;
+        for pool in [&pool, &restored_pool] {
+            log_in(pool).await?;
+            verify_secrets(pool).await?;
+        }
         restored_pool.close().await;
         pool.close().await;
         Ok(())

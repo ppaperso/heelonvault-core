@@ -10,6 +10,7 @@ use uuid::Uuid;
 
 use super::{AddEditDialog, DialogMode};
 use heelonvault_core::models::SecretType;
+use heelonvault_core::services::aad::SecretRef;
 use heelonvault_core::services::ssh_passphrase;
 use heelonvault_core::services::totp_entry;
 use heelonvault_core::services::{secret_service::SecretService, vault_service::VaultService};
@@ -306,16 +307,20 @@ where
             .and_then(|item| item.metadata_json)
             .ok_or("missing SSH metadata")?)
     };
+    // A sealed value is bound to the id of its secret, chosen first.
+    let ssh_id = Uuid::new_v4();
     let sealed_metadata = runtime.block_on(ssh_passphrase::apply_change(
         &crypto,
         &vault_key,
+        SecretRef::new(ssh_id, second_vault.id),
         Some(r#"{"ssh_public_key":"pub"}"#.to_string()),
         None,
         ssh_passphrase::PassphraseChange::Set(zeroize::Zeroizing::new(
             "ssh-passphrase-prefill-2026".to_string(),
         )),
     ))?;
-    let ssh_with_passphrase = runtime.block_on(secrets.create_secret(
+    let ssh_with_passphrase = runtime.block_on(secrets.create_secret_with_id(
+        ssh_id,
         second_vault.id,
         SecretType::SshKey,
         Some("Prefill SSH passphrase".to_string()),
@@ -383,6 +388,7 @@ where
         let opened = runtime.block_on(ssh_passphrase::open_from_metadata(
             &crypto,
             &vault_key,
+            SecretRef::new(ssh_id, second_vault.id),
             Some(&after),
         ))?;
         assert_eq!(opened.as_deref().map(String::as_str), Some(expected_stored));
@@ -407,14 +413,17 @@ where
     // Synthetic RFC 4226 test keys, never a real account's.
     const TOTP_KEY: &str = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
     const TOTP_TYPED: &str = "JBSWY3DPEHPK3PXP";
+    let totp_id = Uuid::new_v4();
     let totp_metadata = runtime.block_on(totp_entry::apply_change(
         &crypto,
         &vault_key,
+        SecretRef::new(totp_id, second_vault.id),
         Some(r#"{"login":"alice","url":"https://example.test"}"#.to_string()),
         None,
         totp_entry::TotpChange::Set(totp_entry::TotpConfig::parse(TOTP_KEY)?),
     ))?;
-    let with_totp = runtime.block_on(secrets.create_secret(
+    let with_totp = runtime.block_on(secrets.create_secret_with_id(
+        totp_id,
         second_vault.id,
         SecretType::Password,
         Some("Prefill TOTP".to_string()),
@@ -435,6 +444,7 @@ where
             .block_on(totp_entry::open_from_metadata(
                 &crypto,
                 &vault_key,
+                SecretRef::new(totp_id, second_vault.id),
                 Some(raw),
             ))?
             .map(|config| config.code_at(59).code().to_string()))

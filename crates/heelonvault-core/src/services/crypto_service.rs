@@ -1,11 +1,12 @@
-use aes_gcm::aead::Aead;
 use aes_gcm::aead::consts::U12;
+use aes_gcm::aead::{Aead, Payload};
 use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
 use argon2::{Algorithm, Argon2, Params, Version};
 use secrecy::{ExposeSecret, SecretBox, SecretString};
 use zeroize::Zeroizing;
 
 use crate::errors::AppError;
+use crate::services::aad::AadContext;
 
 pub const NONCE_LEN: usize = 12;
 pub const AES_256_KEY_LEN: usize = 32;
@@ -36,8 +37,8 @@ pub struct EncryptedPayload {
     pub ciphertext: SecretBox<Vec<u8>>,
 }
 
-/// Envelope layout used for at-rest blobs stored in a single DB column:
-/// `version(1) || nonce(NONCE_LEN) || ciphertext`.
+/// Layout of values written before they were bound to their record (see `services::aad`):
+/// `version(1) || nonce(NONCE_LEN) || ciphertext`. Kept to migrate them.
 pub const ENVELOPE_VERSION: u8 = 1;
 
 pub fn encode_envelope(payload: &EncryptedPayload) -> SecretBox<Vec<u8>> {
@@ -79,12 +80,24 @@ pub trait LocalCryptoService {
         password: &SecretString,
         salt: &SecretBox<Vec<u8>>,
     ) -> Result<SecretBox<Vec<u8>>, AppError>;
-    async fn encrypt(
+    /// Encrypts `plaintext` for the place described by `aad`. There is no variant without a
+    /// context: every new value is bound to its record.
+    async fn encrypt_with_aad(
         &self,
         plaintext: &SecretBox<Vec<u8>>,
         key: &SecretBox<Vec<u8>>,
+        aad: &AadContext,
     ) -> Result<EncryptedPayload, AppError>;
-    async fn decrypt(
+    /// Decrypts a value encrypted for exactly `aad`.
+    async fn decrypt_with_aad(
+        &self,
+        payload: &EncryptedPayload,
+        key: &SecretBox<Vec<u8>>,
+        aad: &AadContext,
+    ) -> Result<SecretBox<Vec<u8>>, AppError>;
+    /// Decrypts a value written before values were bound to their record. Only for the
+    /// migration of such values, never as a fallback for [`Self::decrypt_with_aad`].
+    async fn decrypt_unbound(
         &self,
         payload: &EncryptedPayload,
         key: &SecretBox<Vec<u8>>,
@@ -121,6 +134,29 @@ impl CryptoServiceImpl {
         getrandom::fill(&mut nonce)
             .map_err(|err| AppError::Crypto(format!("nonce generation failed: {err}")))?;
         Ok(nonce)
+    }
+
+    fn decrypt_raw(
+        payload: &EncryptedPayload,
+        key: &SecretBox<Vec<u8>>,
+        aad: &[u8],
+    ) -> Result<SecretBox<Vec<u8>>, AppError> {
+        let key_material = Zeroizing::new(key.expose_secret().clone());
+        let cipher = Aes256Gcm::new_from_slice(key_material.as_slice())
+            .map_err(|err| AppError::Crypto(format!("invalid aes-256 key: {err}")))?;
+
+        let nonce_ga: Nonce<U12> = payload.nonce.into();
+        let plaintext = cipher
+            .decrypt(
+                &nonce_ga,
+                Payload {
+                    msg: payload.ciphertext.expose_secret().as_slice(),
+                    aad,
+                },
+            )
+            .map_err(|_| AppError::Crypto("decryption failed".to_string()))?;
+
+        Ok(SecretBox::new(Box::new(plaintext)))
     }
 }
 
@@ -160,10 +196,11 @@ impl CryptoService for CryptoServiceImpl {
         Ok(SecretBox::new(Box::new(key.to_vec())))
     }
 
-    async fn encrypt(
+    async fn encrypt_with_aad(
         &self,
         plaintext: &SecretBox<Vec<u8>>,
         key: &SecretBox<Vec<u8>>,
+        aad: &AadContext,
     ) -> Result<EncryptedPayload, AppError> {
         let key_material = Zeroizing::new(key.expose_secret().clone());
         let cipher = Aes256Gcm::new_from_slice(key_material.as_slice())
@@ -172,7 +209,13 @@ impl CryptoService for CryptoServiceImpl {
         let nonce = Self::generate_nonce()?;
         let nonce_ga: Nonce<U12> = nonce.into();
         let ciphertext = cipher
-            .encrypt(&nonce_ga, plaintext.expose_secret().as_slice())
+            .encrypt(
+                &nonce_ga,
+                Payload {
+                    msg: plaintext.expose_secret().as_slice(),
+                    aad: aad.to_bytes().as_slice(),
+                },
+            )
             .map_err(|_| AppError::Crypto("encryption failed".to_string()))?;
 
         Ok(EncryptedPayload {
@@ -181,20 +224,20 @@ impl CryptoService for CryptoServiceImpl {
         })
     }
 
-    async fn decrypt(
+    async fn decrypt_with_aad(
+        &self,
+        payload: &EncryptedPayload,
+        key: &SecretBox<Vec<u8>>,
+        aad: &AadContext,
+    ) -> Result<SecretBox<Vec<u8>>, AppError> {
+        Self::decrypt_raw(payload, key, aad.to_bytes().as_slice())
+    }
+
+    async fn decrypt_unbound(
         &self,
         payload: &EncryptedPayload,
         key: &SecretBox<Vec<u8>>,
     ) -> Result<SecretBox<Vec<u8>>, AppError> {
-        let key_material = Zeroizing::new(key.expose_secret().clone());
-        let cipher = Aes256Gcm::new_from_slice(key_material.as_slice())
-            .map_err(|err| AppError::Crypto(format!("invalid aes-256 key: {err}")))?;
-
-        let nonce_ga: Nonce<U12> = payload.nonce.into();
-        let plaintext = cipher
-            .decrypt(&nonce_ga, payload.ciphertext.expose_secret().as_slice())
-            .map_err(|_| AppError::Crypto("decryption failed".to_string()))?;
-
-        Ok(SecretBox::new(Box::new(plaintext)))
+        Self::decrypt_raw(payload, key, &[])
     }
 }

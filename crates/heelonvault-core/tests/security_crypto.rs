@@ -6,10 +6,21 @@
 //! Security test template for crypto primitives.
 //! Focused on contract-level checks for KDF and AEAD behavior.
 
+use heelonvault_core::models::BlobStorage;
+use heelonvault_core::services::aad::{AadContext, SecretRef};
 use heelonvault_core::services::crypto_service::{
     CryptoService, CryptoServiceImpl, EncryptedPayload, NONCE_LEN,
 };
 use secrecy::{ExposeSecret, SecretBox, SecretString};
+use uuid::Uuid;
+
+/// The context of a secret value, as `SecretService` uses it.
+fn context() -> AadContext {
+    AadContext::secret_blob(
+        SecretRef::new(Uuid::from_u128(0x51), Uuid::from_u128(0x52)),
+        BlobStorage::Inline,
+    )
+}
 
 #[tokio::test]
 async fn template_crypto_argon2id_policy() {
@@ -46,14 +57,14 @@ async fn template_crypto_aes_gcm_nonce_policy() {
     let key = SecretBox::new(Box::new(vec![7_u8; 32]));
     let plaintext = SecretBox::new(Box::new(b"payload-for-nonce-test".to_vec()));
 
-    let enc_a_result = service.encrypt(&plaintext, &key).await;
+    let enc_a_result = service.encrypt_with_aad(&plaintext, &key, &context()).await;
     assert!(enc_a_result.is_ok(), "first encryption should succeed");
     let enc_a = match enc_a_result {
         Ok(value) => value,
         Err(_) => return,
     };
 
-    let enc_b_result = service.encrypt(&plaintext, &key).await;
+    let enc_b_result = service.encrypt_with_aad(&plaintext, &key, &context()).await;
     assert!(enc_b_result.is_ok(), "second encryption should succeed");
     let enc_b = match enc_b_result {
         Ok(value) => value,
@@ -88,14 +99,18 @@ async fn template_crypto_secret_zeroization() {
     };
 
     let plaintext = SecretBox::new(Box::new(b"roundtrip-secret".to_vec()));
-    let encrypted_result = service.encrypt(&plaintext, &derived_key).await;
+    let encrypted_result = service
+        .encrypt_with_aad(&plaintext, &derived_key, &context())
+        .await;
     assert!(encrypted_result.is_ok(), "encryption should succeed");
     let encrypted = match encrypted_result {
         Ok(value) => value,
         Err(_) => return,
     };
 
-    let decrypted_result = service.decrypt(&encrypted, &derived_key).await;
+    let decrypted_result = service
+        .decrypt_with_aad(&encrypted, &derived_key, &context())
+        .await;
     assert!(decrypted_result.is_ok(), "decryption should succeed");
     let decrypted = match decrypted_result {
         Ok(value) => value,

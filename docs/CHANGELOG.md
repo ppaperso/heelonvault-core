@@ -66,6 +66,14 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
   `SqlxIpRateLimitRepository`). La suppression de variantes renumérote
   les discriminants (sans contrat de valeur, énumérations sans `repr`) de
   `AccessDeniedReason::VaultAccessDenied` et `Action::BackupRestore`.
+- Le chiffrement désigne toujours l'enregistrement visé :
+  `CryptoService::{encrypt, decrypt}` deviennent `encrypt_with_aad` et
+  `decrypt_with_aad`, qui prennent un `services::aad::AadContext` ;
+  `decrypt_unbound` ne sert qu'à lire les anciennes valeurs. Les fonctions de
+  `account_key`, `auth_service`, `ssh_passphrase` et `totp_entry` prennent le
+  compte ou le secret (`SecretRef`) auquel appartient la valeur,
+  `SecretService` gagne `create_secret_with_id` et
+  `MasterKeyRotationRepository` les lectures et écritures de la migration.
 
 ### Modifications
 
@@ -74,8 +82,10 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
   l'en-tête et à la connexion, ni le bouton Pro Santé Connect.
 - La fonctionnalité `premium`/`licensing` et la dépendance
   `heelonvault-premium` sont supprimées du workspace.
-- La mise à jour ne demande aucune migration de la base : vos coffres, entrées
-  et sauvegardes `.hvb` sont repris tels quels. Un coffre qu'un autre compte
+- Vos coffres, entrées et sauvegardes `.hvb` / `.hvba` sont conservés. La
+  première connexion rechiffre les valeurs enregistrées (voir « Sécurité et
+  dépendances » plus bas) ; **une version antérieure ne peut plus ouvrir la
+  base ensuite**. Un coffre qu'un autre compte
   vous avait partagé via une équipe n'apparaît plus et ne peut plus être
   ouvert ; les coffres dont vous êtes propriétaire ne sont pas concernés. Les
   données d'équipe ne sont pas supprimées de la base.
@@ -162,6 +172,23 @@ décroissante. Format inspiré de [Keep a Changelog](https://keepachangelog.com/
 
 ### Sécurité et dépendances
 
+- Chaque valeur chiffrée de la base est désormais liée à son emplacement
+  (table, colonne, enregistrement, et coffre ou compte propriétaire) par les
+  données associées d'AES-256-GCM. Une valeur copiée vers une autre ligne, une
+  autre colonne ou un autre champ scellé des métadonnées ne se déchiffre plus,
+  pas plus qu'une valeur tirée d'un fichier de sauvegarde. Les valeurs
+  existantes sont converties à la première connexion, sans changer de clé ni de
+  mot de passe ; une ancienne valeur remise ensuite dans la base est refusée.
+  Les formats des fichiers `.hvb` et `.hvba` ne changent pas.
+- Dans une base multi-comptes, un compte encore au format le plus ancien garde
+  son enveloppe de clé maître : ses valeurs sont liées et revérifiées à chaque
+  connexion. Une enveloppe de récupération au format v1 n'est convertie que
+  lorsque la phrase est ressaisie. Réinjecter une ancienne enveloppe de mot de
+  passe de version 2 rouvre la migration et rend à nouveau lisibles les
+  valeurs non liées : limite connue du modèle de menace local, détaillée dans
+  l'architecture.
+- La migration d'un compte au format le plus ancien ne perd plus les clés des
+  coffres placés dans la corbeille : leurs secrets restent restaurables.
 - `serde_json` 1.0.154 → 1.0.157 corrige RUSTSEC-2026-0649 (un `RawValue`
   désérialisé depuis une map échappait à la validation JSON), RUSTSEC-2026-0650
   (débordement de pile à l'analyse d'une entrée non fiable) et

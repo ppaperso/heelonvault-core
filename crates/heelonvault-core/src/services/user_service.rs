@@ -11,6 +11,7 @@ use crate::repositories::user_repository::{UserKeyMaterialRepository, UserReposi
 use crate::repositories::vault_repository::{MasterKeyRotationRepository, VaultRepository};
 use crate::services::auth_service::{AuthService, PasswordEnvelope, decode_password_envelope};
 use crate::services::crypto_service::CryptoService;
+use crate::services::record_binding::bind_account_records;
 use crate::services::rekey_service::{
     RekeyRepositories, migrate_to_account_key, rekey_legacy_account, replace_password,
 };
@@ -55,8 +56,10 @@ pub trait LocalUserService {
         current_password: SecretBox<Vec<u8>>,
         new_password: SecretBox<Vec<u8>>,
     ) -> Result<SecretBox<Vec<u8>>, AppError>;
-    /// Moves a single-account vault still on the legacy password envelope to an account key.
-    /// Returns the key the session must use, or `None` when nothing had to change.
+    /// Moves an account to the current formats: its encrypted values are bound to their records
+    /// (see `services::aad`), and a single-account vault still on the legacy password envelope
+    /// gets an account key. Returns the key the session must use from now on, or `None` when it
+    /// keeps the one it has. Must complete before the session opens a vault.
     async fn upgrade_legacy_credentials(
         &self,
         username: &str,
@@ -282,7 +285,7 @@ where
         let repos = self.rekey_repositories();
         let crypto = &self.crypto_service;
         let outcome = match stored {
-            PasswordEnvelope::AccountKey { .. } => {
+            PasswordEnvelope::UnboundAccountKey { .. } | PasswordEnvelope::AccountKey { .. } => {
                 replace_password(repos, crypto, user_id, &current_key, &new_password).await?
             }
             PasswordEnvelope::Legacy { .. } if single_account => {
@@ -295,7 +298,7 @@ where
         };
 
         self.auth_service
-            .upsert_password_envelope(user.username.as_str(), outcome.password_envelope)
+            .upsert_password_envelope(user.username.as_str(), user_id, outcome.password_envelope)
             .await?;
 
         info!(
@@ -313,9 +316,10 @@ where
     ) -> Result<Option<SecretBox<Vec<u8>>>, AppError> {
         let stored =
             decode_password_envelope(&self.auth_service.get_password_envelope(username).await?)?;
-        if stored.is_account_key() || !self.is_single_account().await? {
+        if stored.requires_bound_records() {
             return Ok(None);
         }
+        let is_account_key = stored.is_account_key();
 
         let user = self
             .user_repo
@@ -323,7 +327,7 @@ where
             .await?
             .ok_or_else(|| AppError::NotFound("user not found".to_string()))?;
         let password_string = password_text(&password)?;
-        let legacy_key = self
+        let current_key = self
             .auth_service
             .derive_key_if_valid(username, password)
             .await?
@@ -331,23 +335,28 @@ where
                 AccessDeniedReason::InvalidCredentials,
             ))?;
 
-        let outcome = migrate_to_account_key(
-            self.rekey_repositories(),
-            &self.crypto_service,
-            user.id,
-            &legacy_key,
-            &password_string,
-            None,
-        )
-        .await?;
+        let repos = self.rekey_repositories();
+        let crypto = &self.crypto_service;
+        let outcome = if is_account_key {
+            // The same password: only the envelope changes, once every record is bound.
+            replace_password(repos, crypto, user.id, &current_key, &password_string).await?
+        } else if self.is_single_account().await? {
+            let password = &password_string;
+            migrate_to_account_key(repos, crypto, user.id, &current_key, password, None).await?
+        } else {
+            // The legacy envelope of a multi-account vault cannot tell that the records are
+            // bound, so they are checked at each login.
+            bind_account_records(repos.users, repos.vaults, crypto, user.id, &current_key).await?;
+            return Ok(None);
+        };
         self.auth_service
-            .upsert_password_envelope(username, outcome.password_envelope)
+            .upsert_password_envelope(username, user.id, outcome.password_envelope)
             .await?;
 
         info!(
             user_id = %user.id,
             recovery_key_available = outcome.report.recovery_key_available,
-            "credentials migrated to an account key"
+            "credentials upgraded: account key and records bound to their place"
         );
         Ok(Some(outcome.session_key))
     }

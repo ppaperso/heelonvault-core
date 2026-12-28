@@ -21,6 +21,7 @@ use crate::ui::widgets::totp_ticker::TotpTicker;
 use crate::ui::windows::main_window::types::SecretQuickActions;
 use heelonvault_core::errors::AppError;
 use heelonvault_core::models::SecretItem;
+use heelonvault_core::services::aad::SecretRef;
 use heelonvault_core::services::crypto_service::CryptoServiceImpl;
 use heelonvault_core::services::secret_service::SecretService;
 use heelonvault_core::services::security_center::{UrlStatus, assess_url};
@@ -934,6 +935,7 @@ where
                 totp_entry::open_from_metadata(
                     &CryptoServiceImpl::default(),
                     &vault_key,
+                    SecretRef::new(secret_id, vault_id),
                     metadata_json.as_deref(),
                 )
                 .await?

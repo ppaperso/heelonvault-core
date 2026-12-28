@@ -1,8 +1,8 @@
 //! Encrypted storage of SSH key passphrases.
 //!
 //! `metadata_json` is a plaintext column, so an SSH key passphrase is never stored there in
-//! clear: it is sealed (AES-256-GCM under the vault key, versioned envelope, base64)
-//! under [`SEALED_METADATA_KEY`]. Databases written before this change kept it in clear under
+//! clear: it is sealed (AES-256-GCM under the vault key, bound to the secret and to
+//! this field, base64) under [`SEALED_METADATA_KEY`]. Databases written before this change kept it in clear under
 //! [`LEGACY_METADATA_KEY`]; [`seal_legacy_passphrases`] moves those values into the sealed
 //! form right after unlock, and every write path refuses the legacy key.
 //!
@@ -18,14 +18,15 @@ use zeroize::Zeroizing;
 use crate::errors::AppError;
 use crate::models::SecretType;
 use crate::repositories::secret_repository::{MetadataReplacement, SecretRepository};
+use crate::services::aad::{SealedField, SecretRef};
 use crate::services::crypto_service::CryptoService;
 use crate::services::sealed_field::{self, parse_object};
 use crate::services::vault_service::VaultService;
 
 /// Metadata key that held the passphrase in clear before it was sealed. Refused on write.
 pub const LEGACY_METADATA_KEY: &str = "ssh_passphrase";
-/// Metadata key holding the sealed passphrase: base64 of the versioned encrypted envelope.
-pub const SEALED_METADATA_KEY: &str = "ssh_passphrase_sealed";
+/// Metadata key holding the sealed passphrase (see [`crate::services::aad`]).
+pub const SEALED_METADATA_KEY: &str = SealedField::SshPassphrase.json_key();
 
 /// What a save does to the passphrase of an SSH key.
 ///
@@ -70,24 +71,40 @@ pub struct LegacySealReport {
 pub async fn seal<C>(
     crypto: &C,
     vault_key: &SecretBox<Vec<u8>>,
+    secret: SecretRef,
     passphrase: &str,
 ) -> Result<String, AppError>
 where
     C: CryptoService + Sync,
 {
-    sealed_field::seal(crypto, vault_key, passphrase).await
+    sealed_field::seal(
+        crypto,
+        vault_key,
+        secret,
+        SealedField::SshPassphrase,
+        passphrase,
+    )
+    .await
 }
 
 /// Opens a value produced by [`seal`]. The result is wiped on drop.
 pub async fn open<C>(
     crypto: &C,
     vault_key: &SecretBox<Vec<u8>>,
+    secret: SecretRef,
     sealed: &str,
 ) -> Result<Zeroizing<String>, AppError>
 where
     C: CryptoService + Sync,
 {
-    sealed_field::open(crypto, vault_key, sealed).await
+    sealed_field::open(
+        crypto,
+        vault_key,
+        secret,
+        SealedField::SshPassphrase,
+        sealed,
+    )
+    .await
 }
 
 /// Returns an error when `metadata_json` carries a passphrase in clear.
@@ -108,6 +125,7 @@ pub fn reject_plaintext(metadata_json: Option<&str>) -> Result<(), AppError> {
 pub async fn open_from_metadata<C>(
     crypto: &C,
     vault_key: &SecretBox<Vec<u8>>,
+    secret: SecretRef,
     metadata_json: Option<&str>,
 ) -> Result<Option<Zeroizing<String>>, AppError>
 where
@@ -117,7 +135,7 @@ where
         return Ok(None);
     };
     if let Some(sealed) = object.get(SEALED_METADATA_KEY).and_then(Value::as_str) {
-        return open(crypto, vault_key, sealed).await.map(Some);
+        return open(crypto, vault_key, secret, sealed).await.map(Some);
     }
     Ok(object
         .get(LEGACY_METADATA_KEY)
@@ -129,12 +147,14 @@ where
 /// Applies `change` to the metadata about to be saved for an SSH key.
 ///
 /// `metadata_json` is the new metadata built by the caller; any passphrase key in it is
-/// dropped. `current_metadata_json` is the item's metadata as stored now (read after any
+/// dropped. `secret` is the item and the vault it is saved in: the sealed value only opens there.
+/// `current_metadata_json` is the item's metadata as stored now (read after any
 /// vault move, so a kept value is sealed under `vault_key`); `None` for a new item. A kept
 /// legacy clear value is sealed on the way.
 pub async fn apply_change<C>(
     crypto: &C,
     vault_key: &SecretBox<Vec<u8>>,
+    secret: SecretRef,
     metadata_json: Option<String>,
     current_metadata_json: Option<&str>,
     change: PassphraseChange,
@@ -149,7 +169,9 @@ where
     let sealed = match change {
         PassphraseChange::Clear => None,
         PassphraseChange::Set(passphrase) if passphrase.is_empty() => None,
-        PassphraseChange::Set(passphrase) => Some(seal(crypto, vault_key, &passphrase).await?),
+        PassphraseChange::Set(passphrase) => {
+            Some(seal(crypto, vault_key, secret, &passphrase).await?)
+        }
         PassphraseChange::Keep => {
             let current = parse_object(current_metadata_json)?.unwrap_or_default();
             if let Some(sealed) = current.get(SEALED_METADATA_KEY).and_then(Value::as_str) {
@@ -160,7 +182,7 @@ where
                     .and_then(Value::as_str)
                     .filter(|value| !value.is_empty())
                 {
-                    Some(clear) => Some(seal(crypto, vault_key, clear).await?),
+                    Some(clear) => Some(seal(crypto, vault_key, secret, clear).await?),
                     None => None,
                 }
             }
@@ -178,7 +200,9 @@ where
 pub async fn reseal_for_move<C>(
     crypto: &C,
     source_key: &SecretBox<Vec<u8>>,
+    source: SecretRef,
     target_key: &SecretBox<Vec<u8>>,
+    target: SecretRef,
     metadata_json: Option<&str>,
 ) -> Result<Option<String>, AppError>
 where
@@ -188,7 +212,7 @@ where
         return Ok(None);
     };
     let passphrase = if let Some(sealed) = object.get(SEALED_METADATA_KEY).and_then(Value::as_str) {
-        Some(open(crypto, source_key, sealed).await?)
+        Some(open(crypto, source_key, source, sealed).await?)
     } else if object.contains_key(LEGACY_METADATA_KEY) {
         Some(Zeroizing::new(
             object
@@ -205,7 +229,7 @@ where
     if let Some(passphrase) = passphrase.filter(|value| !value.is_empty()) {
         object.insert(
             SEALED_METADATA_KEY.to_string(),
-            Value::String(seal(crypto, target_key, &passphrase).await?),
+            Value::String(seal(crypto, target_key, target, &passphrase).await?),
         );
     }
     Ok(Some(Value::Object(object).to_string()))
@@ -321,8 +345,9 @@ where
     // Items whose new metadata holds a sealed value; the others only lose an empty key.
     let mut sealing = std::collections::HashSet::new();
     for (secret_id, raw) in pending {
+        let secret = SecretRef::new(secret_id, vault_id);
         let Some(metadata_json) =
-            reseal_for_move(crypto, &vault_key, &vault_key, Some(&raw)).await?
+            reseal_for_move(crypto, &vault_key, secret, &vault_key, secret, Some(&raw)).await?
         else {
             continue;
         };
@@ -352,6 +377,16 @@ mod tests {
     use crate::services::crypto_service::CryptoServiceImpl;
     use serde_json::Map;
 
+    const SECRET: SecretRef = SecretRef {
+        secret_id: uuid::Uuid::from_u128(1),
+        vault_id: uuid::Uuid::from_u128(2),
+    };
+    /// The same secret after a move to another vault.
+    const MOVED: SecretRef = SecretRef {
+        secret_id: uuid::Uuid::from_u128(1),
+        vault_id: uuid::Uuid::from_u128(3),
+    };
+
     fn block_on(
         test: impl std::future::Future<Output = Result<(), AppError>>,
     ) -> Result<(), AppError> {
@@ -372,13 +407,13 @@ mod tests {
     fn seal_round_trips_and_hides_the_value() -> Result<(), AppError> {
         block_on(async {
             let crypto = CryptoServiceImpl::default();
-            let sealed = seal(&crypto, &key(1), "synthetic-passphrase").await?;
+            let sealed = seal(&crypto, &key(1), SECRET, "synthetic-passphrase").await?;
             assert!(!sealed.contains("synthetic"));
             assert_eq!(
-                open(&crypto, &key(1), &sealed).await?.as_str(),
+                open(&crypto, &key(1), SECRET, &sealed).await?.as_str(),
                 "synthetic-passphrase"
             );
-            assert!(open(&crypto, &key(2), &sealed).await.is_err());
+            assert!(open(&crypto, &key(2), SECRET, &sealed).await.is_err());
             Ok(())
         })
     }
@@ -391,6 +426,7 @@ mod tests {
             let saved = apply_change(
                 &crypto,
                 &key(1),
+                SECRET,
                 built,
                 None,
                 PassphraseChange::Set(Zeroizing::new("synthetic".to_string())),
@@ -401,7 +437,7 @@ mod tests {
             reject_plaintext(Some(&saved))?;
             let stored = object(&saved)?;
             assert_eq!(stored["ssh_public_key"], "pub");
-            let opened = open_from_metadata(&crypto, &key(1), Some(&saved)).await?;
+            let opened = open_from_metadata(&crypto, &key(1), SECRET, Some(&saved)).await?;
             assert_eq!(opened.as_deref().map(String::as_str), Some("synthetic"));
             Ok(())
         })
@@ -413,31 +449,40 @@ mod tests {
             let crypto = CryptoServiceImpl::default();
             let current = format!(
                 r#"{{"{SEALED_METADATA_KEY}":"{}"}}"#,
-                seal(&crypto, &key(1), "kept").await?
+                seal(&crypto, &key(1), SECRET, "kept").await?
             );
             let saved = apply_change(
                 &crypto,
                 &key(1),
+                SECRET,
                 Some("{}".to_string()),
                 Some(&current),
                 PassphraseChange::Keep,
             )
             .await?;
-            let opened = open_from_metadata(&crypto, &key(1), saved.as_deref()).await?;
+            let opened = open_from_metadata(&crypto, &key(1), SECRET, saved.as_deref()).await?;
             assert_eq!(opened.as_deref().map(String::as_str), Some("kept"));
 
             let legacy = r#"{"ssh_passphrase":"legacy"}"#;
-            let saved =
-                apply_change(&crypto, &key(1), None, Some(legacy), PassphraseChange::Keep).await?;
+            let saved = apply_change(
+                &crypto,
+                &key(1),
+                SECRET,
+                None,
+                Some(legacy),
+                PassphraseChange::Keep,
+            )
+            .await?;
             reject_plaintext(saved.as_deref())?;
-            let opened = open_from_metadata(&crypto, &key(1), saved.as_deref()).await?;
+            let opened = open_from_metadata(&crypto, &key(1), SECRET, saved.as_deref()).await?;
             assert_eq!(opened.as_deref().map(String::as_str), Some("legacy"));
 
             for change in [
                 PassphraseChange::Clear,
                 PassphraseChange::Set(Zeroizing::new(String::new())),
             ] {
-                let saved = apply_change(&crypto, &key(1), None, Some(&current), change).await?;
+                let saved =
+                    apply_change(&crypto, &key(1), SECRET, None, Some(&current), change).await?;
                 assert_eq!(saved.as_deref(), Some("{}"));
             }
             Ok(())
@@ -450,18 +495,27 @@ mod tests {
             let crypto = CryptoServiceImpl::default();
             let source = format!(
                 r#"{{"notes":"n","{SEALED_METADATA_KEY}":"{}"}}"#,
-                seal(&crypto, &key(1), "moved").await?
+                seal(&crypto, &key(1), SECRET, "moved").await?
             );
-            let moved = reseal_for_move(&crypto, &key(1), &key(2), Some(&source)).await?;
-            let opened = open_from_metadata(&crypto, &key(2), moved.as_deref()).await?;
+            let moved =
+                reseal_for_move(&crypto, &key(1), SECRET, &key(2), MOVED, Some(&source)).await?;
+            let opened = open_from_metadata(&crypto, &key(2), MOVED, moved.as_deref()).await?;
             assert_eq!(opened.as_deref().map(String::as_str), Some("moved"));
             assert!(
-                open_from_metadata(&crypto, &key(1), moved.as_deref())
+                open_from_metadata(&crypto, &key(1), SECRET, moved.as_deref())
                     .await
                     .is_err()
             );
             assert_eq!(
-                reseal_for_move(&crypto, &key(1), &key(2), Some(r#"{"notes":"n"}"#)).await?,
+                reseal_for_move(
+                    &crypto,
+                    &key(1),
+                    SECRET,
+                    &key(2),
+                    MOVED,
+                    Some(r#"{"notes":"n"}"#)
+                )
+                .await?,
                 None
             );
             Ok(())

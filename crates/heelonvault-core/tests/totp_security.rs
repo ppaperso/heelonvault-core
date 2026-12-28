@@ -16,9 +16,8 @@ use heelonvault_core::repositories::user_repository::{
     SqlxUserRepository, UserKeyMaterialRepository, UserRepository,
 };
 use heelonvault_core::services::auth_service::{AuthService, AuthServiceImpl};
-use heelonvault_core::services::crypto_service::{CryptoService, CryptoServiceImpl};
+use heelonvault_core::services::crypto_service::CryptoServiceImpl;
 use heelonvault_core::services::totp_service::{SqliteTotpService, TotpService};
-use heelonvault_core::services::vault_service::serialize_vault_key_envelope;
 use secrecy::{ExposeSecret, SecretBox};
 use support::{
     Account, PASSWORD, USERNAME, bootstrap_account, db_files_contain, fast_crypto, secret,
@@ -52,7 +51,7 @@ async fn totp_service(account: &Account) -> anyhow::Result<TotpServiceType> {
         .await
         .context("query envelope")?
         .context("envelope")?;
-    auth.upsert_password_envelope(USERNAME, envelope)
+    auth.upsert_password_envelope(USERNAME, account.user_id, envelope)
         .await
         .context("load credentials")?;
     Ok(SqliteTotpService::new(
@@ -273,19 +272,10 @@ async fn a_public_legacy_key_cannot_bypass_totp() -> anyhow::Result<()> {
     let service = totp_service(&account).await?;
     let payload = service.create_setup_payload(USERNAME).context("setup")?;
     let public_legacy_key = [0x41; 32];
-    let legacy = fast_crypto()
-        .encrypt(
-            &SecretBox::new(Box::new(payload.base32_secret.as_bytes().to_vec())),
-            &SecretBox::new(Box::new(public_legacy_key.to_vec())),
-        )
-        .await
-        .context("legacy encryption")?;
+    let legacy =
+        support::legacy::unbound_blob(&public_legacy_key, payload.base32_secret.as_bytes())?;
     sqlx::query("UPDATE users SET totp_secret = ?1 WHERE id = ?2")
-        .bind(
-            serialize_vault_key_envelope(&legacy)
-                .expose_secret()
-                .as_slice(),
-        )
+        .bind(legacy.expose_secret().as_slice())
         .bind(account.user_id.to_string())
         .execute(&account.pool)
         .await

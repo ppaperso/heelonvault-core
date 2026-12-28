@@ -9,8 +9,11 @@ use totp_rs::{Algorithm, Builder, Secret, Totp};
 use uuid::Uuid;
 
 use crate::errors::{AccessDeniedReason, AppError};
-use crate::services::auth_service::AuthService;
-use crate::services::crypto_service::{CryptoService, EncryptedPayload, NONCE_LEN};
+use crate::services::aad::{
+    AadContext, UnboundLayout, is_bound, open_blob, open_unbound_blob, seal_blob,
+};
+use crate::services::auth_service::{AuthService, decode_password_envelope};
+use crate::services::crypto_service::CryptoService;
 
 const TOTP_DIGITS: usize = 6;
 const TOTP_STEP: u64 = 30;
@@ -139,32 +142,11 @@ where
         code.len() == TOTP_DIGITS && code.chars().all(|character| character.is_ascii_digit())
     }
 
-    fn serialize_envelope(payload: &EncryptedPayload) -> SecretBox<Vec<u8>> {
-        let mut bytes = Vec::with_capacity(NONCE_LEN + payload.ciphertext.expose_secret().len());
-        bytes.extend_from_slice(&payload.nonce);
-        bytes.extend_from_slice(payload.ciphertext.expose_secret().as_slice());
-        SecretBox::new(Box::new(bytes))
-    }
-
-    fn deserialize_envelope(bytes: &SecretBox<Vec<u8>>) -> Result<EncryptedPayload, AppError> {
-        if bytes.expose_secret().len() <= NONCE_LEN {
-            return Err(AppError::Storage("invalid totp_secret payload".to_string()));
-        }
-
-        let mut nonce = [0_u8; NONCE_LEN];
-        nonce.copy_from_slice(&bytes.expose_secret()[0..NONCE_LEN]);
-
-        Ok(EncryptedPayload {
-            nonce,
-            ciphertext: SecretBox::new(Box::new(bytes.expose_secret()[NONCE_LEN..].to_vec())),
-        })
-    }
-
     async fn load_totp_secret_by_username(
         &self,
         username: &str,
-    ) -> Result<Option<SecretBox<Vec<u8>>>, AppError> {
-        let row_opt = sqlx::query("SELECT totp_secret FROM users WHERE username = ?1")
+    ) -> Result<Option<(Uuid, SecretBox<Vec<u8>>)>, AppError> {
+        let row_opt = sqlx::query("SELECT id, totp_secret FROM users WHERE username = ?1")
             .bind(username)
             .fetch_optional(&self.pool)
             .await?;
@@ -172,7 +154,10 @@ where
         match row_opt {
             Some(row) => {
                 let bytes: Option<Vec<u8>> = row.try_get("totp_secret")?;
-                Ok(bytes.map(|value| SecretBox::new(Box::new(value))))
+                let id: String = row.try_get("id")?;
+                let user_id = Uuid::parse_str(&id)
+                    .map_err(|err| AppError::Storage(format!("parse user id: {err}")))?;
+                Ok(bytes.map(|value| (user_id, SecretBox::new(Box::new(value)))))
             }
             None => Ok(None),
         }
@@ -276,14 +261,13 @@ where
             return Err(AppError::Authorization(AccessDeniedReason::InvalidTotpCode));
         }
 
-        let encrypted = self
-            .crypto_service
-            .encrypt(
-                &SecretBox::new(Box::new(base32_secret.as_bytes().to_vec())),
-                account_key,
-            )
-            .await?;
-        let envelope = Self::serialize_envelope(&encrypted);
+        let envelope = seal_blob(
+            &self.crypto_service,
+            account_key,
+            &SecretBox::new(Box::new(base32_secret.as_bytes().to_vec())),
+            &AadContext::totp_secret(user_id),
+        )
+        .await?;
 
         let result = sqlx::query("UPDATE users SET totp_secret = ?1 WHERE id = ?2")
             .bind(envelope.expose_secret().as_slice())
@@ -326,7 +310,7 @@ where
         }
 
         let encrypted_secret_opt = self.load_totp_secret_by_username(username).await?;
-        let Some(encrypted_secret) = encrypted_secret_opt else {
+        let Some((user_id, encrypted_secret)) = encrypted_secret_opt else {
             return Ok(true);
         };
 
@@ -338,8 +322,20 @@ where
             return Ok(false);
         };
 
-        let payload = Self::deserialize_envelope(&encrypted_secret)?;
-        let decrypted = match self.crypto_service.decrypt(&payload, &key).await {
+        // The second factor is checked before the login binds the records of an account that
+        // predates the binding. Its password envelope tells whether that was done: from then
+        // on, a secret that is not bound to this account is refused.
+        let account =
+            decode_password_envelope(&self.auth_service.get_password_envelope(username).await?)?;
+        let blob = encrypted_secret.expose_secret();
+        let opened = if account.requires_bound_records() || is_bound(blob) {
+            let aad = AadContext::totp_secret(user_id);
+            open_blob(&self.crypto_service, &key, blob, &aad).await
+        } else {
+            let layout = UnboundLayout::NonceCiphertext;
+            open_unbound_blob(&self.crypto_service, &key, blob, layout).await
+        };
+        let decrypted = match opened {
             Ok(value) => value,
             Err(error) => {
                 tracing::error!(

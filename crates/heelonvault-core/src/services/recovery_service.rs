@@ -9,7 +9,7 @@ use crate::repositories::user_repository::{
     SqlxUserRepository, UserKeyMaterialRepository, UserRepository,
 };
 use crate::repositories::vault_repository::SqlxVaultRepository;
-use crate::services::account_key::open_with_recovery_phrase;
+use crate::services::account_key::{ensure_recovery_key, open_with_recovery_phrase};
 use crate::services::auth_policy_service::{AuthPolicyService, SqlxAuthPolicyService};
 use crate::services::auth_service::{PasswordEnvelope, decode_password_envelope};
 use crate::services::crypto_service::CryptoService;
@@ -67,16 +67,20 @@ where
             )
             .await?
         }
-        PasswordEnvelope::AccountKey { .. } => {
+        PasswordEnvelope::UnboundAccountKey { .. } | PasswordEnvelope::AccountKey { .. } => {
             let sealed = user_repo
                 .get_recovery_key_envelope(user.id)
                 .await?
                 .ok_or(AppError::Recovery(RecoveryFailure::RecoveryKeyMissing))?;
             // The phrase already decrypted the backup: a mismatch here means inconsistent data.
-            let account_key = open_with_recovery_phrase(crypto, recovery_phrase, &sealed)
+            let account_key = open_with_recovery_phrase(crypto, user.id, recovery_phrase, &sealed)
                 .await
                 .map_err(|_| AppError::Recovery(RecoveryFailure::InconsistentKeyMaterial))?;
-            replace_password(repos, crypto, user.id, &account_key, new_password).await?
+            let outcome =
+                replace_password(repos, crypto, user.id, &account_key, new_password).await?;
+            // The phrase is at hand: an envelope older than the account binding is replaced.
+            ensure_recovery_key(&user_repo, crypto, user.id, &account_key, recovery_phrase).await?;
+            outcome
         }
     };
 

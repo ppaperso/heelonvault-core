@@ -64,6 +64,13 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
   `SqlxIpRateLimitRepository`) with them. Removing variants renumbers the
   discriminants (no value contract, enums without `repr`) of
   `AccessDeniedReason::VaultAccessDenied` and `Action::BackupRestore`.
+- Encryption always names the record it is for: `CryptoService::{encrypt,
+  decrypt}` become `encrypt_with_aad` and `decrypt_with_aad`, which take a
+  `services::aad::AadContext`; `decrypt_unbound` only reads older values. The
+  functions of `account_key`, `auth_service`, `ssh_passphrase` and `totp_entry`
+  take the account or the secret (`SecretRef`) the value belongs to,
+  `SecretService` gains `create_secret_with_id`, and
+  `MasterKeyRotationRepository` the reads and writes used by the migration.
 
 ### Changes
 
@@ -72,8 +79,10 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
   header and on the login screen, or the Pro Santé Connect button.
 - The `premium`/`licensing` features and the `heelonvault-premium` dependency
   are removed from the workspace.
-- Upgrading needs no database migration: your vaults, entries and `.hvb`
-  backups are kept as they are. A vault that another account shared with you
+- Your vaults, entries and `.hvb` / `.hvba` backups are kept. The first
+  sign-in re-encrypts the stored values (see "Security and dependencies"
+  below); **an earlier version can no longer open the database afterwards**. A
+  vault that another account shared with you
   through a team no longer appears and can no longer be opened; vaults you
   own are not affected. Team data is not deleted from the database.
 - The application no longer records audit events in the `audit_log` table.
@@ -150,6 +159,21 @@ Format inspired by [Keep a Changelog](https://keepachangelog.com/).
 
 ### Security and dependencies
 
+- Every encrypted value of the database is now bound to its place (table,
+  column, record, and owning vault or account) through the associated data of
+  AES-256-GCM. A value copied to another row, another column or another sealed
+  metadata field no longer decrypts, and neither does a value taken from a
+  backup file. Existing values are converted at the first sign-in, without
+  changing any key or password; an older value put back afterwards is refused.
+  The formats of `.hvb` and `.hvba` files do not change.
+- In a multi-account database, an account still at the oldest format keeps its
+  master-key envelope: its values are bound and re-checked at every sign-in. A
+  recovery envelope at format v1 is only converted when the phrase is typed
+  again. Reinjecting an older version 2 password envelope reopens the
+  migration and makes unbound values readable again: a known limit of the
+  local threat model, detailed in the architecture.
+- Migrating an account of the oldest format no longer loses the keys of vaults
+  in the trash: their secrets can still be restored.
 - `serde_json` 1.0.154 → 1.0.157 fixes RUSTSEC-2026-0649 (`RawValue`
   deserialized from a map skipped JSON validation), RUSTSEC-2026-0650 (stack
   overflow when parsing untrusted input) and RUSTSEC-2026-0659 (non-UTF-8 error

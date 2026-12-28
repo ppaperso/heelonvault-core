@@ -188,6 +188,7 @@ pub fn setup<TBackup, TBackupApp, TImport, TSecret, TVault>(
 
                         let sealed = account_key::seal_with_recovery_phrase(
                             crypto.as_ref(),
+                            user_id_for_verifier,
                             &bundle.recovery_phrase,
                             &master_key,
                         )

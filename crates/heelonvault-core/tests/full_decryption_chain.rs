@@ -8,6 +8,8 @@
 //! omitting any step fails.
 
 use anyhow::Context as _;
+use heelonvault_core::models::BlobStorage;
+use heelonvault_core::services::aad::{AadContext, SecretRef, open_blob, seal_blob};
 use heelonvault_core::services::account_key::{
     generate_account_key, open_with_recovery_phrase, seal_with_recovery_phrase,
 };
@@ -15,11 +17,13 @@ use heelonvault_core::services::auth_service::{
     PasswordEnvelope, decode_password_envelope, encode_password_envelope, unlock_password_envelope,
     wrap_account_key,
 };
-use heelonvault_core::services::crypto_service::{
-    CryptoService, CryptoServiceImpl, decode_envelope, encode_envelope,
-};
+use heelonvault_core::services::crypto_service::{CryptoService, CryptoServiceImpl};
 use secrecy::{ExposeSecret, SecretBox, SecretString};
 use uuid::Uuid;
+
+fn secret_context(secret_id: Uuid, vault_id: Uuid) -> AadContext {
+    AadContext::secret_blob(SecretRef::new(secret_id, vault_id), BlobStorage::Inline)
+}
 
 /// Helper to create a complete test environment with user, vault, and secret.
 /// Returns the password/recovery envelopes it built so callers reuse them instead of
@@ -46,9 +50,10 @@ async fn setup_complete_environment(
     // Generate account key
     let account_key = generate_account_key().context("Failed to generate account key")?;
 
-    // Wrap account key with password (v2 envelope)
+    // Wrap account key with password (v3 envelope)
     let password_envelope = wrap_account_key(
         crypto,
+        user_id,
         &SecretString::new(password.to_string().into()),
         &account_key,
     )
@@ -58,6 +63,7 @@ async fn setup_complete_environment(
     // Seal account key with recovery phrase
     let recovery_envelope = seal_with_recovery_phrase(
         crypto,
+        user_id,
         &SecretString::new(recovery_phrase.to_string().into()),
         &account_key,
     )
@@ -66,19 +72,25 @@ async fn setup_complete_environment(
 
     // Generate vault key and encrypt with account key
     let vault_key = generate_account_key().context("Failed to generate vault key")?;
-    let encrypted_vault_key = crypto
-        .encrypt(&vault_key, &account_key)
-        .await
-        .context("Failed to encrypt vault key")?;
-    let vault_key_envelope = encode_envelope(&encrypted_vault_key);
+    let vault_key_envelope = seal_blob(
+        crypto,
+        &account_key,
+        &vault_key,
+        &AadContext::vault_key_envelope(vault_id, user_id),
+    )
+    .await
+    .context("Failed to encrypt vault key")?;
 
     // Generate secret and encrypt with vault key
     let secret_plaintext = SecretBox::new(Box::new(b"my_super_secret_data_123!".to_vec()));
-    let encrypted_secret = crypto
-        .encrypt(&secret_plaintext, &vault_key)
-        .await
-        .context("Failed to encrypt secret")?;
-    let secret_blob = encode_envelope(&encrypted_secret);
+    let secret_blob = seal_blob(
+        crypto,
+        &vault_key,
+        &secret_plaintext,
+        &secret_context(secret_id, vault_id),
+    )
+    .await
+    .context("Failed to encrypt secret")?;
 
     Ok((
         user_id,
@@ -103,9 +115,9 @@ async fn test_full_decryption_chain_with_password() -> anyhow::Result<()> {
     let recovery_phrase = "abandon ability able about above absent absorb abstract absurd abuse access accident account";
 
     let (
-        _,
-        _,
-        _,
+        user_id,
+        vault_id,
+        secret_id,
         _account_key_original,
         password_envelope,
         _recovery_envelope,
@@ -121,6 +133,7 @@ async fn test_full_decryption_chain_with_password() -> anyhow::Result<()> {
 
     let account_key_result = unlock_password_envelope(
         &crypto,
+        user_id,
         &decoded_password_envelope,
         &SecretString::new(password.to_string().into()),
     )
@@ -130,17 +143,27 @@ async fn test_full_decryption_chain_with_password() -> anyhow::Result<()> {
     let account_key = account_key_result.context("Password should unlock the account key")?;
 
     // Étape 2: Déchiffrer la vault key avec l'account key
-    let vault_payload = decode_envelope(vault_key_envelope.expose_secret())
-        .context("Failed to decode vault key envelope")?;
-    let vault_key_result = crypto.decrypt(&vault_payload, &account_key).await;
+    let vault_context = AadContext::vault_key_envelope(vault_id, user_id);
+    let vault_key_result = open_blob(
+        &crypto,
+        &account_key,
+        vault_key_envelope.expose_secret(),
+        &vault_context,
+    )
+    .await;
 
     assert!(vault_key_result.is_ok(), "Step 2 failed: decrypt vault key");
     let vault_key = vault_key_result.context("vault key decrypted in step 2")?;
 
     // Étape 3: Déchiffrer le secret avec la vault key
-    let secret_payload =
-        decode_envelope(secret_blob.expose_secret()).context("Failed to decode secret blob")?;
-    let secret_result = crypto.decrypt(&secret_payload, &vault_key).await;
+    let secret_context = secret_context(secret_id, vault_id);
+    let secret_result = open_blob(
+        &crypto,
+        &vault_key,
+        secret_blob.expose_secret(),
+        &secret_context,
+    )
+    .await;
 
     assert!(secret_result.is_ok(), "Step 3 failed: decrypt secret");
     let decrypted_secret = secret_result.context("secret decrypted in step 3")?;
@@ -161,9 +184,9 @@ async fn test_full_decryption_chain_requires_all_components() -> anyhow::Result<
     let recovery_phrase = "abandon ability able about above absent absorb abstract absurd abuse access accident account";
 
     let (
-        _,
-        _,
-        _,
+        user_id,
+        vault_id,
+        secret_id,
         _account_key_original,
         password_envelope,
         _recovery_envelope,
@@ -176,16 +199,15 @@ async fn test_full_decryption_chain_requires_all_components() -> anyhow::Result<
     let decoded_password_envelope = decode_password_envelope(&encoded_password_envelope)
         .context("Failed to decode password envelope")?;
 
-    let vault_payload = decode_envelope(vault_key_envelope.expose_secret())
-        .context("Failed to decode vault key envelope")?;
-    let secret_payload =
-        decode_envelope(secret_blob.expose_secret()).context("Failed to decode secret blob")?;
+    let vault_context = AadContext::vault_key_envelope(vault_id, user_id);
+    let secret_context = secret_context(secret_id, vault_id);
 
     // Maintenant, tester que l'omission de n'importe quelle étape échoue
 
     // Test 1: Sans le bon mot de passe
     let wrong_password_result = unlock_password_envelope(
         &crypto,
+        user_id,
         &decoded_password_envelope,
         &SecretString::new("wrong_password".to_string().into()),
     )
@@ -200,6 +222,7 @@ async fn test_full_decryption_chain_requires_all_components() -> anyhow::Result<
     // Test 2: Avec le bon mot de passe mais en essayant de déchiffrer la vault key avec la mauvaise clé
     let account_key = unlock_password_envelope(
         &crypto,
+        user_id,
         &decoded_password_envelope,
         &SecretString::new(password.to_string().into()),
     )
@@ -208,20 +231,42 @@ async fn test_full_decryption_chain_requires_all_components() -> anyhow::Result<
     .context("Password should work")?;
 
     let wrong_vault_key = SecretBox::new(Box::new(vec![0u8; 32]));
-    let result = crypto.decrypt(&vault_payload, &wrong_vault_key).await;
+    let result = open_blob(
+        &crypto,
+        &wrong_vault_key,
+        vault_key_envelope.expose_secret(),
+        &vault_context,
+    )
+    .await;
     assert!(result.is_err(), "Should fail with wrong vault key");
 
     // Test 3: Avec la bonne vault key mais en essayant de déchiffrer le secret avec la mauvaise clé
-    let vault_key = crypto
-        .decrypt(&vault_payload, &account_key)
-        .await
-        .context("Should decrypt vault key")?;
+    let vault_key = open_blob(
+        &crypto,
+        &account_key,
+        vault_key_envelope.expose_secret(),
+        &vault_context,
+    )
+    .await
+    .context("Should decrypt vault key")?;
     let wrong_secret_key = SecretBox::new(Box::new(vec![0u8; 32]));
-    let result = crypto.decrypt(&secret_payload, &wrong_secret_key).await;
+    let result = open_blob(
+        &crypto,
+        &wrong_secret_key,
+        secret_blob.expose_secret(),
+        &secret_context,
+    )
+    .await;
     assert!(result.is_err(), "Should fail with wrong secret key");
 
     // Test 4: Vérifier que la bonne combinaison fonctionne
-    let correct_result = crypto.decrypt(&secret_payload, &vault_key).await;
+    let correct_result = open_blob(
+        &crypto,
+        &vault_key,
+        secret_blob.expose_secret(),
+        &secret_context,
+    )
+    .await;
     assert!(correct_result.is_ok(), "Should succeed with correct key");
     Ok(())
 }
@@ -234,9 +279,9 @@ async fn test_recovery_phrase_alternative_path() -> anyhow::Result<()> {
     let recovery_phrase = "abandon ability able about above absent absorb abstract absurd abuse access accident account";
 
     let (
-        _,
-        _,
-        _,
+        user_id,
+        vault_id,
+        secret_id,
         account_key_original,
         _password_envelope,
         recovery_envelope,
@@ -247,6 +292,7 @@ async fn test_recovery_phrase_alternative_path() -> anyhow::Result<()> {
     // Déverrouiller l'account key avec la recovery phrase
     let account_key_result = open_with_recovery_phrase(
         &crypto,
+        user_id,
         &SecretString::new(recovery_phrase.to_string().into()),
         &recovery_envelope,
     )
@@ -260,9 +306,14 @@ async fn test_recovery_phrase_alternative_path() -> anyhow::Result<()> {
     );
 
     // Maintenant, on peut déchiffrer la vault key
-    let vault_payload = decode_envelope(vault_key_envelope.expose_secret())
-        .context("Failed to decode vault key envelope")?;
-    let vault_key_result = crypto.decrypt(&vault_payload, &account_key_result).await;
+    let vault_context = AadContext::vault_key_envelope(vault_id, user_id);
+    let vault_key_result = open_blob(
+        &crypto,
+        &account_key_result,
+        vault_key_envelope.expose_secret(),
+        &vault_context,
+    )
+    .await;
 
     assert!(
         vault_key_result.is_ok(),
@@ -270,10 +321,15 @@ async fn test_recovery_phrase_alternative_path() -> anyhow::Result<()> {
     );
 
     // Et enfin le secret
-    let secret_payload =
-        decode_envelope(secret_blob.expose_secret()).context("Failed to decode secret blob")?;
+    let secret_context = secret_context(secret_id, vault_id);
     let vault_key = vault_key_result.context("vault key decrypted from recovery path")?;
-    let secret_result = crypto.decrypt(&secret_payload, &vault_key).await;
+    let secret_result = open_blob(
+        &crypto,
+        &vault_key,
+        secret_blob.expose_secret(),
+        &secret_context,
+    )
+    .await;
 
     assert!(
         secret_result.is_ok(),
@@ -298,12 +354,13 @@ async fn test_wrong_recovery_phrase_fails() -> anyhow::Result<()> {
     let recovery_phrase = "abandon ability able about above absent absorb abstract absurd abuse access accident account";
     let wrong_phrase = "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong";
 
-    let (_, _, _, _account_key_original, _password_envelope, recovery_envelope, _, _) =
+    let (user_id, _, _, _account_key_original, _password_envelope, recovery_envelope, _, _) =
         setup_complete_environment(&crypto, password, recovery_phrase).await?;
 
     // Try to open with wrong phrase
     let result = open_with_recovery_phrase(
         &crypto,
+        user_id,
         &SecretString::new(wrong_phrase.to_string().into()),
         &recovery_envelope,
     )
@@ -319,6 +376,7 @@ async fn test_wrong_recovery_phrase_fails() -> anyhow::Result<()> {
 #[tokio::test]
 async fn test_account_key_consistency_across_paths() -> anyhow::Result<()> {
     // Vérifier que l'account key obtenue via le mot de passe est la même que celle via la recovery phrase
+    let user_id = Uuid::new_v4();
     let crypto = CryptoServiceImpl::with_defaults();
     let password = "MyStr0ng!Passw0rd";
     let recovery_phrase = "abandon ability able about above absent absorb abstract absurd abuse access accident account";
@@ -328,6 +386,7 @@ async fn test_account_key_consistency_across_paths() -> anyhow::Result<()> {
     // Wrap with password
     let password_envelope = wrap_account_key(
         &crypto,
+        user_id,
         &SecretString::new(password.to_string().into()),
         &account_key_original,
     )
@@ -337,6 +396,7 @@ async fn test_account_key_consistency_across_paths() -> anyhow::Result<()> {
     // Seal with recovery phrase
     let recovery_envelope = seal_with_recovery_phrase(
         &crypto,
+        user_id,
         &SecretString::new(recovery_phrase.to_string().into()),
         &account_key_original,
     )
@@ -349,6 +409,7 @@ async fn test_account_key_consistency_across_paths() -> anyhow::Result<()> {
         decode_password_envelope(&encoded_password_envelope).context("Failed to decode")?;
     let account_key_from_password = unlock_password_envelope(
         &crypto,
+        user_id,
         &decoded_password_envelope,
         &SecretString::new(password.to_string().into()),
     )
@@ -359,6 +420,7 @@ async fn test_account_key_consistency_across_paths() -> anyhow::Result<()> {
     // Unlock via recovery phrase
     let account_key_from_recovery = open_with_recovery_phrase(
         &crypto,
+        user_id,
         &SecretString::new(recovery_phrase.to_string().into()),
         &recovery_envelope,
     )
@@ -383,6 +445,7 @@ async fn test_account_key_consistency_across_paths() -> anyhow::Result<()> {
 #[tokio::test]
 async fn test_envelope_version_validation_in_chain() -> anyhow::Result<()> {
     // Vérifier que les enveloppes avec des versions invalides sont rejetées
+    let user_id = Uuid::new_v4();
     let crypto = CryptoServiceImpl::with_defaults();
 
     // Créer une enveloppe valide
@@ -390,6 +453,7 @@ async fn test_envelope_version_validation_in_chain() -> anyhow::Result<()> {
     let password = "test_password";
     let password_envelope = wrap_account_key(
         &crypto,
+        user_id,
         &SecretString::new(password.to_string().into()),
         &account_key,
     )
@@ -418,12 +482,14 @@ async fn test_envelope_version_validation_in_chain() -> anyhow::Result<()> {
 
 #[tokio::test]
 async fn test_truncated_envelope_fails_in_chain() -> anyhow::Result<()> {
+    let user_id = Uuid::new_v4();
     let crypto = CryptoServiceImpl::with_defaults();
     let password = "test_password";
 
     let account_key = generate_account_key().context("Failed to generate account key")?;
     let password_envelope = wrap_account_key(
         &crypto,
+        user_id,
         &SecretString::new(password.to_string().into()),
         &account_key,
     )
@@ -450,6 +516,7 @@ async fn test_chain_with_legacy_password_envelope() -> anyhow::Result<()> {
     };
     use heelonvault_core::services::crypto_service::CryptoServiceImpl;
 
+    let user_id = Uuid::new_v4();
     let crypto = CryptoServiceImpl::with_defaults();
     let password = "test_password";
 
@@ -482,6 +549,7 @@ async fn test_chain_with_legacy_password_envelope() -> anyhow::Result<()> {
     // Déverrouiller avec le bon mot de passe
     let result = unlock_password_envelope(
         &crypto,
+        user_id,
         &decoded,
         &SecretString::new(password.to_string().into()),
     )
@@ -497,6 +565,7 @@ async fn test_chain_with_legacy_password_envelope() -> anyhow::Result<()> {
     // Faire échouer avec le mauvais mot de passe
     let wrong_result = unlock_password_envelope(
         &crypto,
+        user_id,
         &decoded,
         &SecretString::new("wrong_password".to_string().into()),
     )

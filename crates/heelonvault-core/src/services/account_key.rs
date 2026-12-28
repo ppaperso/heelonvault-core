@@ -8,11 +8,15 @@ use zeroize::Zeroizing;
 
 use crate::errors::AppError;
 use crate::repositories::user_repository::UserKeyMaterialRepository;
-use crate::services::crypto_service::{CryptoService, EncryptedPayload, KDF_SALT_LEN, NONCE_LEN};
+use crate::services::aad::{AadContext, UnboundLayout, open_blob, open_unbound_blob, seal_blob};
+use crate::services::crypto_service::{CryptoService, KDF_SALT_LEN};
 
 pub const ACCOUNT_KEY_LEN: usize = 32;
-const RECOVERY_KEY_ENVELOPE_VERSION: u8 = 1;
-const RECOVERY_KEY_HEADER_LEN: usize = 1 + KDF_SALT_LEN + NONCE_LEN;
+/// `1 || salt || nonce || ciphertext`, not bound to its account. Only the phrase can replace
+/// it, so it stays readable until the phrase is typed again.
+const UNBOUND_ENVELOPE_VERSION: u8 = 1;
+/// `2 || salt || value bound to the account` (see `services::aad`).
+const RECOVERY_KEY_ENVELOPE_VERSION: u8 = 2;
 /// Keeps this derivation distinct from the `.hvb` key and the phrase verifier.
 const RECOVERY_KEK_DOMAIN: &str = "heelonvault/recovery-key/v1\n";
 
@@ -49,9 +53,10 @@ where
         .await
 }
 
-/// `version || salt || nonce || ciphertext`, openable with the recovery phrase alone.
+/// Seals the account key of `user_id`; the result opens with the recovery phrase alone.
 pub async fn seal_with_recovery_phrase<C>(
     crypto: &C,
+    user_id: Uuid,
     phrase: &SecretString,
     account_key: &SecretBox<Vec<u8>>,
 ) -> Result<SecretBox<Vec<u8>>, AppError>
@@ -65,46 +70,66 @@ where
         ));
     }
     let kek = derive_recovery_kek(crypto, phrase, &salt).await?;
-    let payload = crypto.encrypt(account_key, &kek).await?;
+    let sealed = seal_blob(
+        crypto,
+        &kek,
+        account_key,
+        &AadContext::recovery_key_envelope(user_id),
+    )
+    .await?;
 
-    let ciphertext = payload.ciphertext.expose_secret();
-    let mut envelope = Vec::with_capacity(RECOVERY_KEY_HEADER_LEN + ciphertext.len());
+    let sealed = sealed.expose_secret();
+    let mut envelope = Vec::with_capacity(1 + KDF_SALT_LEN + sealed.len());
     envelope.push(RECOVERY_KEY_ENVELOPE_VERSION);
     envelope.extend_from_slice(salt.expose_secret());
-    envelope.extend_from_slice(&payload.nonce);
-    envelope.extend_from_slice(ciphertext);
+    envelope.extend_from_slice(sealed);
     Ok(SecretBox::new(Box::new(envelope)))
 }
 
-/// Fails when `phrase` is not the one the envelope was sealed with.
+/// Whether a stored recovery envelope is bound to its account.
+fn is_bound_envelope(envelope: &SecretBox<Vec<u8>>) -> bool {
+    envelope.expose_secret().first() == Some(&RECOVERY_KEY_ENVELOPE_VERSION)
+}
+
+/// Fails when `phrase` is not the one the envelope was sealed with, or when a bound envelope
+/// belongs to another account. The version byte alone decides how the envelope is read.
 pub async fn open_with_recovery_phrase<C>(
     crypto: &C,
+    user_id: Uuid,
     phrase: &SecretString,
     envelope: &SecretBox<Vec<u8>>,
 ) -> Result<SecretBox<Vec<u8>>, AppError>
 where
     C: CryptoService + Send + Sync,
 {
-    let bytes = envelope.expose_secret();
-    if bytes.len() <= RECOVERY_KEY_HEADER_LEN || bytes[0] != RECOVERY_KEY_ENVELOPE_VERSION {
-        return Err(AppError::Validation(
-            "recovery key envelope is malformed".to_string(),
-        ));
+    let malformed = || AppError::Validation("recovery key envelope is malformed".to_string());
+    let (version, rest) = envelope
+        .expose_secret()
+        .split_first()
+        .ok_or_else(malformed)?;
+    let (salt, sealed) = rest
+        .split_first_chunk::<KDF_SALT_LEN>()
+        .filter(|(_, sealed)| !sealed.is_empty())
+        .ok_or_else(malformed)?;
+    if !matches!(
+        *version,
+        UNBOUND_ENVELOPE_VERSION | RECOVERY_KEY_ENVELOPE_VERSION
+    ) {
+        return Err(malformed());
     }
 
-    let salt = SecretBox::new(Box::new(bytes[1..=KDF_SALT_LEN].to_vec()));
-    let mut nonce = [0_u8; NONCE_LEN];
-    nonce.copy_from_slice(&bytes[1 + KDF_SALT_LEN..RECOVERY_KEY_HEADER_LEN]);
-    let payload = EncryptedPayload {
-        nonce,
-        ciphertext: SecretBox::new(Box::new(bytes[RECOVERY_KEY_HEADER_LEN..].to_vec())),
-    };
-
+    let salt = SecretBox::new(Box::new(salt.to_vec()));
     let kek = derive_recovery_kek(crypto, phrase, &salt).await?;
-    crypto.decrypt(&payload, &kek).await
+    if *version == RECOVERY_KEY_ENVELOPE_VERSION {
+        let aad = AadContext::recovery_key_envelope(user_id);
+        open_blob(crypto, &kek, sealed, &aad).await
+    } else {
+        open_unbound_blob(crypto, &kek, sealed, UnboundLayout::NonceCiphertext).await
+    }
 }
 
-/// Reseals the account key with `phrase` unless the stored envelope already opens to it.
+/// Reseals the account key with `phrase` unless the stored envelope is bound to the account and
+/// already opens to it.
 /// Returns whether a new envelope was written.
 pub async fn ensure_recovery_key<U, C>(
     users: &U,
@@ -118,7 +143,8 @@ where
     C: CryptoService + Send + Sync,
 {
     if let Some(existing) = users.get_recovery_key_envelope(user_id).await?
-        && let Ok(opened) = open_with_recovery_phrase(crypto, phrase, &existing).await
+        && is_bound_envelope(&existing)
+        && let Ok(opened) = open_with_recovery_phrase(crypto, user_id, phrase, &existing).await
         && bool::from(
             opened
                 .expose_secret()
@@ -129,7 +155,7 @@ where
         return Ok(false);
     }
 
-    let envelope = seal_with_recovery_phrase(crypto, phrase, account_key).await?;
+    let envelope = seal_with_recovery_phrase(crypto, user_id, phrase, account_key).await?;
     users.set_recovery_key_envelope(user_id, envelope).await?;
     Ok(true)
 }
@@ -142,12 +168,14 @@ mod tests {
     #![allow(clippy::disallowed_methods)]
     // `#[tokio::test]` expands to a runtime builder that calls `expect`.
     use secrecy::{ExposeSecret, SecretString};
+    use uuid::Uuid;
 
     use crate::errors::AppError;
     use crate::services::crypto_service::{CryptoServiceImpl, KdfConfig};
 
     use super::{generate_account_key, open_with_recovery_phrase, seal_with_recovery_phrase};
 
+    const USER: Uuid = Uuid::from_u128(7);
     const PHRASE: &str =
         "abandon ability able about above absent absorb abstract absurd abuse access accident";
 
@@ -164,13 +192,18 @@ mod tests {
     async fn sealed_key_opens_with_the_phrase_however_it_is_retyped() -> Result<(), AppError> {
         let crypto = fast_crypto();
         let account_key = generate_account_key()?;
-        let sealed =
-            seal_with_recovery_phrase(&crypto, &SecretString::new(PHRASE.into()), &account_key)
-                .await?;
+        let sealed = seal_with_recovery_phrase(
+            &crypto,
+            USER,
+            &SecretString::new(PHRASE.into()),
+            &account_key,
+        )
+        .await?;
 
         let retyped = format!("  {}  ", PHRASE.to_uppercase().replace(' ', "   "));
         let opened =
-            open_with_recovery_phrase(&crypto, &SecretString::new(retyped.into()), &sealed).await?;
+            open_with_recovery_phrase(&crypto, USER, &SecretString::new(retyped.into()), &sealed)
+                .await?;
 
         assert_eq!(opened.expose_secret(), account_key.expose_secret());
         Ok(())
@@ -180,15 +213,48 @@ mod tests {
     async fn sealed_key_does_not_open_with_another_phrase() -> Result<(), AppError> {
         let crypto = fast_crypto();
         let account_key = generate_account_key()?;
-        let sealed =
-            seal_with_recovery_phrase(&crypto, &SecretString::new(PHRASE.into()), &account_key)
-                .await?;
+        let sealed = seal_with_recovery_phrase(
+            &crypto,
+            USER,
+            &SecretString::new(PHRASE.into()),
+            &account_key,
+        )
+        .await?;
 
         let other = SecretString::new("zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong".into());
         assert!(
-            open_with_recovery_phrase(&crypto, &other, &sealed)
+            open_with_recovery_phrase(&crypto, USER, &other, &sealed)
                 .await
                 .is_err()
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn sealed_key_is_bound_to_its_account_and_version() -> Result<(), AppError> {
+        let crypto = fast_crypto();
+        let account_key = generate_account_key()?;
+        let phrase = SecretString::new(PHRASE.into());
+        let sealed = seal_with_recovery_phrase(&crypto, USER, &phrase, &account_key).await?;
+
+        let other_user = Uuid::from_u128(8);
+        assert!(
+            open_with_recovery_phrase(&crypto, other_user, &phrase, &sealed)
+                .await
+                .is_err()
+        );
+        // Relabelled as the older version, it must not be read without its context.
+        let mut relabelled = sealed.expose_secret().clone();
+        relabelled[0] = super::UNBOUND_ENVELOPE_VERSION;
+        assert!(
+            open_with_recovery_phrase(
+                &crypto,
+                USER,
+                &phrase,
+                &secrecy::SecretBox::new(Box::new(relabelled))
+            )
+            .await
+            .is_err()
         );
         Ok(())
     }

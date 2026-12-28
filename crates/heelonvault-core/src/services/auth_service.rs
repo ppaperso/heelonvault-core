@@ -4,13 +4,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use secrecy::{ExposeSecret, SecretBox, SecretString};
 use subtle::ConstantTimeEq;
-use zeroize::Zeroizing;
+use uuid::Uuid;
 
 use crate::errors::{AccessDeniedReason, AppError};
-use crate::services::crypto_service::{CryptoService, EncryptedPayload, NONCE_LEN};
+use crate::services::aad::{
+    AadContext, UnboundLayout, is_bound, open_blob, open_unbound_blob, seal_blob,
+};
+use crate::services::crypto_service::{CryptoService, NONCE_LEN};
 
 const LEGACY_ENVELOPE_VERSION: u8 = 1;
-const ACCOUNT_KEY_ENVELOPE_VERSION: u8 = 2;
+const UNBOUND_ACCOUNT_KEY_ENVELOPE_VERSION: u8 = 2;
+const ACCOUNT_KEY_ENVELOPE_VERSION: u8 = 3;
 const ENVELOPE_HEADER_LEN: usize = 5;
 
 /// Content of `users.password_envelope`: `version || salt_len || body_len || salt || body`.
@@ -21,38 +25,56 @@ pub enum PasswordEnvelope {
         salt: SecretBox<Vec<u8>>,
         master_key: SecretBox<Vec<u8>>,
     },
-    /// v2: the body is the account key, encrypted under the Argon2id output.
+    /// v2: the body is the account key, encrypted under the Argon2id output but not bound to
+    /// the account. Only read, to move the account to v3 at its next login.
+    UnboundAccountKey {
+        salt: SecretBox<Vec<u8>>,
+        wrapped_account_key: SecretBox<Vec<u8>>,
+    },
+    /// v3: as v2, with every encrypted value of the account bound to its record, this one
+    /// included (see `services::aad`). Written only once the others are, so a value that is
+    /// not bound is refused for such an account.
     AccountKey {
         salt: SecretBox<Vec<u8>>,
-        wrapped_account_key: EncryptedPayload,
+        wrapped_account_key: SecretBox<Vec<u8>>,
     },
 }
 
 impl PasswordEnvelope {
+    /// The envelope holds an account key (v2 or v3), not the legacy master key.
     pub fn is_account_key(&self) -> bool {
+        match self {
+            Self::Legacy { .. } => false,
+            Self::UnboundAccountKey { .. } | Self::AccountKey { .. } => true,
+        }
+    }
+
+    /// Every encrypted value of the account must be bound to its record.
+    pub fn requires_bound_records(&self) -> bool {
         matches!(self, Self::AccountKey { .. })
     }
 }
 
 pub fn encode_password_envelope(envelope: &PasswordEnvelope) -> SecretBox<Vec<u8>> {
     let (version, salt, body) = match envelope {
-        PasswordEnvelope::Legacy { salt, master_key } => (
-            LEGACY_ENVELOPE_VERSION,
+        PasswordEnvelope::Legacy { salt, master_key } => {
+            (LEGACY_ENVELOPE_VERSION, salt, master_key)
+        }
+        PasswordEnvelope::UnboundAccountKey {
             salt,
-            Zeroizing::new(master_key.expose_secret().clone()),
+            wrapped_account_key,
+        } => (
+            UNBOUND_ACCOUNT_KEY_ENVELOPE_VERSION,
+            salt,
+            wrapped_account_key,
         ),
         PasswordEnvelope::AccountKey {
             salt,
             wrapped_account_key,
-        } => {
-            let ciphertext = wrapped_account_key.ciphertext.expose_secret();
-            let mut body = Zeroizing::new(Vec::with_capacity(NONCE_LEN + ciphertext.len()));
-            body.extend_from_slice(&wrapped_account_key.nonce);
-            body.extend_from_slice(ciphertext);
-            (ACCOUNT_KEY_ENVELOPE_VERSION, salt, body)
-        }
+        } => (ACCOUNT_KEY_ENVELOPE_VERSION, salt, wrapped_account_key),
     };
 
+    let body = body.expose_secret();
     let salt = salt.expose_secret();
     let mut bytes = Vec::with_capacity(ENVELOPE_HEADER_LEN + salt.len() + body.len());
     bytes.push(version);
@@ -84,35 +106,42 @@ pub fn decode_password_envelope(
     let body_start = ENVELOPE_HEADER_LEN + salt_len;
     let salt = SecretBox::new(Box::new(bytes[ENVELOPE_HEADER_LEN..body_start].to_vec()));
     let body = &bytes[body_start..];
+    let well_formed = match bytes[0] {
+        UNBOUND_ACCOUNT_KEY_ENVELOPE_VERSION => body.len() > NONCE_LEN,
+        ACCOUNT_KEY_ENVELOPE_VERSION => is_bound(body),
+        _ => true,
+    };
+    if !well_formed {
+        return Err(AppError::Validation(
+            "invalid password envelope: malformed payload".to_string(),
+        ));
+    }
+    let body = SecretBox::new(Box::new(body.to_vec()));
 
     match bytes[0] {
         LEGACY_ENVELOPE_VERSION => Ok(PasswordEnvelope::Legacy {
             salt,
-            master_key: SecretBox::new(Box::new(body.to_vec())),
+            master_key: body,
         }),
-        ACCOUNT_KEY_ENVELOPE_VERSION if body.len() > NONCE_LEN => {
-            let mut nonce = [0_u8; NONCE_LEN];
-            nonce.copy_from_slice(&body[..NONCE_LEN]);
-            Ok(PasswordEnvelope::AccountKey {
-                salt,
-                wrapped_account_key: EncryptedPayload {
-                    nonce,
-                    ciphertext: SecretBox::new(Box::new(body[NONCE_LEN..].to_vec())),
-                },
-            })
-        }
-        ACCOUNT_KEY_ENVELOPE_VERSION => Err(AppError::Validation(
-            "invalid password envelope: malformed payload".to_string(),
-        )),
+        UNBOUND_ACCOUNT_KEY_ENVELOPE_VERSION => Ok(PasswordEnvelope::UnboundAccountKey {
+            salt,
+            wrapped_account_key: body,
+        }),
+        ACCOUNT_KEY_ENVELOPE_VERSION => Ok(PasswordEnvelope::AccountKey {
+            salt,
+            wrapped_account_key: body,
+        }),
         _ => Err(AppError::Validation(
             "invalid password envelope: unsupported version".to_string(),
         )),
     }
 }
 
-/// Encrypts `account_key` under a key derived from `password` with a fresh salt.
+/// Encrypts the account key of `user_id` under a key derived from `password` with a fresh salt.
+/// Store the result only once every other encrypted value of the account is bound to its record.
 pub async fn wrap_account_key<C>(
     crypto: &C,
+    user_id: Uuid,
     password: &SecretString,
     account_key: &SecretBox<Vec<u8>>,
 ) -> Result<PasswordEnvelope, AppError>
@@ -121,16 +150,41 @@ where
 {
     let salt = crypto.generate_kdf_salt().await?;
     let kek = crypto.derive_key(password, &salt).await?;
-    let wrapped_account_key = crypto.encrypt(account_key, &kek).await?;
+    let wrapped_account_key = seal_blob(
+        crypto,
+        &kek,
+        account_key,
+        &AadContext::password_envelope(user_id),
+    )
+    .await?;
     Ok(PasswordEnvelope::AccountKey {
         salt,
         wrapped_account_key,
     })
 }
 
-/// The key `password` opens: the account key (v2) or the legacy master key (v1).
+async fn unlock_legacy<C>(
+    crypto: &C,
+    salt: &SecretBox<Vec<u8>>,
+    master_key: &SecretBox<Vec<u8>>,
+    password: &SecretString,
+) -> Result<Option<SecretBox<Vec<u8>>>, AppError>
+where
+    C: CryptoService + Send + Sync,
+{
+    let derived = crypto.derive_key(password, salt).await?;
+    let matches = derived
+        .expose_secret()
+        .as_slice()
+        .ct_eq(master_key.expose_secret().as_slice());
+    Ok(bool::from(matches).then_some(derived))
+}
+
+/// The key `password` opens for `user_id`: the account key (v2, v3) or the legacy master key
+/// (v1). The envelope version alone decides how it is read.
 pub async fn unlock_password_envelope<C>(
     crypto: &C,
+    user_id: Uuid,
     envelope: &PasswordEnvelope,
     password: &SecretString,
 ) -> Result<Option<SecretBox<Vec<u8>>>, AppError>
@@ -139,19 +193,35 @@ where
 {
     match envelope {
         PasswordEnvelope::Legacy { salt, master_key } => {
-            let derived = crypto.derive_key(password, salt).await?;
-            let matches = derived
-                .expose_secret()
-                .as_slice()
-                .ct_eq(master_key.expose_secret().as_slice());
-            Ok(bool::from(matches).then_some(derived))
+            unlock_legacy(crypto, salt, master_key, password).await
+        }
+        PasswordEnvelope::UnboundAccountKey {
+            salt,
+            wrapped_account_key,
+        } => {
+            let kek = crypto.derive_key(password, salt).await?;
+            Ok(open_unbound_blob(
+                crypto,
+                &kek,
+                wrapped_account_key.expose_secret(),
+                UnboundLayout::NonceCiphertext,
+            )
+            .await
+            .ok())
         }
         PasswordEnvelope::AccountKey {
             salt,
             wrapped_account_key,
         } => {
             let kek = crypto.derive_key(password, salt).await?;
-            Ok(crypto.decrypt(wrapped_account_key, &kek).await.ok())
+            Ok(open_blob(
+                crypto,
+                &kek,
+                wrapped_account_key.expose_secret(),
+                &AadContext::password_envelope(user_id),
+            )
+            .await
+            .ok())
         }
     }
 }
@@ -179,13 +249,22 @@ pub trait LocalAuthService {
         current_password: SecretBox<Vec<u8>>,
         new_password: SecretBox<Vec<u8>>,
     ) -> Result<(), AppError>;
+    /// Loads the credentials of `user_id`, whose account key envelope is bound to that id.
     async fn upsert_password_envelope(
         &self,
         username: &str,
+        user_id: Uuid,
         password_envelope: SecretBox<Vec<u8>>,
     ) -> Result<(), AppError>;
     async fn get_password_envelope(&self, username: &str) -> Result<SecretBox<Vec<u8>>, AppError>;
     fn signal_shutdown(&self);
+}
+
+struct StoredCredentials {
+    /// `None` for credentials made by `create_user`, whose legacy envelope needs no context.
+    user_id: Option<Uuid>,
+    /// Encoded password envelope.
+    envelope: SecretBox<Vec<u8>>,
 }
 
 pub struct AuthServiceImpl<TCrypto>
@@ -194,8 +273,8 @@ where
 {
     crypto_service: TCrypto,
     shutdown_in_progress: AtomicBool,
-    /// Encoded password envelopes, by username.
-    credentials: Mutex<HashMap<String, SecretBox<Vec<u8>>>>,
+    /// Credentials by username.
+    credentials: Mutex<HashMap<String, StoredCredentials>>,
 }
 
 impl<TCrypto> AuthServiceImpl<TCrypto>
@@ -223,20 +302,50 @@ where
         Ok(SecretString::new(password_text.to_owned().into_boxed_str()))
     }
 
-    fn stored_envelope(&self, username: &str) -> Result<Option<PasswordEnvelope>, AppError> {
-        let stored = {
-            let credentials = self.credentials.lock().map_err(|_| AppError::Internal)?;
-            credentials
-                .get(username)
-                .map(|envelope| SecretBox::new(Box::new(envelope.expose_secret().clone())))
-        };
-        stored.as_ref().map(decode_password_envelope).transpose()
+    fn stored_credentials(
+        &self,
+        username: &str,
+    ) -> Result<Option<(Option<Uuid>, PasswordEnvelope)>, AppError> {
+        let credentials = self.credentials.lock().map_err(|_| AppError::Internal)?;
+        credentials
+            .get(username)
+            .map(|stored| Ok((stored.user_id, decode_password_envelope(&stored.envelope)?)))
+            .transpose()
     }
 
-    fn store_envelope(&self, username: &str, envelope: &PasswordEnvelope) -> Result<(), AppError> {
+    fn store_envelope(
+        &self,
+        username: &str,
+        user_id: Option<Uuid>,
+        envelope: &PasswordEnvelope,
+    ) -> Result<(), AppError> {
         let mut credentials = self.credentials.lock().map_err(|_| AppError::Internal)?;
-        credentials.insert(username.to_string(), encode_password_envelope(envelope));
+        credentials.insert(
+            username.to_string(),
+            StoredCredentials {
+                user_id,
+                envelope: encode_password_envelope(envelope),
+            },
+        );
         Ok(())
+    }
+
+    async fn unlock(
+        &self,
+        user_id: Option<Uuid>,
+        envelope: &PasswordEnvelope,
+        password: &SecretString,
+    ) -> Result<Option<SecretBox<Vec<u8>>>, AppError> {
+        match (envelope, user_id) {
+            (PasswordEnvelope::Legacy { salt, master_key }, _) => {
+                unlock_legacy(&self.crypto_service, salt, master_key, password).await
+            }
+            (_, Some(user_id)) => {
+                unlock_password_envelope(&self.crypto_service, user_id, envelope, password).await
+            }
+            // Account-key credentials are only ever loaded with their user id.
+            (_, None) => Err(AppError::Internal),
+        }
     }
 }
 
@@ -265,8 +374,11 @@ where
                 return Err(AppError::Conflict("username already exists".to_string()));
             }
             // Nobody could share a vault with the existing account-key account.
-            if credentials.values().any(|envelope| {
-                envelope.expose_secret().first() == Some(&ACCOUNT_KEY_ENVELOPE_VERSION)
+            if credentials.values().any(|stored| {
+                matches!(
+                    stored.envelope.expose_secret().first(),
+                    Some(&(UNBOUND_ACCOUNT_KEY_ENVELOPE_VERSION | ACCOUNT_KEY_ENVELOPE_VERSION))
+                )
             }) {
                 return Err(AppError::SingleAccountVault);
             }
@@ -279,7 +391,11 @@ where
             .derive_key(&secret_password, &salt)
             .await?;
 
-        self.store_envelope(username, &PasswordEnvelope::Legacy { salt, master_key })
+        self.store_envelope(
+            username,
+            None,
+            &PasswordEnvelope::Legacy { salt, master_key },
+        )
     }
 
     async fn verify_password(
@@ -289,17 +405,13 @@ where
     ) -> Result<bool, AppError> {
         self.ensure_not_shutting_down()?;
 
-        let envelope = self
-            .stored_envelope(username)?
-            .ok_or(AppError::Authorization(
-                AccessDeniedReason::InvalidCredentials,
-            ))?;
+        let (user_id, envelope) =
+            self.stored_credentials(username)?
+                .ok_or(AppError::Authorization(
+                    AccessDeniedReason::InvalidCredentials,
+                ))?;
         let password = Self::password_to_secret_string(&password)?;
-        Ok(
-            unlock_password_envelope(&self.crypto_service, &envelope, &password)
-                .await?
-                .is_some(),
-        )
+        Ok(self.unlock(user_id, &envelope, &password).await?.is_some())
     }
 
     async fn change_password(
@@ -324,12 +436,13 @@ where
         let current_secret = Self::password_to_secret_string(&current_password)?;
         let new_secret = Self::password_to_secret_string(&new_password)?;
 
-        let envelope = self
-            .stored_envelope(username)?
-            .ok_or(AppError::Authorization(
-                AccessDeniedReason::InvalidCredentials,
-            ))?;
-        let key = unlock_password_envelope(&self.crypto_service, &envelope, &current_secret)
+        let (user_id, envelope) =
+            self.stored_credentials(username)?
+                .ok_or(AppError::Authorization(
+                    AccessDeniedReason::InvalidCredentials,
+                ))?;
+        let key = self
+            .unlock(user_id, &envelope, &current_secret)
             .await?
             .ok_or(AppError::Authorization(
                 AccessDeniedReason::InvalidCredentials,
@@ -337,7 +450,15 @@ where
 
         let replacement = match envelope {
             PasswordEnvelope::AccountKey { .. } => {
-                wrap_account_key(&self.crypto_service, &new_secret, &key).await?
+                let user_id = user_id.ok_or(AppError::Internal)?;
+                wrap_account_key(&self.crypto_service, user_id, &new_secret, &key).await?
+            }
+            // A bound envelope would claim that every record is bound, which this service
+            // cannot check: `UserService::change_master_password` binds them first.
+            PasswordEnvelope::UnboundAccountKey { .. } => {
+                return Err(AppError::Validation(
+                    "credentials must be upgraded before the password changes".to_string(),
+                ));
             }
             PasswordEnvelope::Legacy { .. } => {
                 let salt = self.crypto_service.generate_kdf_salt().await?;
@@ -345,7 +466,7 @@ where
                 PasswordEnvelope::Legacy { salt, master_key }
             }
         };
-        self.store_envelope(username, &replacement)
+        self.store_envelope(username, user_id, &replacement)
     }
 
     async fn derive_key_if_valid(
@@ -355,16 +476,17 @@ where
     ) -> Result<Option<SecretBox<Vec<u8>>>, AppError> {
         self.ensure_not_shutting_down()?;
 
-        let Some(envelope) = self.stored_envelope(username)? else {
+        let Some((user_id, envelope)) = self.stored_credentials(username)? else {
             return Ok(None);
         };
         let password = Self::password_to_secret_string(&password)?;
-        unlock_password_envelope(&self.crypto_service, &envelope, &password).await
+        self.unlock(user_id, &envelope, &password).await
     }
 
     async fn upsert_password_envelope(
         &self,
         username: &str,
+        user_id: Uuid,
         password_envelope: SecretBox<Vec<u8>>,
     ) -> Result<(), AppError> {
         self.ensure_not_shutting_down()?;
@@ -378,7 +500,13 @@ where
         decode_password_envelope(&password_envelope)?;
 
         let mut credentials = self.credentials.lock().map_err(|_| AppError::Internal)?;
-        credentials.insert(username.to_string(), password_envelope);
+        credentials.insert(
+            username.to_string(),
+            StoredCredentials {
+                user_id: Some(user_id),
+                envelope: password_envelope,
+            },
+        );
         Ok(())
     }
 
@@ -386,10 +514,12 @@ where
         self.ensure_not_shutting_down()?;
 
         let credentials = self.credentials.lock().map_err(|_| AppError::Internal)?;
-        let envelope = credentials.get(username).ok_or(AppError::Authorization(
+        let stored = credentials.get(username).ok_or(AppError::Authorization(
             AccessDeniedReason::InvalidCredentials,
         ))?;
-        Ok(SecretBox::new(Box::new(envelope.expose_secret().clone())))
+        Ok(SecretBox::new(Box::new(
+            stored.envelope.expose_secret().clone(),
+        )))
     }
 
     fn signal_shutdown(&self) {
@@ -412,6 +542,9 @@ mod tests {
     use crate::services::crypto_service::{CryptoServiceImpl, KdfConfig};
     use anyhow::Context as _;
     use secrecy::{ExposeSecret, SecretBox, SecretString};
+    use uuid::Uuid;
+
+    const USER: Uuid = Uuid::from_u128(7);
 
     fn fast_crypto() -> CryptoServiceImpl {
         CryptoServiceImpl::new(KdfConfig {
@@ -433,6 +566,7 @@ mod tests {
         let account_key = generate_account_key().context("account key")?;
         let envelope = wrap_account_key(
             &fast_crypto(),
+            USER,
             &SecretString::new(password.into()),
             &account_key,
         )
@@ -440,7 +574,7 @@ mod tests {
         .context("wrap account key")?;
         let service = AuthServiceImpl::new(fast_crypto());
         service
-            .upsert_password_envelope("alice", encode_password_envelope(&envelope))
+            .upsert_password_envelope("alice", USER, encode_password_envelope(&envelope))
             .await
             .context("load credentials")?;
         Ok((service, account_key.expose_secret().clone()))
@@ -468,7 +602,9 @@ mod tests {
         };
 
         let restored = AuthServiceImpl::new(CryptoServiceImpl::with_defaults());
-        let import_result = restored.upsert_password_envelope("alice", envelope).await;
+        let import_result = restored
+            .upsert_password_envelope("alice", USER, envelope)
+            .await;
         assert!(
             import_result.is_ok(),
             "import password envelope should succeed"
@@ -523,7 +659,9 @@ mod tests {
         };
 
         let restored = AuthServiceImpl::new(CryptoServiceImpl::with_defaults());
-        let import_result = restored.upsert_password_envelope("bob", envelope).await;
+        let import_result = restored
+            .upsert_password_envelope("bob", USER, envelope)
+            .await;
         assert!(
             import_result.is_ok(),
             "import password envelope should succeed"

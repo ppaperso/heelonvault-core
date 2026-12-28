@@ -17,6 +17,7 @@ use heelonvault_core::models::secret_item::{BlobStorage, SecretItem, SecretType}
 use heelonvault_core::repositories::secret_repository::{SecretRepository, SqlxSecretRepository};
 use heelonvault_core::repositories::user_repository::{SqlxUserRepository, UserRepository};
 use heelonvault_core::repositories::vault_repository::{SqlxVaultRepository, VaultRepository};
+use heelonvault_core::services::aad::{AadContext, SecretRef, open_blob, seal_blob};
 use heelonvault_core::services::account_key::generate_account_key;
 use heelonvault_core::services::admin_service::bootstrap_first_admin_with_recovery;
 use heelonvault_core::services::auth_service::{
@@ -24,13 +25,11 @@ use heelonvault_core::services::auth_service::{
     wrap_account_key,
 };
 use heelonvault_core::services::backup_service::{BackupService, BackupServiceImpl};
-use heelonvault_core::services::crypto_service::{CryptoService, CryptoServiceImpl, KdfConfig};
+use heelonvault_core::services::crypto_service::{CryptoServiceImpl, KdfConfig};
 use heelonvault_core::services::pin_cache_service::{
     PIN_MAX_FAILED_ATTEMPTS, PinCache, PinUnlockError,
 };
-use heelonvault_core::services::vault_service::{
-    VaultKeyEnvelopeRepository, deserialize_vault_key_envelope, serialize_vault_key_envelope,
-};
+use heelonvault_core::services::vault_service::VaultKeyEnvelopeRepository;
 use secrecy::{ExposeSecret, SecretBox, SecretString};
 use sqlx::SqlitePool;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
@@ -78,21 +77,23 @@ async fn open_pool(path: &Path) -> anyhow::Result<SqlitePool> {
     Ok(pool)
 }
 
-async fn encrypt_with(key: &[u8], plaintext: &[u8]) -> anyhow::Result<SecretBox<Vec<u8>>> {
-    let payload = fast_crypto()
-        .encrypt(
-            &SecretBox::new(Box::new(plaintext.to_vec())),
-            &SecretBox::new(Box::new(key.to_vec())),
-        )
-        .await
-        .context("encrypt")?;
-    Ok(
-        // Real production code stores vault-key envelopes and secret blobs as `nonce ||
-        // ciphertext` (via `serialize_vault_key_envelope` / secret_service's identical private
-        // helper), not the version-prefixed `crypto_service::encode_envelope` format (a legacy
-        // format `rekey_service.rs` still knows how to read).
-        serialize_vault_key_envelope(&payload),
+fn secret_context(item: &SecretItem) -> AadContext {
+    AadContext::secret_blob(SecretRef::from(item), item.blob_storage)
+}
+
+async fn encrypt_with(
+    key: &[u8],
+    plaintext: &[u8],
+    aad: &AadContext,
+) -> anyhow::Result<SecretBox<Vec<u8>>> {
+    seal_blob(
+        &fast_crypto(),
+        &SecretBox::new(Box::new(key.to_vec())),
+        &SecretBox::new(Box::new(plaintext.to_vec())),
+        aad,
     )
+    .await
+    .context("encrypt")
 }
 
 struct Seed {
@@ -136,7 +137,12 @@ async fn seed() -> anyhow::Result<Seed> {
                 owner_user_id: boot.user_id,
                 name: "Perso".to_string(),
             },
-            encrypt_with(&key, &VAULT_KEY).await?,
+            encrypt_with(
+                &key,
+                &VAULT_KEY,
+                &AadContext::vault_key_envelope(vault_id, boot.user_id),
+            )
+            .await?,
         )
         .await
         .context("vault")?;
@@ -158,7 +164,10 @@ async fn seed() -> anyhow::Result<Seed> {
         deleted_at: None,
     };
     SqlxSecretRepository::new(pool.clone())
-        .insert_secret_blob(&item, encrypt_with(&VAULT_KEY, SECRET_PLAINTEXT).await?)
+        .insert_secret_blob(
+            &item,
+            encrypt_with(&VAULT_KEY, SECRET_PLAINTEXT, &secret_context(&item)).await?,
+        )
         .await
         .context("secret")?;
 
@@ -202,9 +211,13 @@ async fn test_db_copy_requires_password() -> anyhow::Result<()> {
     // passe, donc pas la vault key).
     let crypto = CryptoServiceImpl::with_defaults();
     let wrong_key = SecretBox::new(Box::new(vec![0u8; 32]));
-    let payload =
-        deserialize_vault_key_envelope(&item.secret_blob).context("Should decode envelope")?;
-    let result = crypto.decrypt(&payload, &wrong_key).await;
+    let result = open_blob(
+        &crypto,
+        &wrong_key,
+        item.secret_blob.expose_secret(),
+        &secret_context(item),
+    )
+    .await;
 
     assert!(
         result.is_err(),
@@ -236,6 +249,7 @@ async fn test_db_copy_with_password_still_requires_account_key() -> anyhow::Resu
 
     let account_key = unlock_password_envelope(
         &crypto,
+        seed.user_id,
         &envelope,
         &SecretString::new(PASSWORD.to_string().into()),
     )
@@ -248,12 +262,14 @@ async fn test_db_copy_with_password_still_requires_account_key() -> anyhow::Resu
         .await
         .context("query vault")?
         .context("vault envelope present")?;
-    let vault_payload =
-        deserialize_vault_key_envelope(&vault_envelope).context("Should decode vault envelope")?;
-    let vault_key = crypto
-        .decrypt(&vault_payload, &account_key)
-        .await
-        .context("Should decrypt vault key with account key")?;
+    let vault_key = open_blob(
+        &crypto,
+        &account_key,
+        vault_envelope.expose_secret(),
+        &AadContext::vault_key_envelope(seed.vault_id, seed.user_id),
+    )
+    .await
+    .context("Should decrypt vault key with account key")?;
 
     let stored = SqlxSecretRepository::new(copy_pool.clone())
         .list_by_vault_id(seed.vault_id)
@@ -263,12 +279,14 @@ async fn test_db_copy_with_password_still_requires_account_key() -> anyhow::Resu
         .iter()
         .find(|item| item.id == seed.secret_id)
         .context("secret present")?;
-    let secret_payload = deserialize_vault_key_envelope(&item.secret_blob)
-        .context("Should decode secret envelope")?;
-    let decrypted = crypto
-        .decrypt(&secret_payload, &vault_key)
-        .await
-        .context("Should decrypt secret with vault key")?;
+    let decrypted = open_blob(
+        &crypto,
+        &vault_key,
+        item.secret_blob.expose_secret(),
+        &secret_context(item),
+    )
+    .await
+    .context("Should decrypt secret with vault key")?;
 
     assert_eq!(
         decrypted.expose_secret(),
@@ -297,6 +315,7 @@ async fn test_db_copy_without_password_fails() -> anyhow::Result<()> {
     // Essayer avec un mauvais mot de passe
     let result = unlock_password_envelope(
         &crypto,
+        seed.user_id,
         &envelope,
         &SecretString::new("wrong_password".to_string().into()),
     )
@@ -310,9 +329,14 @@ async fn test_db_copy_without_password_fails() -> anyhow::Result<()> {
         .await
         .context("query vault")?
         .context("vault envelope present")?;
-    let vault_payload = deserialize_vault_key_envelope(&vault_envelope).context("Should decode")?;
     let wrong_key = SecretBox::new(Box::new(vec![0u8; 32]));
-    let result = crypto.decrypt(&vault_payload, &wrong_key).await;
+    let result = open_blob(
+        &crypto,
+        &wrong_key,
+        vault_envelope.expose_secret(),
+        &AadContext::vault_key_envelope(seed.vault_id, seed.user_id),
+    )
+    .await;
     assert!(
         result.is_err(),
         "Should fail to decrypt vault key without account key"
@@ -327,9 +351,13 @@ async fn test_db_copy_without_password_fails() -> anyhow::Result<()> {
         .iter()
         .find(|item| item.id == seed.secret_id)
         .context("secret present")?;
-    let secret_payload =
-        deserialize_vault_key_envelope(&item.secret_blob).context("Should decode")?;
-    let result = crypto.decrypt(&secret_payload, &wrong_key).await;
+    let result = open_blob(
+        &crypto,
+        &wrong_key,
+        item.secret_blob.expose_secret(),
+        &secret_context(item),
+    )
+    .await;
     assert!(
         result.is_err(),
         "Should fail to decrypt secret without vault key"
@@ -497,6 +525,7 @@ async fn test_cross_user_replay_attack_fails() -> anyhow::Result<()> {
 
     let password_envelope_1 = wrap_account_key(
         &crypto,
+        user_id_1,
         &SecretString::new(password_1.to_string().into()),
         &account_key_1,
     )
@@ -504,6 +533,7 @@ async fn test_cross_user_replay_attack_fails() -> anyhow::Result<()> {
     .context("Failed to wrap for user 1")?;
     let password_envelope_2 = wrap_account_key(
         &crypto,
+        user_id_2,
         &SecretString::new(password_2.to_string().into()),
         &account_key_2,
     )
@@ -546,6 +576,7 @@ async fn test_cross_user_replay_attack_fails() -> anyhow::Result<()> {
     // Essayer de l'utiliser avec le mot de passe de user_2
     let result = unlock_password_envelope(
         &crypto,
+        user_id_1,
         &decoded,
         &SecretString::new(password_2.to_string().into()),
     )

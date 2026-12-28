@@ -20,6 +20,7 @@ use uuid::Uuid;
 use crate::ui::widgets::password_generator::{self, PasswordGenerator};
 use crate::ui::widgets::password_strength_bar::PasswordStrengthBar;
 use heelonvault_core::models::{PasswordKind, SecretType};
+use heelonvault_core::services::aad::SecretRef;
 use heelonvault_core::services::crypto_service::CryptoServiceImpl;
 use heelonvault_core::services::secret_service::SecretService;
 use heelonvault_core::services::ssh_key_verify;
@@ -589,6 +590,7 @@ impl AddEditDialog {
                         existing_passphrase = ssh_passphrase::open_from_metadata(
                             &CryptoServiceImpl::default(),
                             &vault_key,
+                            SecretRef::from(&item),
                             item.metadata_json.as_deref(),
                         )
                         .await
@@ -603,6 +605,7 @@ impl AddEditDialog {
                         existing_totp = totp_entry::open_from_metadata(
                             &CryptoServiceImpl::default(),
                             &vault_key,
+                            SecretRef::from(&item),
                             item.metadata_json.as_deref(),
                         )
                         .await
