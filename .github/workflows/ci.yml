@@ -117,7 +117,7 @@ jobs:
 
       - name: Install cargo-semver-checks
         if: matrix.suite == 'api'
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: cargo-semver-checks@0.51.0
 
@@ -153,7 +153,7 @@ jobs:
           cargo --version
 
       - name: Install cargo-semver-checks
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2.91.12
         with:
           tool: cargo-semver-checks@0.51.0
 
